@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+Collapsed effect summaries. New and copied effects open at the top with their name selected until edited. Saved order is unchanged.
+
 ## 0.3.1
 
 Expandable schedule rows, explicit participation choices, compact diagnostics and grouped fallback settings.

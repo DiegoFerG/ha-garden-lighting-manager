@@ -4,6 +4,7 @@ class GardenPanel extends HTMLElement {
     super();
     this.root = this.attachShadow({ mode: "open" });
     this.page = "summary";
+    this.drafts = new WeakSet();
     this.busy = false;
     this.dirty = false;
   }
@@ -210,6 +211,18 @@ table{width:100%;border-spacing:0;border-radius:16px;background:var(--card-backg
 td,th{text-align:left;padding:10px;border-bottom:1px solid var(--line);min-width:150px}
 td:first-child{position:sticky;left:0;background:var(--card-background-color);z-index:1;max-width:180px;overflow-wrap:anywhere}
 @media(max-width:650px){.rule>summary{grid-template-columns:14px 1fr auto}.rule .muted{grid-row:2;grid-column:2/-1}td:first-child{min-width:96px}td{padding:5px}.target{display:flex}}
+
+.effect{border:1px solid var(--line);border-radius:15px;background:var(--card-background-color);padding:0;overflow-wrap:anywhere}
+.effect[open]{border-color:var(--ink)}
+.effect>summary{display:flex;align-items:center;gap:12px;padding:15px 18px;flex-wrap:wrap}
+.effect>summary::-webkit-details-marker{display:none}
+.effect>summary:before{content:"▸";color:var(--ink)}
+.effect[open]>summary:before{content:"▾"}
+.effect>summary:hover{background:var(--soft);border-radius:14px}
+.effect>summary strong{flex:1;min-width:110px}
+.effect>summary .muted{font-weight:400}
+.editor{border-top:1px solid var(--line);padding:14px}
+@media(max-width:650px){.effect>summary{padding:12px;gap:8px}.effect>summary .muted{order:3;flex-basis:100%}}
     `,
     );
     const main = this.node(this.root, "main");
@@ -434,10 +447,22 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
         },
         "warn",
       );
+    const addEffect = (effect) => {
+      cfg.effects[this.uid()] = effect;
+      this.drafts.add(effect);
+      this.redraw();
+      const first = this.root.querySelector(".effect");
+      first.open = true;
+      this.scrollTop = 0;
+      const name = first.querySelector("input");
+      name.focus({ preventScroll: true });
+      name.select();
+    };
     const clone = (parent, items, id) =>
       this.button(parent, t("Duplicar", "Duplicate"), () => {
         const copy = structuredClone(items[id]);
         copy.name += " (2)";
+        if (items === cfg.effects) return addEffect(copy);
         items[this.uid()] = copy;
         this.redraw();
       });
@@ -867,8 +892,8 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
     }
     if (this.page === "effects") {
       this.button(main, t("＋ Ambiente o acción", "＋ Effect"), () => {
-        cfg.effects[this.uid()] = {
-          name: t("Escena", "Scene"),
+        addEffect({
+          name: t("Nuevo ambiente", "New effect"),
           kind: "ambient",
           enabled: true,
           all: false,
@@ -878,43 +903,82 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
           priority: 60,
           targets: {},
           blocked: [],
-        };
-        this.redraw();
+        });
       });
-      for (const [id, e] of Object.entries(cfg.effects)) {
-        const box = this.card(main, e.name);
+      const entries = Object.entries(cfg.effects);
+      const drafts = entries.filter(([, e]) => this.drafts.has(e)).reverse();
+      for (const [id, e] of [
+        ...drafts,
+        ...entries.filter(([, e]) => !this.drafts.has(e)),
+      ]) {
+        const panel = this.node(main, "details", null, "effect");
+        panel.setAttribute("name", "glm-effects");
+        const header = this.node(panel, "summary");
+        const title = this.node(header, "strong", e.name);
+        const info = this.node(header, "span", null, "muted");
+        if (this.drafts.has(e))
+          this.node(header, "span", t("Nuevo", "New"), "badge");
+        const box = this.node(panel, "div", null, "editor");
+        const refresh = () => {
+          const count = lights.filter(
+            (k) => (e.targets[k] ?? (e.all ? e.level : -1)) >= 0,
+          ).length;
+          const duration = e.duration
+            ? [
+                Math.floor(e.duration / 60)
+                  ? Math.floor(e.duration / 60) + " h"
+                  : "",
+                e.duration % 60 ? (e.duration % 60) + " min" : "",
+              ]
+                .filter(Boolean)
+                .join(" ")
+            : t("Sin límite", "No limit");
+          info.textContent = [
+            e.enabled
+              ? kind.selectedOptions[0]?.text
+              : t("Deshabilitado", "Disabled"),
+            count === 1
+              ? t("1 luz", "1 light")
+              : count + t(" luces", " lights"),
+            duration,
+            t("Prioridad ", "Priority ") + e.priority,
+          ].join(" · ");
+        };
+        box.addEventListener("input", refresh);
         this.field(box, e, "name", t("Nombre", "Name"), null, (v) => {
-          box.querySelector("h3").textContent = v;
+          title.textContent = v || t("Sin nombre", "Unnamed");
           for (const label of main.querySelectorAll("[data-ref]"))
             if (label.dataset.ref === id)
               label.firstChild.textContent = label.dataset.prefix + v;
         });
-        this.field(box, e, "kind", t("Tipo", "Type"), {
+        const kind = this.field(box, e, "kind", t("Tipo", "Type"), {
           ambient: t("Ambiente", "Ambient"),
           special: t("Especial", "Special"),
           arrival: t("Llegada", "Arrival"),
         });
-        this.field(box, e, "enabled", t("Activo", "Enabled"));
+        refresh();
+        this.field(box, e, "enabled", t("Habilitado", "Enabled"));
         this.field(
           box,
           e,
           "all",
           t("Todas las luces", "All lights"),
           null,
-          () => this.redraw(),
+          () => updateInheritance(),
         );
-        this.field(
+        const brightness = this.field(
           box,
           e,
           "level",
           t("Brillo (%)", "Brightness (%)"),
-        ).onchange = () => {
+        );
+        const updateInheritance = (brightness.onchange = () => {
           for (const option of box.querySelectorAll("option[value=inherit]"))
             option.textContent =
               t("Heredar", "Inherit") +
               " · " +
               (e.all ? e.level + " %" : t("Fuera", "Out"));
-        };
+        });
         this.field(
           box,
           e,
@@ -980,8 +1044,8 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
           }
         }
         for (const [k, name] of Object.entries(names(cfg.effects)))
-          if (k !== id)
-            this.field(
+          if (k !== id) {
+            const block = this.field(
               box,
               { v: e.blocked.includes(k) },
               "v",
@@ -992,6 +1056,9 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
                 if (v) e.blocked.push(k);
               },
             );
+            block.parentElement.dataset.ref = k;
+            block.parentElement.dataset.prefix = t("Bloquear ", "Block ");
+          }
         clone(box, cfg.effects, id);
         remove(box, cfg.effects, id);
       }

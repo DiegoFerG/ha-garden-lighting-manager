@@ -4,7 +4,7 @@
 
 Integración personalizada para Home Assistant con perfiles solares y horarios, ambientes y acciones temporales. Las luces se gestionan individualmente mediante entidades `light`. No exige una marca concreta ni un servidor adicional.
 
-**0.3.1 · Versión preliminar.** Empieza en observación. En ese modo el panel muestra objetivos y permite simular sesiones sin enviar órdenes. Las pruebas locales usan dispositivos simulados. Se ha probado la versión 0.2.2 en observación en HA. Queda validar el nuevo panel y el control físico.
+**0.3.2 · Versión preliminar.** Empieza en observación. En ese modo el panel muestra objetivos y permite simular sesiones sin enviar órdenes. Las pruebas locales usan dispositivos simulados. Se ha probado la versión 0.2.2 en observación en HA. Queda validar el nuevo panel y el control físico.
 
 ## Instalación
 

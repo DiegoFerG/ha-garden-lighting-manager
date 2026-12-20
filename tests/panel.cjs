@@ -69,6 +69,7 @@ app.hass = {
     return structuredClone(data);
   },
 };
+win.document.body.append(app);
 const root = app.root;
 const click = (text) => {
   const btn = [...root.querySelectorAll("button")].find(
@@ -114,6 +115,23 @@ async function test() {
   click("Ambientes y acciones");
   click("＋ Ambiente o acción");
   assert.equal(Object.keys(app.data.cfg.effects).length, 2);
+
+  const first = root.querySelector(".effect");
+  assert(first.open);
+  assert.equal(root.querySelectorAll(".effect[open]").length, 1);
+  const name = first.querySelector("input");
+  assert.equal(root.activeElement, name);
+  assert.equal(name.selectionEnd, name.value.length);
+  name.value = "Cinema";
+  name.dispatchEvent(new win.Event("input", { bubbles: true }));
+  assert.match(first.querySelector("summary").textContent, /Cinema/);
+  first.querySelector("input[type=checkbox]").click();
+  assert.match(first.querySelector("summary").textContent, /Deshabilitado/);
+  click("Duplicar");
+  assert.match(
+    root.querySelector(".effect[open] summary").textContent,
+    /Cinema \(2\)/,
+  );
   click("Luces");
   click("Guardar");
   await wait();
