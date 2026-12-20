@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3
+
+Manage only configured effect blocks. Add global or per-light rules on demand, retaining existing settings.
+
 ## 0.3.2
 
 Collapsed effect summaries. New and copied effects open at the top with their name selected until edited. Saved order is unchanged.

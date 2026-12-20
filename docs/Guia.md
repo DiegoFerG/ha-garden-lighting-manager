@@ -18,6 +18,8 @@ Un ambiente se mantiene hasta cancelar o vencer. Duración cero indica sesión i
 
 «Todas las luces» incluye futuras altas. Si se desactiva, solo participan las luces con valor explícito. En la matriz Asignaciones, vacío hereda el criterio y el brillo de la función, −1 excluye y 0 fuerza apagado. Las excepciones de bloqueo permiten, por ejemplo, inhibir Llegada junto a la piscina solo durante la película.
 
+En **Ambientes y acciones**, abre el ambiente que debe prevalecer y pulsa **Bloqueos → + Añadir bloqueo**. Elige el ambiente que quieres inhibir y selecciona todas las luces compartidas o una luz concreta. Puedes marcar otras luces en la regla. El bloqueo global conserva la selección individual por si vuelves a desactivarlo. **Quitar bloqueo** elimina ambas opciones. Guarda los cambios.
+
 Los efectos se resuelven por prioridad de 1 a 79, instante de inicio e ID. Los bloqueos se aplican por luz entre efectos participantes. Evita bloqueos recíprocos. Una orden manual prevalece sobre ambientes normales hasta su caducidad. Llegada puede suspenderla. Apagar manualmente durante Llegada excluye esa luz del refuerzo sin interrumpir las demás. El botón Auto retira la anulación individual y deja que se resuelvan los ambientes vigentes. El apagado manual vence al amanecer. El encendido vence al siguiente corte fijo a cero o al amanecer. Para el adaptador opcional, accionar el interruptor local también produce una orden manual.
 
 El disparador opcional compara el estado interno exacto, por ejemplo `binary_sensor.example` y `on`. Solo cuenta una transición conocida. Se puede cancelar al salir de ese estado. Para otras condiciones, utiliza los interruptores o esta acción en una automatización de HA con los identificadores de los atributos del interruptor.

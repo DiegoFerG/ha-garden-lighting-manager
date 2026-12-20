@@ -127,6 +127,32 @@ async function test() {
   assert.match(first.querySelector("summary").textContent, /Cinema/);
   first.querySelector("input[type=checkbox]").click();
   assert.match(first.querySelector("summary").textContent, /Deshabilitado/);
+
+  const rules = first.querySelector(".blocks");
+  assert.equal(rules.querySelectorAll(".block").length, 0);
+  rules.open = true;
+  const add = rules.querySelector("button");
+  add.click();
+  const picker = rules.querySelector("select");
+  assert.equal(picker.options.length, 2);
+  picker.value = "arrival";
+  picker.dispatchEvent(new win.Event("change"));
+  const cinema = Object.values(app.data.cfg.effects).find(
+    (e) => e.name === "Cinema",
+  );
+  assert.equal(cinema.blocked.length, 0);
+  click("Demo");
+  assert.equal(cinema.exceptions.arrival[0], "light.demo");
+  assert(add.disabled);
+  const global = rules.querySelector(".block input");
+  global.click();
+  assert.equal(cinema.blocked[0], "arrival");
+  global.click();
+  assert.equal(cinema.blocked.length, 0);
+  assert.equal(cinema.exceptions.arrival[0], "light.demo");
+  click("Quitar bloqueo");
+  assert.equal(cinema.exceptions.arrival, undefined);
+  assert(!add.disabled);
   click("Duplicar");
   assert.match(
     root.querySelector(".effect[open] summary").textContent,

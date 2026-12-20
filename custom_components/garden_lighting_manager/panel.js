@@ -223,6 +223,9 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
 .effect>summary .muted{font-weight:400}
 .editor{border-top:1px solid var(--line);padding:14px}
 @media(max-width:650px){.effect>summary{padding:12px;gap:8px}.effect>summary .muted{order:3;flex-basis:100%}}
+.blocks button:disabled{opacity:.55;cursor:default}
+.blocks [hidden]{display:none!important}
+.block{padding:4px 12px;border-radius:12px;background:var(--soft)}
     `,
     );
     const main = this.node(this.root, "main");
@@ -331,8 +334,6 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
         }[name] || name,
         name,
       );
-    const names = (items) =>
-      Object.fromEntries(Object.entries(items).map(([k, v]) => [k, v.name]));
     const lights = Object.keys(cfg.lights);
     const friendly = (k) => this.h.states[k]?.attributes.friendly_name || k;
     if (this.page === "effects" || this.page === "lights") {
@@ -949,7 +950,7 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
           title.textContent = v || t("Sin nombre", "Unnamed");
           for (const label of main.querySelectorAll("[data-ref]"))
             if (label.dataset.ref === id)
-              label.firstChild.textContent = label.dataset.prefix + v;
+              label.textContent = v || t("Sin nombre", "Unnamed");
         });
         const kind = this.field(box, e, "kind", t("Tipo", "Type"), {
           ambient: t("Ambiente", "Ambient"),
@@ -1016,49 +1017,169 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
           t("Participación y brillo por luz", "Participation and brightness"),
         );
         for (const key of lights) target(members, e, key, friendly(key));
-        e.exceptions ??= {};
-        for (const [k, name] of Object.entries(names(cfg.effects))) {
-          if (k === id) continue;
-          const group = this.node(box, "details");
-          const ref = this.node(
-            group,
-            "summary",
-            t("Inhibir por luz · ", "Suppress per light · ") + name,
-          );
-          ref.dataset.ref = k;
-          ref.dataset.prefix = t("Inhibir por luz · ", "Suppress per light · ");
-          for (const key of lights) {
-            this.field(
-              group,
-              { v: (e.exceptions[k] || []).includes(key) },
-              "v",
-              friendly(key),
-              null,
-              (v) => {
-                e.exceptions[k] = (e.exceptions[k] || []).filter(
-                  (x) => x !== key,
-                );
-                if (v) e.exceptions[k].push(key);
-              },
-            );
-          }
-        }
-        for (const [k, name] of Object.entries(names(cfg.effects)))
-          if (k !== id) {
-            const block = this.field(
-              box,
+
+        const rules = this.node(box, "details", null, "blocks");
+        const caption = this.node(rules, "summary");
+        this.node(
+          rules,
+          "small",
+          t(
+            "Mientras esté activo, este ambiente impedirá que los elegidos actúen en las luces que compartan.",
+            "While active, this effect suppresses selected effects on shared lights.",
+          ),
+        );
+        const list = this.node(rules, "div");
+        const picker = this.node(rules, "div");
+        const mark = () => {
+          this.dirty = true;
+          this.notice(t("Cambios sin guardar", "Unsaved changes"));
+        };
+        const keys = () =>
+          new Set([
+            ...e.blocked,
+            ...Object.keys(e.exceptions || {}).filter(
+              (k) => e.exceptions[k].length,
+            ),
+          ]);
+        const update = () => {
+          const count = keys().size;
+          caption.textContent =
+            t("Bloqueos", "Blocks") + " · " + (count || t("Ninguno", "None"));
+          add.disabled = count >= Object.keys(cfg.effects).length - 1;
+          add.title = add.disabled
+            ? t("No quedan ambientes disponibles", "No more effects available")
+            : "";
+        };
+        const render = (expanded) => {
+          picker.replaceChildren();
+          list.replaceChildren();
+          for (const k of keys()) {
+            const row = this.node(list, "details", null, "block");
+            row.open = k === expanded;
+            const line = this.node(row, "summary");
+            const name = this.node(line, "span", cfg.effects[k].name);
+            name.dataset.ref = k;
+            const scope = this.node(line, "span", null, "muted");
+            const refreshScope = () => {
+              const n = e.exceptions?.[k]?.length || 0;
+              scope.textContent =
+                " · " +
+                (e.blocked.includes(k)
+                  ? t("Todas las luces compartidas", "All shared lights")
+                  : n === 1
+                    ? t("1 luz", "1 light")
+                    : n + t(" luces", " lights"));
+            };
+            refreshScope();
+            const all = this.field(
+              row,
               { v: e.blocked.includes(k) },
               "v",
-              t("Bloquear ", "Block ") + name,
+              t("Todas las luces compartidas", "All shared lights"),
               null,
               (v) => {
                 e.blocked = e.blocked.filter((x) => x !== k);
                 if (v) e.blocked.push(k);
+                individual.hidden = v;
+                refreshScope();
+                update();
               },
             );
-            block.parentElement.dataset.ref = k;
-            block.parentElement.dataset.prefix = t("Bloquear ", "Block ");
+            const individual = this.node(row, "div");
+            individual.hidden = all.checked;
+            for (const light of lights)
+              this.field(
+                individual,
+                { v: e.exceptions?.[k]?.includes(light) || false },
+                "v",
+                friendly(light),
+                null,
+                (v) => {
+                  const selected = new Set(e.exceptions?.[k]);
+                  if (v) selected.add(light);
+                  else selected.delete(light);
+                  e.exceptions ??= {};
+                  if (selected.size) e.exceptions[k] = [...selected];
+                  else delete e.exceptions[k];
+                  refreshScope();
+                  update();
+                },
+              );
+            this.button(
+              row,
+              t("Quitar bloqueo", "Remove block"),
+              () => {
+                e.blocked = e.blocked.filter((x) => x !== k);
+                if (e.exceptions) delete e.exceptions[k];
+                mark();
+                render();
+              },
+              "warn",
+            );
           }
+          update();
+        };
+        const add = this.button(
+          rules,
+          t("+ Añadir bloqueo", "+ Add block"),
+          () => {
+            render();
+            const label = this.node(
+              picker,
+              "label",
+              t("Ambiente que se bloqueará", "Effect to suppress"),
+            );
+            const select = this.node(label, "select");
+            select.add(
+              new Option(t("Selecciona un ambiente", "Select an effect"), ""),
+            );
+            const used = keys();
+            for (const [key, item] of Object.entries(cfg.effects)) {
+              if (key === id || used.has(key)) continue;
+              const option = new Option(item.name, key);
+              option.dataset.ref = key;
+              select.add(option);
+            }
+            const options = this.node(picker, "div");
+            select.onchange = () => {
+              options.replaceChildren();
+              const key = select.value;
+              if (!key) return;
+              const apply = (light) => {
+                if (light) {
+                  e.exceptions ??= {};
+                  e.exceptions[key] = [light];
+                } else e.blocked.push(key);
+                mark();
+                render(key);
+              };
+              this.button(
+                options,
+                t(
+                  "Bloquear en todas las compartidas",
+                  "Block on all shared lights",
+                ),
+                () => apply(),
+              );
+              if (lights.length)
+                this.node(
+                  options,
+                  "small",
+                  t(
+                    "O elige la primera luz y después marca las demás.",
+                    "Or choose the first light, then select any others.",
+                  ),
+                );
+              for (const light of lights)
+                this.button(options, friendly(light), () => apply(light));
+            };
+            this.button(picker, t("Cancelar", "Cancel"), () =>
+              picker.replaceChildren(),
+            );
+            select.focus();
+          },
+        );
+        render();
         clone(box, cfg.effects, id);
         remove(box, cfg.effects, id);
       }
