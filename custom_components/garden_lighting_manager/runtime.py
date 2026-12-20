@@ -158,12 +158,15 @@ class Manager:
                 if l["enabled"] and l["profile"]:
                     hold.pop(k, None)
                 elif k not in hold:
+                    previous_manual = state["manual"].pop(k, None)
                     current = self.status.get(k, {})
                     saved = (
                         current.get("scheduled")
                         if current.get("end") is not None
                         else self.brightness(k)
                     )
+                    if previous_manual is not None:
+                        saved = previous_manual["level"]
                     if saved is not None:
                         hold[k] = saved
             for k in set(hold) - cfg["lights"].keys():
@@ -255,6 +258,12 @@ class Manager:
                 ):
                     mode = "local_sync"
                 result.update(actual=actual, authority=authority, gate=mode)
+                if mode == "ready" and any(
+                    other is not self and other.cfg["lights"].get(k, {}).get("live")
+                    for other in self.hass.data[DOMAIN].values()
+                ):
+                    mode = "duplicate_owner"
+                    result["gate"] = mode
                 if mode != "ready":
                     self.sent.pop(k, None)
                     self.ack.pop(k, None)
@@ -265,9 +274,14 @@ class Manager:
                 signature = (target, deadline, record_for.get(k), l["manual"], bridge)
                 arm = bridge and self.ack.get(k) != signature
                 if target is None or (actual == target and not arm):
+                    if target is not None and self.sent.get(k, (None,))[0] != signature:
+                        self.sent.pop(k, None)
                     continue
                 if self.stopped:
                     return
+                if min(due) <= dt_util.now().timestamp():
+                    result["gate"] = "recalculating"
+                    continue
                 if not self.hass.is_running:
                     result["gate"] = "starting"
                     continue

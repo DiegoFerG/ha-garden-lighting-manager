@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2 · Preview
+
+- Added local brand asset, stricter output ownership and stale decision checks.
+- Preserve the base level when suspending schedules. Refuse remote dimmer commands until the local sequence is readable.
+
 ## 0.2.1 · Preview
 
 - Assignment matrix, per-light effect suppression, state triggers, diagnostics and configuration download.

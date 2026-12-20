@@ -2,7 +2,7 @@
 
 [Español](README.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
-**0.2.1 preview.** A custom Home Assistant integration for time and solar profiles, temporary effects and individual light decisions. Local checks use simulated devices. Actual HA deployment and physical device testing are pending.
+**0.2.2 preview.** A custom Home Assistant integration for time and solar profiles, temporary effects and individual light decisions. Local checks use simulated devices. Actual HA deployment and physical device testing are pending.
 
 ## Setup
 

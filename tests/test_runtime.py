@@ -144,3 +144,19 @@ class ManagerTests(IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             await self.m.run("save", 0, cfg)
         self.call.assert_not_called()
+
+    async def test_suspend_manual_and_return(self):
+        await self.m.run("manual", LIGHT, 100)
+        cfg = deepcopy(self.m.cfg)
+        cfg["lights"][LIGHT]["enabled"] = False
+        await self.m.run("save", 0, cfg)
+        self.assertEqual(self.m.status[LIGHT]["level"], 100)
+        await self.m.run("session", "arrival", True)
+        self.assertEqual(self.m.status[LIGHT]["level"], 75)
+        await self.m.run("session", "arrival", False)
+        self.assertEqual(self.m.status[LIGHT]["level"], 100)
+        cfg = deepcopy(self.m.cfg)
+        cfg["lights"][LIGHT]["enabled"] = True
+        await self.m.run("save", 1, cfg)
+        self.assertEqual(self.m.status[LIGHT]["level"], 50)
+        self.call.assert_not_called()

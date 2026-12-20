@@ -44,7 +44,7 @@ Shelly.call("KVS.Get",{key:"glm_action"},function(res,err) {
       stamp=Number(parts[1]);
       last=Number(parts[2]);
     }
-  } else if (err!==-105 && err!==404) {
+  } else {
     // Refuse remote commands if storage could not be read.
     print("GLM: initialise KVS glm_action to 0:0:0 before first run",err);
     return;
@@ -66,7 +66,7 @@ Shelly.addStatusHandler(function(event) {
 });
 Timer.set(1000,true,function() {
   let now=clock();
-  if (dirty && !writing && ready) {
+  if (dirty && !writing && ready && now) {
     if (!stamp) stamp=now;
     persist();
   }

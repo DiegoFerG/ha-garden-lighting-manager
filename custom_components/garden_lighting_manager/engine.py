@@ -73,6 +73,10 @@ def validate(cfg):
     )
     for group, items in cfg.items():
         check(isinstance(items, dict), group)
+        check(
+            not set(items).intersection({"__proto__", "constructor", "prototype"}),
+            "reserved id",
+        )
         for key, obj in items.items():
             check(
                 isinstance(obj, dict) and re.fullmatch(r"[a-z0-9_]+", key)
@@ -391,6 +395,7 @@ def reconcile(state, key, light, record, now, events, location):
         return
     end = expiry(level, datetime.fromtimestamp(stamp, now.tzinfo), events, location)
     if not light["enabled"] or not light["profile"]:
+        state["manual"].pop(key, None)
         state["hold"][key] = level
     elif end > now.timestamp():
         state["manual"][key] = {"level": level, "end": end}
