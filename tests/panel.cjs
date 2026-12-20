@@ -1,0 +1,112 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const { JSDOM } = require("jsdom");
+const win = new JSDOM("<body></body>", { runScripts: "outside-only" }).window;
+win.structuredClone = structuredClone;
+win.confirm = () => true;
+win.eval(
+  fs.readFileSync("custom_components/garden_lighting_manager/panel.js", "utf8"),
+);
+const app = win.document.createElement("glm-panel");
+const messages = [];
+const data = {
+  entries: { home: "Demo" },
+  entry: "home",
+  revision: 0,
+  state: {},
+  cfg: {
+    lights: {
+      "light.demo": {
+        enabled: true,
+        live: false,
+        profile: "demo",
+        manual: 100,
+        guard: "",
+        contact: "",
+        required: "on",
+        maximum: 100,
+        minimum: 1,
+        transition: 3,
+      },
+    },
+    profiles: {
+      demo: {
+        name: "<svg onload=alert(1)>",
+        rules: [
+          {
+            name: "Night",
+            id: "night",
+            value: "22:00",
+            level: 5,
+            trigger: "time",
+            overrides: {},
+          },
+        ],
+      },
+    },
+    effects: {
+      arrival: {
+        name: "Arrival",
+        priority: 70,
+        duration: 15,
+        transition: 3,
+        level: 75,
+        kind: "arrival",
+        enabled: true,
+        targets: {},
+        blocked: [],
+        all: true,
+      },
+    },
+  },
+  status: { "light.demo": { actual: 0, level: 5, gate: "observe" } },
+};
+app.hass = {
+  language: "es",
+  states: { "light.demo": { attributes: { friendly_name: "Demo" } } },
+  callWS: async (msg) => {
+    messages.push(structuredClone(msg));
+    return structuredClone(data);
+  },
+};
+const root = app.root;
+const click = (text) => {
+  const btn = [...root.querySelectorAll("button")].find(
+    (b) => b.textContent === text,
+  );
+  assert(btn, text);
+  btn.click();
+};
+const wait = () => new Promise((resolve) => setImmediate(resolve));
+async function test() {
+  await wait();
+  assert.match(root.textContent, /observe/);
+  click("▶ Arrival");
+  await wait();
+  assert.equal(messages.at(-1).op, "session");
+  click("Perfiles");
+  assert.equal(root.querySelector("svg"), null);
+  click("＋ Escena");
+  assert.equal(app.data.cfg.profiles.demo.rules.length, 2);
+  click("Ambientes y acciones");
+  click("＋ Ambiente o acción");
+  assert.equal(Object.keys(app.data.cfg.effects).length, 2);
+  click("Luces");
+  click("Guardar");
+  await wait();
+  assert.equal(messages.at(-1).op, "save");
+  click("Copias");
+  const area = root.querySelector("textarea");
+  const backup = JSON.parse(area.value);
+  backup.cfg.lights["light.demo"].live = true;
+  area.value = JSON.stringify(backup);
+  click("Previsualizar importación");
+  assert.equal(app.data.cfg.lights["light.demo"].live, false);
+  assert.equal(messages.length, 3);
+  win.close();
+  console.log("Panel DOM checks passed");
+}
+test().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});

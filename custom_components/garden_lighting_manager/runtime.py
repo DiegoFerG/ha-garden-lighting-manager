@@ -1,0 +1,241 @@
+"""One serialized runtime per configuration entry."""
+
+import asyncio
+import logging
+from copy import deepcopy
+
+from homeassistant.core import callback
+from homeassistant.helpers.event import (
+    async_track_point_in_utc_time,
+    async_track_state_change_event,
+)
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+
+from . import engine
+from .schedule import build, expiry
+
+DOMAIN = "garden_lighting_manager"
+_LOGGER = logging.getLogger(__name__)
+
+
+class Manager:
+    def __init__(self, hass, entry):
+        self.hass = hass
+        self.entry = entry
+        self.store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
+        self.lock = hass.data.setdefault("_glm_lock", asyncio.Lock())
+        self.status = {}
+        self.listeners = set()
+        self.sent = {}
+        self.unsubscribe = self.cancel = None
+        self.stopped = False
+        self.pending = False
+
+    async def load(self):
+        data = await self.store.async_load()
+        if data is None:
+            data = dict(
+                cfg=engine.initial(self.entry.data["lights"]), state={}, revision=0
+            )
+        self.data = data
+        engine.validate(self.cfg)
+        self.watch()
+
+    @property
+    def cfg(self):
+        return self.data["cfg"]
+
+    @property
+    def location(self):
+        c = self.hass.config
+        return c.latitude, c.longitude, c.elevation
+
+    def stop(self):
+        self.stopped = True
+        if self.unsubscribe:
+            self.unsubscribe()
+        if self.cancel:
+            self.cancel()
+
+    def watch(self):
+        if self.unsubscribe:
+            self.unsubscribe()
+        ids = set(self.cfg["lights"])
+        for l in self.cfg["lights"].values():
+            ids.update(x for x in (l["guard"], l["contact"]) if x)
+        self.unsubscribe = (
+            async_track_state_change_event(self.hass, list(ids), self.changed)
+            if ids
+            else None
+        )
+
+    def read(self, key):
+        s = self.hass.states.get(key) if key else None
+        return s.state if s else None
+
+    def brightness(self, key):
+        s = self.hass.states.get(key)
+        if not s or s.state not in ("on", "off"):
+            return None
+        if s.state == "off":
+            return 0
+        return max(1, round((s.attributes.get("brightness") or 255) * 100 / 255))
+
+    @callback
+    def changed(self, event):
+        if not self.pending:
+            self.pending = True
+            self.hass.async_create_task(self.run())
+
+    async def tick(self, _):
+        await self.run()
+
+    async def run(self, op="tick", key=None, value=None):
+        async with self.lock:
+            if self.stopped:
+                return
+            if op == "tick":
+                self.pending = False
+            now = dt_util.now()
+            ts = now.timestamp()
+            candidate = deepcopy(self.data)
+            cfg = candidate["cfg"]
+            state = candidate["state"]
+            if op == "save":
+                engine.check(key == candidate["revision"], "configuration changed")
+                cfg = engine.validate(value)
+                for other in self.hass.data[DOMAIN].values():
+                    if other is self:
+                        continue
+                    for k, l in cfg["lights"].items():
+                        engine.check(
+                            not (
+                                l["live"] and other.cfg["lights"].get(k, {}).get("live")
+                            ),
+                            "duplicate live light",
+                        )
+                candidate["cfg"] = cfg
+                candidate["revision"] += 1
+                self.sent.clear()
+                for ident in list(state.get("history", {})):
+                    if cfg["lights"].get(ident, {}).get("contact") != self.cfg[
+                        "lights"
+                    ].get(ident, {}).get("contact"):
+                        state["history"].pop(ident, None)
+            engine.expire(state, cfg, ts)
+            calendars = build(cfg, now, self.location)
+            hold = state.setdefault("hold", {})
+            for k, l in cfg["lights"].items():
+                if l["enabled"] and l["profile"]:
+                    hold.pop(k, None)
+                elif k not in hold:
+                    current = self.status.get(k, {})
+                    saved = (
+                        current.get("scheduled")
+                        if current.get("end") is not None
+                        else self.brightness(k)
+                    )
+                    if saved is not None:
+                        hold[k] = saved
+            for k in set(hold) - cfg["lights"].keys():
+                del hold[k]
+            if op == "session":
+                engine.session(state, cfg["effects"], key, value, ts)
+            problems = {}
+            for k, l in cfg["lights"].items():
+                if not l["contact"]:
+                    continue
+                try:
+                    record = self.read(l["contact"]) or ""
+                    engine.reconcile(
+                        state,
+                        k,
+                        l,
+                        record,
+                        now,
+                        calendars.get(l["profile"], []),
+                        self.location,
+                    )
+                except (TypeError, ValueError, OverflowError, OSError):
+                    problems[k] = "local_sync"
+            if op == "manual":
+                l = cfg["lights"][key]
+                state.setdefault("ordered", {})[key] = ts
+                end = expiry(value, now, calendars.get(l["profile"], []), self.location)
+                if not l["enabled"] or not l["profile"]:
+                    if value is not None:
+                        hold[key] = value
+                    value = None
+                engine.manual(state, key, value, end)
+            if op == "save":
+                for k, l in cfg["lights"].items():
+                    if l["live"] and not self.cfg["lights"].get(k, {}).get("live"):
+                        engine.check(
+                            not state["sessions"],
+                            "Stop sessions before enabling control",
+                        )
+                        state["manual"].pop(k, None)
+            if candidate != self.data:
+                await self.store.async_save(candidate)
+                self.data = candidate
+                if op == "save":
+                    self.watch()
+            due = [ts + 30]
+            for group in ("sessions", "manual"):
+                due.extend(s["end"] for s in state[group].values() if s["end"] > ts)
+            self.status = {}
+            for k, l in cfg["lights"].items():
+                events = calendars.get(l["profile"], [])
+                result = engine.resolve(cfg, state, k, events, ts)
+                self.status[k] = result
+                if result["upcoming"]:
+                    due.append(result["upcoming"][0])
+                actual = self.brightness(k)
+                authority = self.read(l["guard"])
+                mode = engine.gate(l, actual, authority)
+                if k in problems and l["live"]:
+                    mode = problems[k]
+                result.update(actual=actual, authority=authority, gate=mode)
+                if mode != "ready":
+                    self.sent.pop(k, None)
+                    continue
+                target = result["level"]
+                if target is None or actual == target:
+                    continue
+                if self.stopped or not self.hass.is_running:
+                    return
+                last, until = self.sent.get(k, (None, 0))
+                if last == target and ts < until:
+                    continue
+                params = {"entity_id": k}
+                entity = self.hass.states.get(k)
+                colors = entity.attributes.get("supported_color_modes", [])
+                if target and target < 100 and set(colors or []) == {"onoff"}:
+                    result["gate"] = "not_dimmable"
+                    continue
+                if target and set(colors or []) != {"onoff"}:
+                    params["brightness_pct"] = round(target)
+                if entity.attributes.get("supported_features", 0) & 32:
+                    params["transition"] = result["transition"]
+                self.sent[k] = (target, ts + max(5, result["transition"] + 2))
+                try:
+                    async with asyncio.timeout(10):
+                        await self.hass.services.async_call(
+                            "light",
+                            "turn_on" if target else "turn_off",
+                            params,
+                            blocking=True,
+                        )
+                except Exception:
+                    result["gate"] = "error"
+                    _LOGGER.exception("Unable to set %s", k)
+            if self.stopped:
+                return
+            if self.cancel:
+                self.cancel()
+            self.cancel = async_track_point_in_utc_time(
+                self.hass, self.tick, dt_util.utc_from_timestamp(min(due))
+            )
+            for listener in tuple(self.listeners):
+                listener()

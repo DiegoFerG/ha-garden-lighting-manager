@@ -1,44 +1,46 @@
-"""Observe light states without issuing service calls."""
+"""Public summary and per-light decisions."""
 
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.core import callback
-from homeassistant.helpers.event import async_track_state_change_event
+
+from .runtime import DOMAIN
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities([LightsOn(entry)])
+    async_add_entities([LightsOn(hass.data[DOMAIN][entry.entry_id])])
 
 
 class LightsOn(SensorEntity):
-    """Count active lights, reporting missing data separately."""
-
     _attr_should_poll = False
     _attr_icon = "mdi:lightbulb-group"
 
-    def __init__(self, entry):
-        self._attr_unique_id = f"{entry.entry_id}_on"
-        self._attr_name = f"GLM {entry.title}"
-        self._lights = tuple(dict.fromkeys(entry.data["lights"]))
+    def __init__(self, m):
+        self.manager = m
+        self._attr_unique_id = f"{m.entry.entry_id}_on"
+        self._attr_name = f"GLM {m.entry.title}"
 
     async def async_added_to_hass(self):
-        self.async_on_remove(
-            async_track_state_change_event(self.hass, self._lights, self._changed)
-        )
-        self._refresh()
+        self.manager.listeners.add(self.refresh)
+        self.async_on_remove(lambda: self.manager.listeners.discard(self.refresh))
 
     @callback
-    def _changed(self, event):
-        self._refresh()
+    def refresh(self):
         self.async_write_ha_state()
 
-    @callback
-    def _refresh(self):
-        states = {key: self.hass.states.get(key) for key in self._lights}
-        missing = [key for key, s in states.items()
-                   if s is None or s.state not in ("on", "off")]
-        self._attr_native_value = sum(
-            1 for s in states.values() if s is not None and s.state == "on"
-        ) if len(missing) < len(states) else None
-        self._attr_extra_state_attributes = {
-            "monitored": len(states), "unknown_or_unavailable": missing
-        }
+    @property
+    def native_value(self):
+        levels = [
+            x["actual"] for x in self.manager.status.values() if x["actual"] is not None
+        ]
+        return sum(x > 0 for x in levels) if levels else None
+
+    @property
+    def extra_state_attributes(self):
+        status = self.manager.status
+        return dict(
+            monitored=len(status),
+            unknown_or_unavailable=[
+                k for k, v in status.items() if v["actual"] is None
+            ],
+            decisions=status,
+        )

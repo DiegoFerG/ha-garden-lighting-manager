@@ -1,13 +1,18 @@
 {
-  "domain": "garden_lighting_manager",
-  "name": "Garden Lighting Manager",
   "codeowners": [
     "@DiegoFerG"
   ],
   "config_flow": true,
+  "dependencies": [
+    "panel_custom",
+    "websocket_api",
+    "http"
+  ],
   "documentation": "https://github.com/DiegoFerG/ha-garden-lighting-manager",
-  "integration_type": "helper",
-  "iot_class": "calculated",
+  "domain": "garden_lighting_manager",
+  "integration_type": "service",
+  "iot_class": "local_push",
   "issue_tracker": "https://github.com/DiegoFerG/ha-garden-lighting-manager/issues",
-  "version": "0.1.0"
+  "name": "Garden Lighting Manager",
+  "version": "0.2.0"
 }

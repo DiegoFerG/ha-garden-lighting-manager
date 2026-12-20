@@ -1,7 +1,6 @@
 """Configure a named set of lights."""
 
 import voluptuous as vol
-
 from homeassistant import config_entries
 from homeassistant.helpers import selector
 
@@ -20,11 +19,13 @@ class GardenFlow(config_entries.ConfigFlow, domain="garden_lighting_manager"):
             errors["base"] = "missing"
         return self.async_show_form(
             step_id="user",
-            data_schema=vol.Schema({
-                vol.Required("name"): str,
-                vol.Required("lights"): selector.EntitySelector(
-                    selector.EntitySelectorConfig(domain="light", multiple=True)
-                ),
-            }),
+            data_schema=vol.Schema(
+                {
+                    vol.Required("name"): str,
+                    vol.Required("lights"): selector.EntitySelector(
+                        selector.EntitySelectorConfig(domain="light", multiple=True)
+                    ),
+                }
+            ),
             errors=errors,
         )

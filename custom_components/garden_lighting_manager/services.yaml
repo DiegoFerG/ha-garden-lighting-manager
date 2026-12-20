@@ -1,0 +1,19 @@
+set_effect:
+  name: Set lighting effect
+  description: Start or cancel a GLM session using the identifiers from its switch attributes.
+  fields:
+    entry_id:
+      name: GLM entry ID
+      required: true
+      selector:
+        text:
+    effect:
+      name: Effect ID
+      required: true
+      selector:
+        text:
+    active:
+      name: Active
+      required: true
+      selector:
+        boolean:

@@ -1,0 +1,364 @@
+"""Pure lighting decisions. All deadlines use Unix seconds."""
+
+import re
+from datetime import datetime, time, timedelta
+from math import isfinite
+
+
+def initial(lights):
+    def rule(key, name, trigger, value, level):
+        return dict(
+            id=key, name=name, trigger=trigger, value=value, level=level, overrides={}
+        )
+
+    return {
+        "profiles": {
+            "access": {
+                "name": "Access",
+                "rules": [
+                    rule("day", "Day", "sunrise", 0, 0),
+                    rule("dusk", "Twilight", "sunset", 0, 5),
+                    rule("dark", "Evening", "descending", -6, 50),
+                    rule("night", "Night", "time", "23:15", 15),
+                    rule("cut", "After midnight", "time", "00:15", 0),
+                ],
+            }
+        },
+        "lights": {
+            key: dict(
+                profile="access",
+                live=False,
+                enabled=True,
+                transition=3,
+                manual=100,
+                minimum=1,
+                maximum=100,
+                guard="",
+                required="on",
+                contact="",
+            )
+            for key in lights
+        },
+        "effects": {
+            "arrival": dict(
+                name="Arrival",
+                kind="arrival",
+                duration=15,
+                priority=70,
+                level=75,
+                all=True,
+                targets={},
+                blocked=[],
+                transition=3,
+                enabled=True,
+            )
+        },
+    }
+
+
+def check(ok, field):
+    if not ok:
+        raise ValueError(field)
+
+
+def number(n, low, high):
+    return type(n) in (float, int) and isfinite(n) and low <= n <= high
+
+
+def validate(cfg):
+    """Reject malformed imports before any change to the running configuration."""
+    check(
+        isinstance(cfg, dict) and set(cfg) == {"lights", "profiles", "effects"},
+        "collections",
+    )
+    for group, items in cfg.items():
+        check(isinstance(items, dict), group)
+        for key, obj in items.items():
+            check(
+                isinstance(obj, dict) and re.fullmatch(r"[a-z0-9_]+", key)
+                if group != "lights"
+                else re.fullmatch(r"light\.[a-z0-9_]+", key),
+                key,
+            )
+            if group != "lights":
+                check(isinstance(obj["name"], str) and obj["name"].strip(), key)
+            for flag in ("enabled", "live", "all"):
+                check(type(obj.get(flag, False)) is bool, flag)
+    contacts = set()
+    for key, l in cfg["lights"].items():
+        check(l["profile"] == "" or l["profile"] in cfg["profiles"], "profile")
+        check(
+            number(l["minimum"], 1, 100) and number(l["maximum"], l["minimum"], 100),
+            "limits",
+        )
+        check(number(l["transition"], 0, 300) and number(l["manual"], 1, 100), "light")
+        check(isinstance(l["guard"], str) and isinstance(l["contact"], str), "entity")
+        check(type(l["live"]) is bool and type(l["enabled"]) is bool, "flags")
+        check(
+            not l["guard"]
+            or re.fullmatch(
+                r"(binary_sensor|sensor|input_boolean)\.[a-z0-9_]+", l["guard"]
+            ),
+            "guard",
+        )
+        check(
+            isinstance(l["required"], str)
+            and l["required"] not in ("", "unknown", "unavailable"),
+            "required",
+        )
+        if l["contact"]:
+            check(
+                re.fullmatch(r"sensor\.[a-z0-9_]+", l["contact"])
+                and l["contact"] not in contacts,
+                "contact",
+            )
+            contacts.add(l["contact"])
+
+    def levels(values, exclude=False):
+        check(isinstance(values, dict), "levels")
+        for key, n in values.items():
+            check(
+                key in cfg["lights"]
+                and number(n, -1 if exclude else 0, 100)
+                and (n >= 0 or n == -1),
+                "target " + key,
+            )
+
+    for p in cfg["profiles"].values():
+        seen = set()
+        check(isinstance(p["rules"], list), "rules")
+        clocks = [
+            r["value"]
+            for r in p["rules"]
+            if r.get("enabled", True) and r["trigger"] == "time"
+        ]
+        check(
+            len(set(clocks)) == len(clocks)
+            and sum(a > b for a, b in zip(clocks, clocks[1:])) <= 1,
+            "clock order",
+        )
+        for r in p["rules"]:
+            check(
+                isinstance(r["name"], str)
+                and r["name"].strip()
+                and r["id"] not in seen
+                and re.fullmatch("[a-z0-9_]+", r["id"]),
+                "rule",
+            )
+            seen.add(r["id"])
+            t, v = r["trigger"], r["value"]
+            check(
+                type(r.get("enabled", True)) is bool and number(r["level"], 0, 100),
+                "scene",
+            )
+            if t == "time":
+                check(re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v), "time")
+            elif t in ("sunrise", "sunset"):
+                check(number(v, -720, 720), "offset")
+            else:
+                check(
+                    t in ("ascending", "descending") and number(v, -90, 90), "elevation"
+                )
+            levels(r["overrides"])
+    for key, e in cfg["effects"].items():
+        check(e["kind"] in ("arrival", "ambient", "special"), "kind")
+        check(
+            number(e["level"], 0, 100)
+            and number(e["duration"], 0, 525600)
+            and number(e["transition"], 0, 300),
+            "duration/level",
+        )
+        check(
+            number(e["priority"], 1, 79)
+            and type(e["enabled"]) is bool
+            and type(e["all"]) is bool,
+            "priority",
+        )
+        check(
+            isinstance(e["blocked"], list)
+            and all(k in cfg["effects"] and k != key for k in e["blocked"]),
+            "blocked",
+        )
+        levels(e["targets"], True)
+    return cfg
+
+
+def timeline(profile, now, solar):
+    """Resolve ordered scenes within a cycle starting at the first rule.
+
+    Each fixed time acts as a boundary for preceding solar events. A missing
+    solar event skips that rule. A clock wrap places the cut on the next day.
+    """
+    events = []
+    rules = [r for r in profile["rules"] if r.get("enabled", True)]
+    for offset in (-2, -1, 0, 1, 2):
+        day = now.date() + timedelta(days=offset)
+        previous_clock = None
+        last = None
+        cycle = []
+        for r in rules:
+            kind, val = r["trigger"], r["value"]
+            if kind == "time":
+                if previous_clock is not None and val < previous_clock:
+                    day += timedelta(days=1)
+                previous_clock = val
+                at = datetime.combine(
+                    day, time.fromisoformat(val), now.tzinfo
+                ).timestamp()
+                if (
+                    len(cycle) > 0
+                    and last
+                    and at < last
+                    and int(val[:2]) < 12
+                    and cycle[-1][1]["trigger"] in ("sunset", "descending")
+                ):
+                    day += timedelta(days=1)
+                    at = datetime.combine(
+                        day, time.fromisoformat(val), now.tzinfo
+                    ).timestamp()
+                while (
+                    cycle and cycle[-1][0] >= at and cycle[-1][1]["trigger"] != "time"
+                ):
+                    cycle.pop()
+            else:
+                at = solar(day, kind, val)
+                if at is None:
+                    continue
+                if last is not None and at < last:
+                    if (
+                        kind in ("ascending", "descending")
+                        and cycle
+                        and cycle[-1][1]["trigger"] in ("sunrise", "sunset")
+                    ):
+                        at = last
+                    else:
+                        continue
+            cycle.append((at, r))
+            last = at
+        events.extend(cycle)
+    return sorted(events, key=lambda x: x[0])
+
+
+def session(state, effects, key, on, now):
+    active = state.setdefault("sessions", {})
+    if not on:
+        active.pop(key, None)
+        return
+    e = effects[key]
+    check(e["enabled"], "disabled")
+    if key in active and (not active[key]["end"] or active[key]["end"] > now):
+        return
+    duration = e["duration"] * 60
+    active[key] = {"start": now, "end": now + duration if duration else 0, "skip": []}
+
+
+def manual(state, key, level, end):
+    bases = state.setdefault("manual", {})
+    if level is None:
+        bases.pop(key, None)
+    else:
+        check(number(level, 0, 100), "level")
+        bases[key] = {"level": level, "end": end}
+    for s in state.get("sessions", {}).values():
+        if key not in s["skip"]:
+            s["skip"].append(key)
+
+
+def expire(state, cfg, now):
+    for group, allowed in (("manual", cfg["lights"]), ("sessions", cfg["effects"])):
+        records = state.setdefault(group, {})
+        for key, record in list(records.items()):
+            if (
+                key not in allowed
+                or (record["end"] and now >= record["end"])
+                or (group == "sessions" and not allowed[key]["enabled"])
+            ):
+                del records[key]
+
+
+def resolve(cfg, state, key, events, now):
+    light = cfg["lights"][key]
+    past = [r for at, r in events if at <= now]
+    upcoming = next(((at, r["name"]) for at, r in events if at > now), None)
+    rule = past[-1] if past else None
+    level = rule["overrides"].get(key, rule["level"]) if rule else None
+    result = dict(
+        scene=rule["name"] if rule else None,
+        scheduled=level,
+        upcoming=upcoming,
+        transition=light["transition"],
+    )
+    source = "profile"
+    override = state.get("manual", {}).get(key)
+    if not light["enabled"] or not light["profile"]:
+        source = "hold"
+        level = state.get("hold", {}).get(key)
+    if override:
+        level = override["level"]
+        source = "manual"
+    candidates = []
+    for eid, s in state.get("sessions", {}).items():
+        effect = cfg["effects"][eid]
+        target = effect["targets"].get(key, effect["level"] if effect["all"] else -1)
+        if (
+            target < 0
+            or (key in s["skip"] and effect["kind"] == "arrival")
+            or (override and effect["kind"] != "arrival")
+        ):
+            continue
+        candidates.append((effect["priority"], s["start"], eid, target))
+    blocked = set()
+    for _, _, eid, _ in sorted(candidates, reverse=True):
+        if eid not in blocked:
+            blocked.update(cfg["effects"][eid]["blocked"])
+    winner = max((c for c in candidates if c[2] not in blocked), default=None)
+    if winner:
+        _, _, source, level = winner
+        result.update(
+            transition=cfg["effects"][source]["transition"],
+            end=state["sessions"][source]["end"],
+        )
+    if level:
+        level = max(light["minimum"], min(level, light["maximum"]))
+    return dict(result, source=source, level=level)
+
+
+def gate(light, actual, authority):
+    if not light["live"]:
+        return "observe"
+    if light["guard"] and (
+        authority in (None, "unavailable", "unknown") or authority != light["required"]
+    ):
+        return "blocked"
+    return "unavailable" if actual is None else "ready"
+
+
+def reconcile(state, key, light, record, now, events, location):
+    """Use confirmed local action, never invert the reported output a second time."""
+    from .schedule import expiry
+
+    seq, stamp, level = map(int, record.split(":"))
+    check(
+        seq >= 0 and 0 <= level <= 100 and 0 <= stamp <= now.timestamp() + 5,
+        "local clock",
+    )
+    history = state.setdefault("history", {})
+    previous = history.get(key, [-1, 0])
+    check(seq >= previous[0] and stamp >= previous[1], "counter reset")
+    if seq == previous[0]:
+        check(stamp == previous[1], "sequence")
+        return
+    check(not seq or stamp > 0, "clock")
+    history[key] = [seq, stamp]
+    if not seq or stamp < state.get("ordered", {}).get(key, 0):
+        return
+    end = expiry(level, datetime.fromtimestamp(stamp, now.tzinfo), events, location)
+    if not light["enabled"] or not light["profile"]:
+        state["hold"][key] = level
+    elif end > now.timestamp():
+        state["manual"][key] = {"level": level, "end": end}
+    else:
+        state["manual"].pop(key, None)
+    for s in state["sessions"].values():
+        if int(s["start"]) <= stamp and key not in s["skip"]:
+            s["skip"].append(key)

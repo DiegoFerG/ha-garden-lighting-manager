@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Garden Lighting Manager",
-        "description": "Observation only. No lights will be changed.",
+        "description": "Starts in observation mode. Configure profiles and opt in to control in GLM.",
         "data": {
           "name": "Name",
           "lights": "Lights"

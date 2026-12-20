@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Garden Lighting Manager",
-        "description": "Solo observación. No se modificarán las luces.",
+        "description": "Inicio en observación. Configura los perfiles y el control opcional desde GLM.",
         "data": {
           "name": "Nombre",
           "lights": "Luces"
