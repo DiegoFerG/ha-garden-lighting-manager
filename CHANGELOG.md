@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+Expandable schedule rows, explicit participation choices, compact diagnostics and grouped fallback settings.
+
 ## 0.3.0
 
 Responsive overview with observation and live indicators, actual and target brightness, active inhibition reasons, bounded HH:MM:SS timers, entity suggestions and optional triggers. Existing configuration and deadlines are preserved.

@@ -12,21 +12,31 @@ class GardenPanel extends HTMLElement {
     if (!this.data && !this.busy) this.request();
   }
   connectedCallback() {
-    this.clockTimer=setInterval(()=>this.tick(),1000);this.timer = setInterval(() => {
+    this.clockTimer = setInterval(() => this.tick(), 1000);
+    this.timer = setInterval(() => {
       if (this.h && !this.busy && !this.dirty && this.page === "summary")
         this.request();
     }, 5000);
   }
   disconnectedCallback() {
-    clearInterval(this.timer);clearInterval(this.clockTimer);
+    clearInterval(this.timer);
+    clearInterval(this.clockTimer);
   }
-tick(){
- for(const el of this.root.querySelectorAll("time[data-end]")){
- const n=Math.max(0,Math.min(Math.round(Number(el.dataset.limit)),Math.ceil(Number(el.dataset.end)-Date.now()/1000)))
- el.textContent=[Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(v=>String(v).padStart(2,"0")).join(":")
- }
-}
- t(es, en) {
+  tick() {
+    for (const el of this.root.querySelectorAll("time[data-end]")) {
+      const n = Math.max(
+        0,
+        Math.min(
+          Math.round(Number(el.dataset.limit)),
+          Math.ceil(Number(el.dataset.end) - Date.now() / 1000),
+        ),
+      );
+      el.textContent = [Math.floor(n / 3600), Math.floor(n / 60) % 60, n % 60]
+        .map((v) => String(v).padStart(2, "0"))
+        .join(":");
+    }
+  }
+  t(es, en) {
     return this.h.language?.startsWith("es") ? es : en;
   }
   async request(op = "read", key, value) {
@@ -90,7 +100,9 @@ tick(){
       input.type = typeof obj[key] === "number" ? "number" : "text";
       input.value = obj[key] ?? "";
     }
-    if(["guard","trigger","contact"].includes(key)&&input.type==="text")input.setAttribute("list","entities");input.oninput = () => {
+    if (["guard", "trigger", "contact"].includes(key) && input.type === "text")
+      input.setAttribute("list", "entities");
+    input.oninput = () => {
       obj[key] =
         input.type === "checkbox"
           ? input.checked
@@ -98,7 +110,8 @@ tick(){
             ? input.valueAsNumber
             : input.value;
       this.dirty = true;
-      this.notice(this.t("Cambios sin guardar","Unsaved changes"));change?.(obj[key]);
+      this.notice(this.t("Cambios sin guardar", "Unsaved changes"));
+      change?.(obj[key]);
     };
     return input;
   }
@@ -184,6 +197,19 @@ time{font-variant-numeric:tabular-nums;font-weight:600}
 .controls button:hover{border-color:var(--ink)}
 .controls button[aria-pressed=true]{background:var(--card-background-color);box-shadow:0 1px 4px #0002;color:var(--ink)}
 @media(max-width:650px){main{padding:16px 12px 90px}section{padding:15px}label{width:100%;margin:5px 0;max-width:100%}input:not([type=checkbox]),select{width:100%}nav button{padding:8px;margin:1px}.actions button{max-width:none}header label{width:auto}header button{margin:0}output{font-size:12px}nav{scroll-snap-type:x proximity}nav button{scroll-snap-align:start}}
+
+[hidden]{display:none!important}
+.rule{margin:0;padding:0}
+.rule>summary{display:grid;grid-template-columns:16px 1fr 1fr auto;align-items:center;gap:10px;padding:14px 6px}
+.rule>summary:before{content:"▸";color:var(--ink)}
+.rule[open]>summary:before{content:"▾"}
+.rule>summary:hover, tr:hover{background:var(--soft)}
+.target{display:inline-flex;align-items:end;flex-wrap:wrap;max-width:100%}
+.target label{min-width:0}
+table{width:100%;border-spacing:0;border-radius:16px;background:var(--card-background-color)}
+td,th{text-align:left;padding:10px;border-bottom:1px solid var(--line);min-width:150px}
+td:first-child{position:sticky;left:0;background:var(--card-background-color);z-index:1;max-width:180px;overflow-wrap:anywhere}
+@media(max-width:650px){.rule>summary{grid-template-columns:14px 1fr auto}.rule .muted{grid-row:2;grid-column:2/-1}td:first-child{min-width:96px}td{padding:5px}.target{display:flex}}
     `,
     );
     const main = this.node(this.root, "main");
@@ -212,7 +238,8 @@ time{font-variant-numeric:tabular-nums;font-weight:600}
           this.request();
         },
       );
-    const nav=this.node(header,"nav"); for (const [p, label] of Object.entries({
+    const nav = this.node(header, "nav");
+    for (const [p, label] of Object.entries({
       summary: t("Estado", "Overview"),
       lights: t("Luces", "Lights"),
       profiles: t("Perfiles", "Profiles"),
@@ -231,9 +258,12 @@ time{font-variant-numeric:tabular-nums;font-weight:600}
         this.page === p ? "active" : "",
       );
     }
-const selected=nav.querySelector(".active")
-if(selected){selected.setAttribute("aria-current","page"); nav.scrollLeft=Math.max(0,selected.offsetLeft-nav.clientWidth/2)}
-if (this.page !== "summary" || this.dirty) {
+    const selected = nav.querySelector(".active");
+    if (selected) {
+      selected.setAttribute("aria-current", "page");
+      nav.scrollLeft = Math.max(0, selected.offsetLeft - nav.clientWidth / 2);
+    }
+    if (!["summary", "log", "backup"].includes(this.page) || this.dirty) {
       this.button(
         header,
         t("Guardar", "Save"),
@@ -263,15 +293,88 @@ if (this.page !== "summary" || this.dirty) {
       "output",
       this.dirty ? t("Cambios sin guardar", "Unsaved changes") : "",
     );
+    const translate = (name) =>
+      this.t(
+        {
+          Access: "Acceso",
+          Day: "Día",
+          Twilight: "Crepúsculo",
+          Evening: "Anochecer",
+          Night: "Noche",
+          "After midnight": "Madrugada",
+          hold: "En pausa",
+          profile: "Perfil",
+          manual: "Manual",
+          observe: "Observación",
+          ready: "Control real",
+          blocked: "Bloqueada",
+          unavailable: "No disponible",
+          starting: "Iniciando",
+          recalculating: "Calculando",
+          not_dimmable: "Sin regulación",
+          local_sync: "Sincronización local",
+          error: "Error",
+          disabled: "Desactivada",
+        }[name] || name,
+        name,
+      );
     const names = (items) =>
       Object.fromEntries(Object.entries(items).map(([k, v]) => [k, v.name]));
     const lights = Object.keys(cfg.lights);
     const friendly = (k) => this.h.states[k]?.attributes.friendly_name || k;
-if(this.page==="effects"||this.page==="lights"){
-const list=this.node(main,"datalist");list.id="entities"
-for(const key of Object.keys(this.h.states).sort())list.append(new Option(friendly(key),key))
-}
-const participants = (parent, map, exclude) => {
+    if (this.page === "effects" || this.page === "lights") {
+      const list = this.node(main, "datalist");
+      list.id = "entities";
+      for (const key of Object.keys(this.h.states).sort())
+        list.append(new Option(friendly(key), key));
+    }
+    const target = (parent, e, k, label) => {
+      const value = e.targets[k],
+        mode =
+          value == null
+            ? "inherit"
+            : value === -1
+              ? "exclude"
+              : value === 0
+                ? "off"
+                : "custom";
+      const holder = this.node(parent, "div", null, "target");
+      const choice = this.field(
+        holder,
+        { mode },
+        "mode",
+        label,
+        {
+          inherit:
+            t("Heredar", "Inherit") +
+            " · " +
+            (e.all ? e.level + " %" : t("Fuera", "Out")),
+          exclude: t("Excluir", "Exclude"),
+          off: t("Apagar", "Off"),
+          custom: t("Brillo propio", "Custom level"),
+        },
+        (v) => {
+          level.parentElement.hidden = v !== "custom";
+          if (v === "inherit") delete e.targets[k];
+          else
+            e.targets[k] =
+              v === "exclude" ? -1 : v === "off" ? 0 : level.valueAsNumber;
+        },
+      );
+      choice.setAttribute("aria-label", friendly(k) + " · " + e.name);
+      const level = this.field(
+        holder,
+        { value: value > 0 ? value : e.level || 1 },
+        "value",
+        "%",
+        null,
+        (v) => (e.targets[k] = v),
+      );
+      level.min = 1;
+      level.max = 100;
+      level.parentElement.hidden = mode !== "custom";
+    };
+    const participants = (parent, map, exclude) => {
       const details = this.node(parent, "details");
       this.node(
         details,
@@ -350,67 +453,156 @@ const participants = (parent, map, exclude) => {
         );
         return;
       }
-const effects=Object.entries(cfg.effects).filter(([,e])=>e.enabled)
-const live=lights.filter(k=>cfg.lights[k].live).length
-const banner=this.node(main,"div",null,"row banner"+(live?" live":""))
-this.node(banner,"strong",data.entries[this.entry]+" · "+lights.length+t(" luces"," lights"))
-this.node(banner,"span",live? live+t(" con control real"," under live control"):t("Observación · Las acciones solo se simulan","Observation · Actions are simulated only"))
-const heading=this.node(main,"div",null,"row")
-this.node(heading,"h3",t("Ambientes y acciones","Effects"))
-this.button(heading,t("Editar","Edit"),()=>{this.page="effects";this.draw()})
-const actions=this.node(main,"div",null,"actions")
-if(!effects.length)this.node(actions,"small",t("Crea o habilita un ambiente en Editar.","Create or enable an effect under Edit."))
-for(const [k,e] of effects){
- const s=data.state.sessions?.[k]
- const b=this.button(actions,null,()=>this.request("session",k,!s),s?"active":"")
- b.setAttribute("aria-pressed",String(!!s))
- const icon=this.node(b,"ha-icon")
- icon.setAttribute("icon",s?"mdi:stop-circle-outline":e.kind==="arrival"?"mdi:home-import-outline":"mdi:play-circle-outline")
- const text=this.node(b,"span",e.name)
- this.node(text,"small",s?t("Cancelar","Cancel"):t("Activar","Start"))
- if(s?.end){
- const clock=this.node(b,"time")
- clock.dataset.end=s.end
- clock.dataset.limit=s.start!=null?s.end-s.start:e.duration*60
- }
-}
-this.tick()
-this.node(main,"h3",t("Luces","Lights"))
-const grid=this.node(main,"div",null,"grid")
-const translate=name=>this.t(({Day:"Día",Twilight:"Crepúsculo",Evening:"Anochecer",Night:"Noche","After midnight":"Madrugada",hold:"En pausa",profile:"Perfil",manual:"Manual",observe:"Observación",ready:"Control real",blocked:"Bloqueada",unavailable:"No disponible",starting:"Iniciando",recalculating:"Calculando",not_dimmable:"Sin regulación",local_sync:"Sincronización local",error:"Error",disabled:"Desactivada"})[name]||name,name)
-for(const k of lights){
- const r=data.status[k]||{},box=this.node(grid,"section")
- const top=this.node(box,"div",null,"row")
- this.node(top,"h3",friendly(k))
- this.node(top,"span",translate(r.gate||"—"),"badge")
- const meter=this.node(box,"div",null,"meter")
- for(const [caption,n] of [[t("Real","Actual"),r.actual],[t("Objetivo","Target"),r.level]]){
- const part=this.node(meter,"div")
- this.node(part,"small",caption)
- this.node(part,"strong",n==null?"—":n+" %")
- this.node(this.node(part,"div",null,"track"),"i").style.width=(n??0)+"%"
- }
- const info=this.node(box,"div",null,"info")
- this.node(info,"strong",cfg.effects[r.source]?.name||translate(r.source||"—"))
- this.node(info,"small",t("Escena base · ","Base scene · ")+translate(r.scene||"—"))
- for(const [target,by] of Object.entries(r.inhibited||{}))
- this.node(info,"small",cfg.effects[target]?.name+t(" inhibida por "," suppressed by ")+cfg.effects[by]?.name)
- if(r.upcoming)this.node(info,"small",t("Después · ","Next · ")+translate(r.upcoming[1])+" · "+new Date(r.upcoming[0]*1000).toLocaleString(this.h.language,{weekday:"short",hour:"2-digit",minute:"2-digit",timeZone:this.h.config?.time_zone}))
- const controls=this.node(box,"div",null,"controls")
- for(const [label,v] of [[t("Encender","On"),cfg.lights[k].manual],[t("Apagar","Off"),0],["Auto",null]]){
- const b=this.button(controls,label,()=>this.request("manual",k,v))
- b.setAttribute("aria-label",label+" · "+friendly(k))
- b.setAttribute("aria-pressed",String((data.state.manual?.[k]?.level??null)===v))
- }
-}
-}
+      const effects = Object.entries(cfg.effects).filter(([, e]) => e.enabled);
+      const live = lights.filter((k) => cfg.lights[k].live).length;
+      const banner = this.node(
+        main,
+        "div",
+        null,
+        "row banner" + (live ? " live" : ""),
+      );
+      this.node(
+        banner,
+        "strong",
+        data.entries[this.entry] +
+          " · " +
+          lights.length +
+          t(" luces", " lights"),
+      );
+      this.node(
+        banner,
+        "span",
+        live
+          ? live + t(" con control real", " under live control")
+          : t(
+              "Observación · Las acciones solo se simulan",
+              "Observation · Actions are simulated only",
+            ),
+      );
+      const heading = this.node(main, "div", null, "row");
+      this.node(heading, "h3", t("Ambientes y acciones", "Effects"));
+      this.button(heading, t("Editar", "Edit"), () => {
+        this.page = "effects";
+        this.draw();
+      });
+      const actions = this.node(main, "div", null, "actions");
+      if (!effects.length)
+        this.node(
+          actions,
+          "small",
+          t(
+            "Crea o habilita un ambiente en Editar.",
+            "Create or enable an effect under Edit.",
+          ),
+        );
+      for (const [k, e] of effects) {
+        const s = data.state.sessions?.[k];
+        const b = this.button(
+          actions,
+          null,
+          () => this.request("session", k, !s),
+          s ? "active" : "",
+        );
+        b.setAttribute("aria-pressed", String(!!s));
+        const icon = this.node(b, "ha-icon");
+        icon.setAttribute(
+          "icon",
+          s
+            ? "mdi:stop-circle-outline"
+            : e.kind === "arrival"
+              ? "mdi:home-import-outline"
+              : "mdi:play-circle-outline",
+        );
+        const text = this.node(b, "span", e.name);
+        this.node(
+          text,
+          "small",
+          s ? t("Cancelar", "Cancel") : t("Activar", "Start"),
+        );
+        if (s?.end) {
+          const clock = this.node(b, "time");
+          clock.dataset.end = s.end;
+          clock.dataset.limit =
+            s.start != null ? s.end - s.start : e.duration * 60;
+        }
+      }
+      this.tick();
+      this.node(main, "h3", t("Luces", "Lights"));
+      const grid = this.node(main, "div", null, "grid");
+      for (const k of lights) {
+        const r = data.status[k] || {},
+          box = this.node(grid, "section");
+        const top = this.node(box, "div", null, "row");
+        this.node(top, "h3", friendly(k));
+        this.node(top, "span", translate(r.gate || "—"), "badge");
+        const meter = this.node(box, "div", null, "meter");
+        for (const [caption, n] of [
+          [t("Real", "Actual"), r.actual],
+          [t("Objetivo", "Target"), r.level],
+        ]) {
+          const part = this.node(meter, "div");
+          this.node(part, "small", caption);
+          this.node(part, "strong", n == null ? "—" : n + " %");
+          this.node(this.node(part, "div", null, "track"), "i").style.width =
+            (n ?? 0) + "%";
+        }
+        const info = this.node(box, "div", null, "info");
+        this.node(
+          info,
+          "strong",
+          cfg.effects[r.source]?.name || translate(r.source || "—"),
+        );
+        this.node(
+          info,
+          "small",
+          t("Escena base · ", "Base scene · ") + translate(r.scene || "—"),
+        );
+        for (const [target, by] of Object.entries(r.inhibited || {}))
+          this.node(
+            info,
+            "small",
+            cfg.effects[target]?.name +
+              t(" inhibida por ", " suppressed by ") +
+              cfg.effects[by]?.name,
+          );
+        if (r.upcoming)
+          this.node(
+            info,
+            "small",
+            t("Después · ", "Next · ") +
+              translate(r.upcoming[1]) +
+              " · " +
+              new Date(r.upcoming[0] * 1000).toLocaleString(this.h.language, {
+                weekday: "short",
+                hour: "2-digit",
+                minute: "2-digit",
+                timeZone: this.h.config?.time_zone,
+              }),
+          );
+        const controls = this.node(box, "div", null, "controls");
+        for (const [label, v] of [
+          [t("Encender", "On"), cfg.lights[k].manual],
+          [t("Apagar", "Off"), 0],
+          ["Auto", null],
+        ]) {
+          const b = this.button(controls, label, () =>
+            this.request("manual", k, v),
+          );
+          b.setAttribute("aria-label", label + " · " + friendly(k));
+          b.setAttribute(
+            "aria-pressed",
+            String((data.state.manual?.[k]?.level ?? null) === v),
+          );
+        }
+      }
+    }
     if (this.page === "matrix") {
       this.node(
         main,
         "p",
         t(
-          "Vacío hereda la selección del ambiente. −1 excluye, 0 apaga y 1–100 fija el brillo.",
-          "Blank inherits the effect selection. −1 excludes, 0 turns off and 1–100 sets brightness.",
+          "Elige el perfil de cada luz y cómo participa en cada ambiente.",
+          "Choose each light’s profile and effect participation.",
         ),
       );
       const wrap = this.node(main, "div");
@@ -428,40 +620,34 @@ for(const k of lights){
         this.node(row, "td", friendly(k));
         this.field(this.node(row, "td"), cfg.lights[k], "profile", "", {
           "": "Manual",
-          ...names(cfg.profiles),
+          ...Object.fromEntries(
+            Object.entries(cfg.profiles).map(([id, p]) => [
+              id,
+              translate(p.name),
+            ]),
+          ),
         });
         for (const e of Object.values(cfg.effects)) {
-          const input = this.field(
-            this.node(row, "td"),
-            { v: e.targets[k] ?? "" },
-            "v",
-            "",
-          );
-          input.type = "number";
-          input.min = -1;
-          input.max = 100;
-          input.placeholder = e.all ? String(e.level) : "—";
-          input.oninput = () => {
-            this.dirty = true;
-            if (input.value === "") delete e.targets[k];
-            else e.targets[k] = input.valueAsNumber;
-          };
+          target(this.node(row, "td"), e, k, "");
         }
       }
     }
     if (this.page === "log") {
-      this.node(main, "small", "Entry ID · " + data.entry);
+      const debug = this.node(main, "div", null, "grid");
       for (const k of lights) {
         const r = data.status[k] || {},
-          box = this.card(main, friendly(k));
+          box = this.card(debug, friendly(k));
         const dev = this.h.states[k];
         const row = (name, value) =>
           this.node(box, "div", name + " · " + (value ?? "—"));
         row(t("Entidad", "Entity"), k);
-        row(t("Estado", "State"), r.gate);
+        row(t("Estado", "State"), translate(r.gate));
         row(t("Autoridad", "Guard"), r.authority);
-        row(t("Origen", "Source"), cfg.effects[r.source]?.name || r.source);
-        row(t("Escena", "Scene"), r.scene);
+        row(
+          t("Origen", "Source"),
+          cfg.effects[r.source]?.name || translate(r.source),
+        );
+        row(t("Escena", "Scene"), translate(r.scene));
         row(
           t("Horario / objetivo / real", "Scheduled / target / actual"),
           [r.scheduled, r.level, r.actual]
@@ -484,9 +670,9 @@ for(const k of lights){
             " · " +
             event.light +
             " · " +
-            event.source +
+            (cfg.effects[event.source]?.name || translate(event.source)) +
             " · " +
-            event.gate +
+            translate(event.gate) +
             " · " +
             (event.level ?? "—"),
         );
@@ -519,10 +705,15 @@ for(const k of lights){
         }
       });
       for (const [k, l] of Object.entries(cfg.lights)) {
-        const box = this.card(main, friendly(k) + " · " + k);
+        const box = this.card(main, friendly(k));
         this.field(box, l, "profile", t("Perfil", "Profile"), {
           "": "Manual",
-          ...names(cfg.profiles),
+          ...Object.fromEntries(
+            Object.entries(cfg.profiles).map(([id, p]) => [
+              id,
+              translate(p.name),
+            ]),
+          ),
         });
         this.field(box, l, "enabled", t("Horario", "Schedule"));
         this.field(
@@ -531,6 +722,13 @@ for(const k of lights){
           "live",
           t("Enviar órdenes reales", "Send real commands"),
         );
+        const advanced = this.node(box, "details");
+        this.node(
+          advanced,
+          "summary",
+          t("Control externo y respaldo", "External control and fallback"),
+        );
+        this.node(advanced, "small", k);
         for (const [field, title] of Object.entries({
           minimum: "Min %",
           maximum: "Max %",
@@ -544,8 +742,16 @@ for(const k of lights){
             "Optional REST command (glm_…)",
           ),
         }))
-          this.field(box, l, field, title);
-        remove(box, cfg.lights, k);
+          this.field(
+            ["guard", "required", "contact", "bridge"].includes(field)
+              ? advanced
+              : box,
+            l,
+            field,
+            title,
+          );
+        box.append(advanced);
+        remove(advanced, cfg.lights, k);
       }
     }
     if (this.page === "profiles") {
@@ -554,13 +760,52 @@ for(const k of lights){
         this.redraw();
       });
       for (const [id, p] of Object.entries(cfg.profiles)) {
-        const box = this.card(main, p.name);
-        this.field(box, p, "name", t("Nombre", "Name"));
+        const box = this.card(main, translate(p.name));
+        this.field(
+          box,
+          p,
+          "name",
+          t("Nombre", "Name"),
+          null,
+          (v) => (box.querySelector("h3").textContent = translate(v)),
+        );
         clone(box, cfg.profiles, id);
         remove(box, cfg.profiles, id);
         p.rules.forEach((r, i) => {
-          const row = this.card(box, i + 1 + " · " + r.name);
+          const row = this.node(box, "details", null, "rule");
+          row.open = this.openRule === r;
+          row.ontoggle = () => {
+            if (row.open && row.isConnected) this.openRule = r;
+          };
+          const head = this.node(row, "summary");
+          const title = this.node(head, "span");
+          const when = this.node(head, "span", null, "muted");
+          const brightness = this.node(head, "span", null, "badge");
+          const triggers = {
+            time: t("Hora", "Time"),
+            sunrise: t("Amanecer", "Sunrise"),
+            sunset: t("Ocaso", "Sunset"),
+            ascending: t("Sol ascendiendo", "Sun rising"),
+            descending: t("Sol descendiendo", "Sun descending"),
+          };
+          const refresh = () => {
+            title.textContent = i + 1 + " · " + translate(r.name);
+            when.textContent =
+              r.trigger === "time"
+                ? r.value
+                : triggers[r.trigger] +
+                  (r.trigger.startsWith("sun")
+                    ? r.value
+                      ? " " + (r.value > 0 ? "+" : "") + r.value + " min"
+                      : ""
+                    : " " + r.value + "°");
+            brightness.textContent = r.enabled
+              ? r.level + " %"
+              : t("Inactiva", "Disabled");
+          };
+          row.addEventListener("input", refresh);
           r.enabled ??= true;
+          refresh();
           this.field(row, r, "enabled", t("Activa", "Enabled"));
           this.field(row, r, "name", t("Escena", "Scene"));
           this.field(
@@ -569,13 +814,10 @@ for(const k of lights){
             "trigger",
             t("Inicio", "Start"),
             {
-              time: t("Hora", "Time"),
-              sunrise: t("Amanecer", "Sunrise"),
-              sunset: t("Ocaso", "Sunset"),
-              ascending: "↑ °",
-              descending: "↓ °",
+              ...triggers,
             },
             (v) => {
+              this.openRule = r;
               r.value = v === "time" ? "22:00" : 0;
               this.redraw();
             },
@@ -602,7 +844,9 @@ for(const k of lights){
             p.rules.splice(i + 1, 0, { ...structuredClone(r), id: this.uid() });
             this.redraw();
           });
-          this.button(row, "×", () => {
+          this.button(row, t("Eliminar escena", "Delete scene"), () => {
+            if (!confirm(t("¿Eliminar esta escena?", "Delete this scene?")))
+              return;
             p.rules.splice(i, 1);
             this.redraw();
           });
@@ -610,12 +854,13 @@ for(const k of lights){
         this.button(box, t("＋ Escena", "＋ Scene"), () => {
           p.rules.push({
             id: this.uid(),
-            name: t("Escena","Scene"),
+            name: t("Escena", "Scene"),
             trigger: "time",
             value: "22:00",
             level: 50,
             overrides: {},
           });
+          this.openRule = p.rules.at(-1);
           this.redraw();
         });
       }
@@ -623,7 +868,7 @@ for(const k of lights){
     if (this.page === "effects") {
       this.button(main, t("＋ Ambiente o acción", "＋ Effect"), () => {
         cfg.effects[this.uid()] = {
-          name: t("Escena","Scene"),
+          name: t("Escena", "Scene"),
           kind: "ambient",
           enabled: true,
           all: false,
@@ -638,15 +883,38 @@ for(const k of lights){
       });
       for (const [id, e] of Object.entries(cfg.effects)) {
         const box = this.card(main, e.name);
-        this.field(box,e,"name",t("Nombre","Name"),null,v=>{box.querySelector("h3").textContent=v;for(const label of main.querySelectorAll("[data-ref]"))if(label.dataset.ref===id)label.firstChild.textContent=label.dataset.prefix+v});
+        this.field(box, e, "name", t("Nombre", "Name"), null, (v) => {
+          box.querySelector("h3").textContent = v;
+          for (const label of main.querySelectorAll("[data-ref]"))
+            if (label.dataset.ref === id)
+              label.firstChild.textContent = label.dataset.prefix + v;
+        });
         this.field(box, e, "kind", t("Tipo", "Type"), {
           ambient: t("Ambiente", "Ambient"),
           special: t("Especial", "Special"),
           arrival: t("Llegada", "Arrival"),
         });
         this.field(box, e, "enabled", t("Activo", "Enabled"));
-        this.field(box, e, "all", t("Todas las luces", "All lights"));
-        this.field(box,e,"level",t("Brillo (%)","Brightness (%)"));
+        this.field(
+          box,
+          e,
+          "all",
+          t("Todas las luces", "All lights"),
+          null,
+          () => this.redraw(),
+        );
+        this.field(
+          box,
+          e,
+          "level",
+          t("Brillo (%)", "Brightness (%)"),
+        ).onchange = () => {
+          for (const option of box.querySelectorAll("option[value=inherit]"))
+            option.textContent =
+              t("Heredar", "Inherit") +
+              " · " +
+              (e.all ? e.level + " %" : t("Fuera", "Out"));
+        };
         this.field(
           box,
           e,
@@ -658,8 +926,13 @@ for(const k of lights){
         e.trigger ??= "";
         e.match ??= "on";
         e.release ??= false;
-        const advanced=this.node(box,"details");this.node(advanced,"summary",t("Activación automática opcional","Optional automatic activation"))
-this.field(
+        const advanced = this.node(box, "details");
+        this.node(
+          advanced,
+          "summary",
+          t("Activación automática opcional", "Optional automatic activation"),
+        );
+        this.field(
           advanced,
           e,
           "trigger",
@@ -672,17 +945,25 @@ this.field(
           "release",
           t("Cancelar al salir del estado", "Cancel on state exit"),
         );
-        participants(box, e.targets, true);
+        const members = this.node(box, "details");
+        this.node(
+          members,
+          "summary",
+          t("Participación y brillo por luz", "Participation and brightness"),
+        );
+        for (const key of lights) target(members, e, key, friendly(key));
         e.exceptions ??= {};
         for (const [k, name] of Object.entries(names(cfg.effects))) {
           if (k === id) continue;
           const group = this.node(box, "details");
-          const ref=this.node(
+          const ref = this.node(
             group,
             "summary",
             t("Inhibir por luz · ", "Suppress per light · ") + name,
           );
-          ref.dataset.ref=k;ref.dataset.prefix=t("Inhibir por luz · ","Suppress per light · ");for (const key of lights) {
+          ref.dataset.ref = k;
+          ref.dataset.prefix = t("Inhibir por luz · ", "Suppress per light · ");
+          for (const key of lights) {
             this.field(
               group,
               { v: (e.exceptions[k] || []).includes(key) },
