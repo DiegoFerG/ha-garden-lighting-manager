@@ -12,15 +12,21 @@ class GardenPanel extends HTMLElement {
     if (!this.data && !this.busy) this.request();
   }
   connectedCallback() {
-    this.timer = setInterval(() => {
+    this.clockTimer=setInterval(()=>this.tick(),1000);this.timer = setInterval(() => {
       if (this.h && !this.busy && !this.dirty && this.page === "summary")
         this.request();
     }, 5000);
   }
   disconnectedCallback() {
-    clearInterval(this.timer);
+    clearInterval(this.timer);clearInterval(this.clockTimer);
   }
-  t(es, en) {
+tick(){
+ for(const el of this.root.querySelectorAll("time[data-end]")){
+ const n=Math.max(0,Math.min(Math.round(Number(el.dataset.limit)),Math.ceil(Number(el.dataset.end)-Date.now()/1000)))
+ el.textContent=[Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(v=>String(v).padStart(2,"0")).join(":")
+ }
+}
+ t(es, en) {
     return this.h.language?.startsWith("es") ? es : en;
   }
   async request(op = "read", key, value) {
@@ -84,7 +90,7 @@ class GardenPanel extends HTMLElement {
       input.type = typeof obj[key] === "number" ? "number" : "text";
       input.value = obj[key] ?? "";
     }
-    input.oninput = () => {
+    if(["guard","trigger","contact"].includes(key)&&input.type==="text")input.setAttribute("list","entities");input.oninput = () => {
       obj[key] =
         input.type === "checkbox"
           ? input.checked
@@ -92,7 +98,7 @@ class GardenPanel extends HTMLElement {
             ? input.valueAsNumber
             : input.value;
       this.dirty = true;
-      change?.(obj[key]);
+      this.notice(this.t("Cambios sin guardar","Unsaved changes"));change?.(obj[key]);
     };
     return input;
   }
@@ -129,6 +135,55 @@ class GardenPanel extends HTMLElement {
       header{position:sticky;top:0;z-index:1;background:var(--primary-background-color);padding:8px 0}
       .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:10px}
       small{display:block;opacity:.85}details{margin:10px 0}summary{cursor:pointer;font-weight:600}
+
+:host{--accent:#087566;--muted:var(--secondary-text-color);--line:var(--divider-color);--soft:color-mix(in srgb,#14b89c 12%,var(--card-background-color));--ink:color-mix(in srgb,#10af94 43%,var(--primary-text-color));font-family:var(--ha-font-family-body,system-ui)}
+*{box-sizing:border-box}
+main{padding-top:28px}
+h2{font-size:clamp(21px,4vw,30px);letter-spacing:-.8px;line-height:1.2}
+h3{letter-spacing:-.25px}
+header{display:flex;align-items:center;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line);margin-bottom:20px}
+nav,.actions,.row,.controls{display:flex;align-items:center;gap:8px}
+nav{overflow-x:auto;flex:1 1 100%;scrollbar-width:thin;gap:3px}
+nav button{white-space:nowrap;background:transparent;border-color:transparent;flex:none}
+nav .active{background:var(--soft);color:var(--ink)}
+button{border-radius:11px;min-height:44px;font-weight:550;padding:10px 14px;transition:background .15s}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--primary-color);outline-offset:-2px}
+section{padding:20px;border-radius:20px;box-shadow:0 3px 14px #00000008}
+input,select{min-height:44px;border-radius:10px}
+label{vertical-align:top;gap:6px;font-weight:550}
+label:has(input[type=checkbox]){flex-direction:row;align-items:center;min-height:44px}
+input[type=checkbox]{appearance:none;min-height:24px;width:42px;height:24px;padding:2px;border-radius:20px;cursor:pointer;background:var(--disabled-text-color);border:0;flex:none}
+input[type=checkbox]:checked{background:var(--accent)}
+input[type=checkbox]:before{display:block;content:"";width:20px;height:20px;border-radius:50%;background:white;box-shadow:0 1px 4px #0004}
+input[type=checkbox]:checked:before{transform:translateX(18px)}
+details{border-top:1px solid var(--line);padding-top:8px}
+summary{padding:10px 2px}
+.row{justify-content:space-between;flex-wrap:wrap}
+.banner{background:var(--soft);border-radius:15px;padding:14px 18px;margin:12px 0 24px;color:var(--ink)}
+.banner.live{background:color-mix(in srgb,#e99918 15%,var(--card-background-color));color:inherit}
+.actions{flex-wrap:wrap;margin:0 0 26px}
+.actions button{display:flex;align-items:center;gap:12px;text-align:left;margin:0;padding:14px 18px;flex:1 1 235px;max-width:370px;background:var(--card-background-color)}
+.actions .active{background:var(--accent)}
+ha-icon{flex:none;--mdc-icon-size:24px}
+.actions span{flex:1;overflow-wrap:anywhere}
+time{font-variant-numeric:tabular-nums;font-weight:600}
+.grid{gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr))}
+.grid section{margin:0;display:flex;flex-direction:column;min-width:0}
+.grid h3{margin:0}
+.badge{font-size:12px;font-weight:650;border-radius:20px;background:var(--soft);color:var(--ink);padding:4px 10px}
+.meter{display:grid;grid-template-columns:1fr 1fr;margin:18px 0 12px;gap:14px}
+.meter strong{display:block;font-size:28px;font-weight:600;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.meter div+div strong{color:var(--ink)}
+.track{height:7px;background:var(--secondary-background-color);border-radius:8px;overflow:hidden}
+.track i{display:block;background:#e7ad48;height:100%;border-radius:8px}
+.meter div+div i{background:#15b79e}
+.grid small,.muted{color:var(--muted);opacity:1;font-size:13px}
+.info{padding:10px 0 16px;flex:1}
+.controls{gap:3px;background:var(--secondary-background-color);border-radius:12px;padding:3px}
+.controls button{margin:0;flex:1;padding:6px 2px;font-size:14px;border:1px solid transparent;background:transparent}
+.controls button:hover{border-color:var(--ink)}
+.controls button[aria-pressed=true]{background:var(--card-background-color);box-shadow:0 1px 4px #0002;color:var(--ink)}
+@media(max-width:650px){main{padding:16px 12px 90px}section{padding:15px}label{width:100%;margin:5px 0;max-width:100%}input:not([type=checkbox]),select{width:100%}nav button{padding:8px;margin:1px}.actions button{max-width:none}header label{width:auto}header button{margin:0}output{font-size:12px}nav{scroll-snap-type:x proximity}nav button{scroll-snap-align:start}}
     `,
     );
     const main = this.node(this.root, "main");
@@ -157,7 +212,7 @@ class GardenPanel extends HTMLElement {
           this.request();
         },
       );
-    for (const [p, label] of Object.entries({
+    const nav=this.node(header,"nav"); for (const [p, label] of Object.entries({
       summary: t("Estado", "Overview"),
       lights: t("Luces", "Lights"),
       profiles: t("Perfiles", "Profiles"),
@@ -167,7 +222,7 @@ class GardenPanel extends HTMLElement {
       backup: t("Copias", "Backups"),
     })) {
       this.button(
-        header,
+        nav,
         label,
         () => {
           this.page = p;
@@ -176,7 +231,9 @@ class GardenPanel extends HTMLElement {
         this.page === p ? "active" : "",
       );
     }
-    if (this.page !== "summary" || this.dirty) {
+const selected=nav.querySelector(".active")
+if(selected){selected.setAttribute("aria-current","page"); nav.scrollLeft=Math.max(0,selected.offsetLeft-nav.clientWidth/2)}
+if (this.page !== "summary" || this.dirty) {
       this.button(
         header,
         t("Guardar", "Save"),
@@ -210,7 +267,11 @@ class GardenPanel extends HTMLElement {
       Object.fromEntries(Object.entries(items).map(([k, v]) => [k, v.name]));
     const lights = Object.keys(cfg.lights);
     const friendly = (k) => this.h.states[k]?.attributes.friendly_name || k;
-    const participants = (parent, map, exclude) => {
+if(this.page==="effects"||this.page==="lights"){
+const list=this.node(main,"datalist");list.id="entities"
+for(const key of Object.keys(this.h.states).sort())list.append(new Option(friendly(key),key))
+}
+const participants = (parent, map, exclude) => {
       const details = this.node(parent, "details");
       this.node(
         details,
@@ -289,68 +350,60 @@ class GardenPanel extends HTMLElement {
         );
         return;
       }
-      this.node(
-        main,
-        "p",
-        data.entries[this.entry] +
-          " · " +
-          lights.length +
-          " " +
-          t("luces", "lights"),
-      );
-      for (const [k, e] of Object.entries(cfg.effects)) {
-        if (!e.enabled) continue;
-        const s = data.state.sessions?.[k];
-        const remaining = s?.end
-          ? Math.max(0, Math.ceil(s.end - Date.now() / 1000))
-          : 0;
-        this.button(
-          main,
-          (s ? "■ " : "▶ ") +
-            e.name +
-            (remaining ? " · " + remaining + " s" : ""),
-          () => this.request("session", k, !s),
-          s ? "active" : "",
-        );
-      }
-      const grid = this.node(main, "div", null, "grid");
-      for (const k of lights) {
-        const r = data.status[k] || {},
-          box = this.card(grid, friendly(k));
-        this.node(box, "small", k + " · " + (r.gate || "—"));
-        this.node(
-          box,
-          "p",
-          t("Real → objetivo", "Actual → target") +
-            "  " +
-            (r.actual ?? "—") +
-            "% → " +
-            (r.level ?? "—") +
-            "%",
-        );
-        this.node(
-          box,
-          "div",
-          (r.scene || "—") +
-            " · " +
-            (cfg.effects[r.source]?.name || r.source || "—"),
-        );
-        if (r.upcoming)
-          this.node(
-            box,
-            "small",
-            r.upcoming[1] +
-              " · " +
-              new Date(r.upcoming[0] * 1000).toLocaleString(),
-          );
-        for (const [label, v] of [
-          [t("Encender", "On"), cfg.lights[k].manual],
-          [t("Apagar", "Off"), 0],
-          ["Auto", null],
-        ])
-          this.button(box, label, () => this.request("manual", k, v));
-      }
-    }
+const effects=Object.entries(cfg.effects).filter(([,e])=>e.enabled)
+const live=lights.filter(k=>cfg.lights[k].live).length
+const banner=this.node(main,"div",null,"row banner"+(live?" live":""))
+this.node(banner,"strong",data.entries[this.entry]+" · "+lights.length+t(" luces"," lights"))
+this.node(banner,"span",live? live+t(" con control real"," under live control"):t("Observación · Las acciones solo se simulan","Observation · Actions are simulated only"))
+const heading=this.node(main,"div",null,"row")
+this.node(heading,"h3",t("Ambientes y acciones","Effects"))
+this.button(heading,t("Editar","Edit"),()=>{this.page="effects";this.draw()})
+const actions=this.node(main,"div",null,"actions")
+if(!effects.length)this.node(actions,"small",t("Crea o habilita un ambiente en Editar.","Create or enable an effect under Edit."))
+for(const [k,e] of effects){
+ const s=data.state.sessions?.[k]
+ const b=this.button(actions,null,()=>this.request("session",k,!s),s?"active":"")
+ b.setAttribute("aria-pressed",String(!!s))
+ const icon=this.node(b,"ha-icon")
+ icon.setAttribute("icon",s?"mdi:stop-circle-outline":e.kind==="arrival"?"mdi:home-import-outline":"mdi:play-circle-outline")
+ const text=this.node(b,"span",e.name)
+ this.node(text,"small",s?t("Cancelar","Cancel"):t("Activar","Start"))
+ if(s?.end){
+ const clock=this.node(b,"time")
+ clock.dataset.end=s.end
+ clock.dataset.limit=s.start!=null?s.end-s.start:e.duration*60
+ }
+}
+this.tick()
+this.node(main,"h3",t("Luces","Lights"))
+const grid=this.node(main,"div",null,"grid")
+const translate=name=>this.t(({Day:"Día",Twilight:"Crepúsculo",Evening:"Anochecer",Night:"Noche","After midnight":"Madrugada",hold:"En pausa",profile:"Perfil",manual:"Manual",observe:"Observación",ready:"Control real",blocked:"Bloqueada",unavailable:"No disponible",starting:"Iniciando",recalculating:"Calculando",not_dimmable:"Sin regulación",local_sync:"Sincronización local",error:"Error",disabled:"Desactivada"})[name]||name,name)
+for(const k of lights){
+ const r=data.status[k]||{},box=this.node(grid,"section")
+ const top=this.node(box,"div",null,"row")
+ this.node(top,"h3",friendly(k))
+ this.node(top,"span",translate(r.gate||"—"),"badge")
+ const meter=this.node(box,"div",null,"meter")
+ for(const [caption,n] of [[t("Real","Actual"),r.actual],[t("Objetivo","Target"),r.level]]){
+ const part=this.node(meter,"div")
+ this.node(part,"small",caption)
+ this.node(part,"strong",n==null?"—":n+" %")
+ this.node(this.node(part,"div",null,"track"),"i").style.width=(n??0)+"%"
+ }
+ const info=this.node(box,"div",null,"info")
+ this.node(info,"strong",cfg.effects[r.source]?.name||translate(r.source||"—"))
+ this.node(info,"small",t("Escena base · ","Base scene · ")+translate(r.scene||"—"))
+ for(const [target,by] of Object.entries(r.inhibited||{}))
+ this.node(info,"small",cfg.effects[target]?.name+t(" inhibida por "," suppressed by ")+cfg.effects[by]?.name)
+ if(r.upcoming)this.node(info,"small",t("Después · ","Next · ")+translate(r.upcoming[1])+" · "+new Date(r.upcoming[0]*1000).toLocaleString(this.h.language,{weekday:"short",hour:"2-digit",minute:"2-digit",timeZone:this.h.config?.time_zone}))
+ const controls=this.node(box,"div",null,"controls")
+ for(const [label,v] of [[t("Encender","On"),cfg.lights[k].manual],[t("Apagar","Off"),0],["Auto",null]]){
+ const b=this.button(controls,label,()=>this.request("manual",k,v))
+ b.setAttribute("aria-label",label+" · "+friendly(k))
+ b.setAttribute("aria-pressed",String((data.state.manual?.[k]?.level??null)===v))
+ }
+}
+}
     if (this.page === "matrix") {
       this.node(
         main,
@@ -557,7 +610,7 @@ class GardenPanel extends HTMLElement {
         this.button(box, t("＋ Escena", "＋ Scene"), () => {
           p.rules.push({
             id: this.uid(),
-            name: "Scene",
+            name: t("Escena","Scene"),
             trigger: "time",
             value: "22:00",
             level: 50,
@@ -570,7 +623,7 @@ class GardenPanel extends HTMLElement {
     if (this.page === "effects") {
       this.button(main, t("＋ Ambiente o acción", "＋ Effect"), () => {
         cfg.effects[this.uid()] = {
-          name: "Scene",
+          name: t("Escena","Scene"),
           kind: "ambient",
           enabled: true,
           all: false,
@@ -585,8 +638,7 @@ class GardenPanel extends HTMLElement {
       });
       for (const [id, e] of Object.entries(cfg.effects)) {
         const box = this.card(main, e.name);
-        this.node(box, "small", id);
-        this.field(box, e, "name", t("Nombre", "Name"));
+        this.field(box,e,"name",t("Nombre","Name"),null,v=>{box.querySelector("h3").textContent=v;for(const label of main.querySelectorAll("[data-ref]"))if(label.dataset.ref===id)label.firstChild.textContent=label.dataset.prefix+v});
         this.field(box, e, "kind", t("Tipo", "Type"), {
           ambient: t("Ambiente", "Ambient"),
           special: t("Especial", "Special"),
@@ -594,7 +646,7 @@ class GardenPanel extends HTMLElement {
         });
         this.field(box, e, "enabled", t("Activo", "Enabled"));
         this.field(box, e, "all", t("Todas las luces", "All lights"));
-        this.field(box, e, "level", "%");
+        this.field(box,e,"level",t("Brillo (%)","Brightness (%)"));
         this.field(
           box,
           e,
@@ -606,15 +658,16 @@ class GardenPanel extends HTMLElement {
         e.trigger ??= "";
         e.match ??= "on";
         e.release ??= false;
-        this.field(
-          box,
+        const advanced=this.node(box,"details");this.node(advanced,"summary",t("Activación automática opcional","Optional automatic activation"))
+this.field(
+          advanced,
           e,
           "trigger",
           t("Entidad de activación opcional", "Optional trigger entity"),
         );
-        this.field(box, e, "match", t("Estado de inicio", "Start state"));
+        this.field(advanced, e, "match", t("Estado de inicio", "Start state"));
         this.field(
-          box,
+          advanced,
           e,
           "release",
           t("Cancelar al salir del estado", "Cancel on state exit"),
@@ -624,12 +677,12 @@ class GardenPanel extends HTMLElement {
         for (const [k, name] of Object.entries(names(cfg.effects))) {
           if (k === id) continue;
           const group = this.node(box, "details");
-          this.node(
+          const ref=this.node(
             group,
             "summary",
             t("Inhibir por luz · ", "Suppress per light · ") + name,
           );
-          for (const key of lights) {
+          ref.dataset.ref=k;ref.dataset.prefix=t("Inhibir por luz · ","Suppress per light · ");for (const key of lights) {
             this.field(
               group,
               { v: (e.exceptions[k] || []).includes(key) },

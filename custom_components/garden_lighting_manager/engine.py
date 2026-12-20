@@ -340,6 +340,8 @@ def resolve(cfg, state, key, events, now):
         ):
             continue
         candidates.append((effect["priority"], s["start"], eid, target))
+    inhibited = {}
+    participants = {item[2] for item in candidates}
     blocked = set()
     for _, _, eid, _ in sorted(candidates, reverse=True):
         if eid not in blocked:
@@ -349,6 +351,10 @@ def resolve(cfg, state, key, events, now):
                 for other, lights in cfg["effects"][eid].get("exceptions", {}).items()
                 if key in lights
             )
+            for other in (blocked & participants) - inhibited.keys():
+                inhibited[other] = eid
+    if inhibited:
+        result["inhibited"] = inhibited
     winner = max((c for c in candidates if c[2] not in blocked), default=None)
     result["arrival_end"] = 0
     if winner:

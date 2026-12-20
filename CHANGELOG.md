@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+Responsive overview with observation and live indicators, actual and target brightness, active inhibition reasons, bounded HH:MM:SS timers, entity suggestions and optional triggers. Existing configuration and deadlines are preserved.
+
 ## 0.2.2 · Preview
 
 - Added local brand asset, stricter output ownership and stale decision checks.

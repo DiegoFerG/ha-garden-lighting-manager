@@ -80,11 +80,16 @@ const click = (text) => {
 const wait = () => new Promise((resolve) => setImmediate(resolve));
 async function test() {
   await wait();
-  assert.match(root.textContent, /observe/);
-  click("▶ Arrival");
+  assert.match(root.textContent, /Observación/);
+  const now=Date.now()/1000
+data.state.sessions={arrival:{start:now+1,end:now+901}}
+root.querySelector(".actions button").click();
   await wait();
   assert.equal(messages.at(-1).op, "session");
-  click("Diagnóstico");
+  assert.equal(root.querySelector("time").textContent,"00:15:00")
+assert.equal(root.querySelector(".actions button").getAttribute("aria-pressed"),"true")
+assert.equal(root.querySelectorAll(".track").length,2)
+click("Diagnóstico");
   assert.match(root.textContent, /observe/);
   click("Asignaciones");
   assert(root.querySelector("table"));
