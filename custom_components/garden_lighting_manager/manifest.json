@@ -1,0 +1,13 @@
+{
+  "domain": "garden_lighting_manager",
+  "name": "Garden Lighting Manager",
+  "codeowners": [
+    "@DiegoFerG"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/DiegoFerG/ha-garden-lighting-manager",
+  "integration_type": "helper",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/DiegoFerG/ha-garden-lighting-manager/issues",
+  "version": "0.1.0"
+}

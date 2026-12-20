@@ -1,0 +1,17 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Garden Lighting Manager",
+        "description": "Observation only. No lights will be changed.",
+        "data": {
+          "name": "Name",
+          "lights": "Lights"
+        }
+      }
+    },
+    "error": {
+      "missing": "Enter a name and select at least one light."
+    }
+  }
+}
