@@ -84,6 +84,10 @@ async function test() {
   click("▶ Arrival");
   await wait();
   assert.equal(messages.at(-1).op, "session");
+  click("Diagnóstico");
+  assert.match(root.textContent, /observe/);
+  click("Asignaciones");
+  assert(root.querySelector("table"));
   click("Perfiles");
   assert.equal(root.querySelector("svg"), null);
   click("＋ Escena");

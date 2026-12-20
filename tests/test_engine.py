@@ -302,3 +302,38 @@ class Regression(unittest.TestCase):
             e.reconcile(
                 state, LIGHT, self.c["lights"][LIGHT], "0:0:0", now, [], (40, -3, 0)
             )
+
+    def test_selective_block_and_future_light(self):
+        key = "light.other"
+        self.c["lights"][key] = deepcopy(self.c["lights"][LIGHT])
+        effects = self.c["effects"]
+        effects["movie"] = dict(
+            effects["arrival"],
+            priority=60,
+            duration=0,
+            level=0,
+            kind="ambient",
+            targets={},
+            exceptions={"arrival": [LIGHT]},
+        )
+        e.validate(self.c)
+        e.session(self.s, effects, "movie", True, 1)
+        e.session(self.s, effects, "arrival", True, 2)
+        self.assertEqual(e.resolve(self.c, self.s, LIGHT, [], 2)["level"], 0)
+        self.assertEqual(e.resolve(self.c, self.s, key, [], 2)["level"], 75)
+        effects["movie"]["targets"][LIGHT] = -1
+        self.assertEqual(e.resolve(self.c, self.s, LIGHT, [], 2)["level"], 75)
+        effects["movie"]["blocked"] = ["arrival"]
+        self.assertEqual(e.resolve(self.c, self.s, key, [], 2)["level"], 0)
+
+    def test_disablement_and_deletion(self):
+        effects = self.c["effects"]
+        e.session(self.s, effects, "arrival", True, 1)
+        effects["arrival"]["enabled"] = False
+        e.expire(self.s, self.c, 2)
+        self.assertFalse(self.s["sessions"])
+        effects["arrival"]["enabled"] = True
+        e.session(self.s, effects, "arrival", True, 3)
+        del effects["arrival"]
+        e.expire(self.s, self.c, 4)
+        self.assertFalse(self.s["sessions"])

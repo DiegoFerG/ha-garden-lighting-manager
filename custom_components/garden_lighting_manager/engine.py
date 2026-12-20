@@ -85,6 +85,7 @@ def validate(cfg):
             for flag in ("enabled", "live", "all"):
                 check(type(obj.get(flag, False)) is bool, flag)
     contacts = set()
+    bridges = set()
     for key, l in cfg["lights"].items():
         check(l["profile"] == "" or l["profile"] in cfg["profiles"], "profile")
         check(
@@ -106,6 +107,12 @@ def validate(cfg):
             and l["required"] not in ("", "unknown", "unavailable"),
             "required",
         )
+        if l.get("bridge"):
+            check(l["bridge"] not in bridges, "duplicate local adapter")
+            bridges.add(l["bridge"])
+            check(
+                l["contact"] and re.fullmatch(r"glm_[a-z0-9_]+", l["bridge"]), "bridge"
+            )
         if l["contact"]:
             check(
                 re.fullmatch(r"sensor\.[a-z0-9_]+", l["contact"])
@@ -162,6 +169,7 @@ def validate(cfg):
             levels(r["overrides"])
     for key, e in cfg["effects"].items():
         check(e["kind"] in ("arrival", "ambient", "special"), "kind")
+        check(e["kind"] != "arrival" or e["duration"] > 0, "arrival duration")
         check(
             number(e["level"], 0, 100)
             and number(e["duration"], 0, 525600)
@@ -179,6 +187,27 @@ def validate(cfg):
             and all(k in cfg["effects"] and k != key for k in e["blocked"]),
             "blocked",
         )
+        if e.get("trigger"):
+            check(
+                re.fullmatch(
+                    r"(binary_sensor|sensor|input_boolean|person|device_tracker|calendar|cover|sun)\.[a-z0-9_]+",
+                    e["trigger"],
+                ),
+                "trigger",
+            )
+            check(
+                isinstance(e["match"], str)
+                and e["match"] not in ("", "unavailable", "unknown")
+                and type(e["release"]) is bool,
+                "match",
+            )
+        for target, excluded in e.get("exceptions", {}).items():
+            check(
+                target in cfg["effects"]
+                and isinstance(excluded, list)
+                and all(k in cfg["lights"] for k in excluded),
+                "exception",
+            )
         levels(e["targets"], True)
     return cfg
 
@@ -311,9 +340,17 @@ def resolve(cfg, state, key, events, now):
     for _, _, eid, _ in sorted(candidates, reverse=True):
         if eid not in blocked:
             blocked.update(cfg["effects"][eid]["blocked"])
+            blocked.update(
+                other
+                for other, lights in cfg["effects"][eid].get("exceptions", {}).items()
+                if key in lights
+            )
     winner = max((c for c in candidates if c[2] not in blocked), default=None)
+    result["arrival_end"] = 0
     if winner:
         _, _, source, level = winner
+        if cfg["effects"][source]["kind"] == "arrival":
+            result["arrival_end"] = state["sessions"][source]["end"]
         result.update(
             transition=cfg["effects"][source]["transition"],
             end=state["sessions"][source]["end"],

@@ -1,26 +1,34 @@
-# Garden Lighting Manager (GLM)
+# Garden Lighting Manager · GLM
 
-Integración para Home Assistant. La versión 0.1.0 funciona en modo observación. Permite seleccionar luminarias y consultar cuántas están encendidas. No envía órdenes. Los perfiles solares, ambientes, prioridades y controles temporales están en desarrollo.
+[English](README.en.md) · [Guía de configuración](docs/Guia.md) · [Contribuciones](CONTRIBUTING.md) · [MIT](LICENSE)
 
-## Instalación con HACS
+Integración personalizada para Home Assistant con perfiles solares y horarios, ambientes y acciones temporales. Las luces se gestionan individualmente mediante entidades `light`. No exige una marca concreta ni un servidor adicional.
 
-1. En HACS abre el menú de repositorios personalizados.
-2. Añade https://github.com/DiegoFerG/ha-garden-lighting-manager con tipo **Integración**.
-3. Descarga Garden Lighting Manager y reinicia Home Assistant.
-4. En Ajustes → Dispositivos y servicios → Añadir integración busca **Garden Lighting Manager**.
-5. Selecciona las luces que quieres observar. Puedes crear varias selecciones. El sensor cuenta las luces encendidas y muestra las desconocidas o no disponibles en sus atributos.
+**0.2.1 · Versión preliminar.** Empieza en observación. En ese modo el panel muestra objetivos y permite simular sesiones sin enviar órdenes. Las pruebas locales usan dispositivos simulados. Falta validar la instalación en una instancia real de HA y el adaptador opcional en hardware.
 
-## Instalación manual
+## Instalación
 
-Copia la carpeta `custom_components/garden_lighting_manager` en la carpeta `custom_components` de la configuración de Home Assistant. Reinicia y continúa desde el paso 4.
+1. Si usas HACS, abre **Repositorios personalizados** y añade `https://github.com/DiegoFerG/ha-garden-lighting-manager` como **Integración**. Descarga Garden Lighting Manager. [Abrir en HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=DiegoFerG&repository=ha-garden-lighting-manager&category=integration).
+2. Alternativa manual sin HACS. Copia únicamente la carpeta [custom_components/garden_lighting_manager](custom_components/garden_lighting_manager) dentro de `/config/custom_components/` y comprueba que existe `/config/custom_components/garden_lighting_manager/manifest.json`.
+3. Reinicia Home Assistant. En **Ajustes → Dispositivos y servicios → Añadir integración**, busca Garden Lighting Manager. Elige un nombre y una selección de luces.
+4. Abre **GLM** en la barra lateral desde una cuenta administradora. Recarga el navegador si tenías la sesión abierta. Comprueba los estados en observación.
+5. Antes de activar el control, revisa individualmente los permisos de escritura, los límites del regulador y las automatizaciones que ya controlan cada luz. [Procedimiento de prueba y reversión](docs/Guia.md).
 
-## Diseño previsto
+Si actualizas desde 0.1.0, se conserva la entrada y se inicializan las luces originales en observación. No hay migración automática de programas externos.
 
-- Perfiles y escenas horarias o solares configurables por luminaria.
-- Ambientes y acciones temporales con prioridades y cancelación.
-- Recuperación individual al terminar una acción y respeto del control local.
-- Colecciones dinámicas sin un número prefijado de escenas.
+## Ejemplo rápido
 
-Los identificadores seleccionados se almacenan en la instancia local de Home Assistant. No incluyas datos de la instalación en incidencias públicas.
+1. En **Perfiles**, revisa el ejemplo Access. Cambia las horas y los brillos a tu gusto.
+2. En **Ambientes y acciones**, crea «Peli en la piscina» con prioridad 60, duración 180 minutos y todas las luces al 5 %.
+3. En **Asignaciones**, fija una luz al 0 % para apagarla y otra al 10 %. En Arrival asigna un 75 % a la segunda y excluye la primera con −1.
+4. Guarda y abre **Estado**. Inicia la película y después Arrival. El segundo objetivo pasa del 10 al 75 %. Cancela Arrival y comprueba que recupera el 10 %. Al acabar la película se recalcula el perfil vigente.
+5. Para Android Auto, elige el interruptor de Arrival en los favoritos de la aplicación Companion. Su nombre depende de la entrada de GLM.
 
-[English guide](README.en.md) · [Contribuir](CONTRIBUTING.md) · [Licencia MIT](LICENSE)
+## Alcance
+
+- Colecciones dinámicas de escenas y efectos, asignación individual o global, excepciones, prioridades y bloqueos selectivos.
+- Hora fija, amanecer, ocaso y elevación solar en ambas direcciones. El calendario usa la ubicación y la zona horaria configuradas en HA.
+- Acciones manuales, disparadores por estado y servicio para automatizaciones de HA. Persistencia de configuraciones y vencimientos.
+- Panel, sensor de diagnóstico, interruptores por efecto, control condicionado por entidad de autoridad y [adaptador opcional para un regulador Shelly independiente](extras/shelly/README.md).
+
+El panel GLM es administrativo. Se pueden usar los interruptores de efecto desde otros paneles de HA, según los permisos de cada usuario. No publiques exportaciones de tu instalación ni secretos.

@@ -105,3 +105,42 @@ class ManagerTests(IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             await self.m.run("save", 0, invalid)
         self.assertEqual(self.m.data["revision"], 0)
+
+    async def test_trigger_and_bridge(self):
+        cfg = deepcopy(self.m.cfg)
+        cfg["effects"]["arrival"].update(
+            trigger="binary_sensor.gate", match="on", release=True
+        )
+        cfg["lights"][LIGHT].update(
+            live=True, contact="sensor.action", bridge="glm_test"
+        )
+        self.hass.states["sensor.action"] = NS(state="0:0:0")
+        self.call.return_value = {"status": 200}
+        await self.m.run("save", 0, cfg)
+        self.assertEqual(self.call.await_args.args[:2], ("rest_command", "glm_test"))
+        await self.m.run(
+            "trigger",
+            "binary_sensor.gate",
+            dict(old_state=NS(state="off"), new_state=NS(state="on")),
+        )
+        expected = self.now.timestamp() + 900
+        self.assertEqual(self.call.await_args.args[2]["command"]["end"], expected)
+        await self.m.run(
+            "trigger",
+            "binary_sensor.gate",
+            dict(old_state=NS(state="on"), new_state=NS(state="off")),
+        )
+        self.assertEqual(self.call.await_args.args[2]["command"]["end"], 0)
+        self.assertEqual(self.call.await_count, 3)
+        self.hass.states["sensor.action"].state = "unavailable"
+        await self.m.run("session", "arrival", True)
+        self.assertEqual(self.call.await_count, 3)
+        self.assertEqual(self.m.status[LIGHT]["gate"], "local_sync")
+
+    async def test_duplicate_owner(self):
+        cfg = deepcopy(self.m.cfg)
+        cfg["lights"][LIGHT]["live"] = True
+        self.hass.data["garden_lighting_manager"]["second"] = NS(cfg=cfg)
+        with self.assertRaises(ValueError):
+            await self.m.run("save", 0, cfg)
+        self.call.assert_not_called()

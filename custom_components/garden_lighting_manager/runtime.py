@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from collections import deque
 from copy import deepcopy
 
 from homeassistant.core import callback
@@ -27,7 +28,9 @@ class Manager:
         self.lock = hass.data.setdefault("_glm_lock", asyncio.Lock())
         self.status = {}
         self.listeners = set()
+        self.log = deque(maxlen=150)
         self.sent = {}
+        self.ack = {}
         self.unsubscribe = self.cancel = None
         self.stopped = False
         self.pending = False
@@ -62,6 +65,9 @@ class Manager:
         if self.unsubscribe:
             self.unsubscribe()
         ids = set(self.cfg["lights"])
+        ids.update(
+            e["trigger"] for e in self.cfg["effects"].values() if e.get("trigger")
+        )
         for l in self.cfg["lights"].values():
             ids.update(x for x in (l["guard"], l["contact"]) if x)
         self.unsubscribe = (
@@ -84,6 +90,14 @@ class Manager:
 
     @callback
     def changed(self, event):
+        if any(
+            e.get("trigger") == event.data["entity_id"]
+            for e in self.cfg["effects"].values()
+        ):
+            self.hass.async_create_task(
+                self.run("trigger", event.data["entity_id"], event.data)
+            )
+            return
         if not self.pending:
             self.pending = True
             self.hass.async_create_task(self.run())
@@ -117,6 +131,20 @@ class Manager:
                         )
                 candidate["cfg"] = cfg
                 candidate["revision"] += 1
+                for k, old in self.cfg["lights"].items():
+                    revised = cfg["lights"].get(k, {})
+                    if (
+                        old.get("live")
+                        and old.get("bridge")
+                        and (
+                            not revised.get("live")
+                            or revised.get("bridge") != old["bridge"]
+                        )
+                    ):
+                        engine.check(
+                            not self.status.get(k, {}).get("arrival_end"),
+                            "Cancel arrival before disconnecting a local timer",
+                        )
                 self.sent.clear()
                 for ident in list(state.get("history", {})):
                     if cfg["lights"].get(ident, {}).get("contact") != self.cfg[
@@ -140,14 +168,32 @@ class Manager:
                         hold[k] = saved
             for k in set(hold) - cfg["lights"].keys():
                 del hold[k]
+            if op == "trigger":
+                old, new = value.get("old_state"), value.get("new_state")
+                if (
+                    old
+                    and new
+                    and old.state != new.state
+                    and not {old.state, new.state}.intersection(
+                        {"unknown", "unavailable"}
+                    )
+                ):
+                    for eid, e in cfg["effects"].items():
+                        if e.get("trigger") == key and e["enabled"]:
+                            if new.state == e["match"]:
+                                engine.session(state, cfg["effects"], eid, True, ts)
+                            elif old.state == e["match"] and e["release"]:
+                                engine.session(state, cfg["effects"], eid, False, ts)
             if op == "session":
                 engine.session(state, cfg["effects"], key, value, ts)
             problems = {}
+            record_for = {}
             for k, l in cfg["lights"].items():
                 if not l["contact"]:
                     continue
                 try:
                     record = self.read(l["contact"]) or ""
+                    record_for[k] = record
                     engine.reconcile(
                         state,
                         k,
@@ -175,7 +221,12 @@ class Manager:
                             not state["sessions"],
                             "Stop sessions before enabling control",
                         )
-                        state["manual"].pop(k, None)
+                        if not l.get("contact"):
+                            state["manual"].pop(k, None)
+                        if not l["enabled"] or not l["profile"]:
+                            current = self.brightness(k)
+                            engine.check(current is not None, "unknown current output")
+                            hold[k] = current
             if candidate != self.data:
                 await self.store.async_save(candidate)
                 self.data = candidate
@@ -184,6 +235,7 @@ class Manager:
             due = [ts + 30]
             for group in ("sessions", "manual"):
                 due.extend(s["end"] for s in state[group].values() if s["end"] > ts)
+            previous = self.status
             self.status = {}
             for k, l in cfg["lights"].items():
                 events = calendars.get(l["profile"], [])
@@ -196,17 +248,31 @@ class Manager:
                 mode = engine.gate(l, actual, authority)
                 if k in problems and l["live"]:
                     mode = problems[k]
+                if (
+                    l.get("bridge")
+                    and mode == "ready"
+                    and self.read(l["contact"]) != record_for.get(k)
+                ):
+                    mode = "local_sync"
                 result.update(actual=actual, authority=authority, gate=mode)
                 if mode != "ready":
                     self.sent.pop(k, None)
+                    self.ack.pop(k, None)
                     continue
                 target = result["level"]
-                if target is None or actual == target:
+                bridge = l.get("bridge")
+                deadline = result["arrival_end"]
+                signature = (target, deadline, record_for.get(k), l["manual"], bridge)
+                arm = bridge and self.ack.get(k) != signature
+                if target is None or (actual == target and not arm):
                     continue
-                if self.stopped or not self.hass.is_running:
+                if self.stopped:
                     return
+                if not self.hass.is_running:
+                    result["gate"] = "starting"
+                    continue
                 last, until = self.sent.get(k, (None, 0))
-                if last == target and ts < until:
+                if last == signature and ts < until:
                     continue
                 params = {"entity_id": k}
                 entity = self.hass.states.get(k)
@@ -218,9 +284,31 @@ class Manager:
                     params["brightness_pct"] = round(target)
                 if entity.attributes.get("supported_features", 0) & 32:
                     params["transition"] = result["transition"]
-                self.sent[k] = (target, ts + max(5, result["transition"] + 2))
+                self.sent[k] = (signature, ts + max(5, result["transition"] + 2))
                 try:
                     async with asyncio.timeout(10):
+                        if bridge:
+                            command = dict(
+                                seq=state["history"][k][0],
+                                sent=dt_util.now().timestamp(),
+                                level=round(target),
+                                fade=result["transition"],
+                                manual=l["manual"],
+                                end=deadline,
+                            )
+                            reply = await self.hass.services.async_call(
+                                "rest_command",
+                                bridge,
+                                {"command": command},
+                                blocking=True,
+                                return_response=True,
+                            )
+                            if not reply or reply.get("status") != 200:
+                                result["gate"] = "local_sync"
+                                self.ack.pop(k, None)
+                            else:
+                                self.ack[k] = signature
+                            continue
                         await self.hass.services.async_call(
                             "light",
                             "turn_on" if target else "turn_off",
@@ -237,5 +325,9 @@ class Manager:
             self.cancel = async_track_point_in_utc_time(
                 self.hass, self.tick, dt_util.utc_from_timestamp(min(due))
             )
+            for k, r in self.status.items():
+                fields = ("source", "gate", "level")
+                if any(r[x] != previous.get(k, {}).get(x) for x in fields):
+                    self.log.append(dict(at=ts, light=k, **{x: r[x] for x in fields}))
             for listener in tuple(self.listeners):
                 listener()

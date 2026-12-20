@@ -1,5 +1,20 @@
 # Contribuir · Contributing
 
-Abre una incidencia con los pasos para reproducir el problema, las versiones de HA y GLM y el resultado esperado y observado. Elimina datos personales, identificadores privados, credenciales y ubicaciones. Para proponer cambios, crea una rama en tu fork y envía una pull request con las pruebas realizadas. Mantén el modo de observación libre de órdenes a dispositivos.
+Incluye versión de HA y GLM, pasos de reproducción, resultado esperado y observado, sin datos personales ni credenciales. Envía los cambios mediante una pull request desde tu fork. Toda luminaria nueva debe empezar en observación. Conserva los bloqueos de autoridad y prueba la cancelación y la restauración.
 
-Please include reproduction steps, HA and GLM versions, expected and actual results in issues. Remove personal data, private identifiers, credentials and locations. Submit changes from a branch in your fork with test instructions. Keep observation mode free of device commands.
+Report HA and GLM versions, reproduction steps and expected vs actual results. Remove personal identifiers, exports and credentials. Submit a pull request from your fork. New lights must start in observation mode. Test authority guards, cancellation and recovery.
+
+## Checks
+
+From a clean environment with Python 3.12+ and Node 24, run:
+
+```sh
+python -m pip install astral==2.2 tzdata ruff
+ruff check --isolated --select F,I .
+python -m unittest discover -s tests -v
+npm install --ignore-scripts --no-save jsdom@27
+node tests/panel.cjs
+node tests/shelly.cjs
+```
+
+The Python suite includes 24 schedule points, 40 priority steps and 30 recovery cases, plus additional multi-light and mocked runtime tests. The JS suites exercise a simulated DOM and a mocked Shelly runtime. They do not prove compatibility with installed devices. The workflow also defines a temporary HA smoke test against the official container. Never point automated tests at production hardware.

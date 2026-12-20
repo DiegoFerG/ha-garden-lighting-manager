@@ -1,0 +1,26 @@
+# Optional HA package. Replace the example address and script number in secrets.yaml.
+# glm_local_url: "http://DEVICE_ADDRESS/script/1/glm"
+# glm_local_password: "DEVICE_PASSWORD"
+rest:
+  - resource: !secret glm_local_url
+    username: admin
+    password: !secret glm_local_password
+    authentication: digest
+    scan_interval: 3
+    timeout: 2
+    sensor:
+      - name: GLM local action
+        unique_id: glm_local_action
+        value_template: "{{ value_json.record }}"
+        json_attributes:
+          - deadline
+rest_command:
+  glm_local:
+    url: !secret glm_local_url
+    method: POST
+    username: admin
+    password: !secret glm_local_password
+    authentication: digest
+    content_type: application/json
+    timeout: 4
+    payload: "{{ command | to_json }}"

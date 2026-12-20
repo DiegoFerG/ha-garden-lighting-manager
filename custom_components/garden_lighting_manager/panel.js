@@ -34,6 +34,15 @@ class GardenPanel extends HTMLElement {
         key,
         value,
       });
+      if (
+        op === "read" &&
+        this.page !== "summary" &&
+        this.dirty &&
+        this.entry === this.data?.entry &&
+        !this.discarding
+      )
+        return;
+      this.discarding = false;
       this.data = data;
       this.entry = data.entry;
       this.dirty = false;
@@ -152,6 +161,8 @@ class GardenPanel extends HTMLElement {
       summary: t("Estado", "Overview"),
       lights: t("Luces", "Lights"),
       profiles: t("Perfiles", "Profiles"),
+      matrix: t("Asignaciones", "Assignments"),
+      log: t("Diagnóstico", "Diagnostics"),
       effects: t("Ambientes y acciones", "Effects"),
       backup: t("Copias", "Backups"),
     })) {
@@ -185,7 +196,10 @@ class GardenPanel extends HTMLElement {
         },
         "active",
       );
-      this.button(header, t("Descartar", "Discard"), () => this.request());
+      this.button(header, t("Descartar", "Discard"), () => {
+        this.discarding = true;
+        this.request();
+      });
     }
     this.node(
       header,
@@ -241,11 +255,17 @@ class GardenPanel extends HTMLElement {
           if (items === cfg.lights) {
             for (const p of Object.values(cfg.profiles))
               for (const r of p.rules) delete r.overrides[id];
-            for (const e of Object.values(cfg.effects)) delete e.targets[id];
+            for (const e of Object.values(cfg.effects)) {
+              delete e.targets[id];
+              for (const [k, v] of Object.entries(e.exceptions || {}))
+                e.exceptions[k] = v.filter((x) => x !== id);
+            }
           }
           if (items === cfg.effects)
-            for (const e of Object.values(items))
+            for (const e of Object.values(items)) {
               e.blocked = e.blocked.filter((k) => k !== id);
+              if (e.exceptions) delete e.exceptions[id];
+            }
           this.redraw();
         },
         "warn",
@@ -331,6 +351,93 @@ class GardenPanel extends HTMLElement {
           this.button(box, label, () => this.request("manual", k, v));
       }
     }
+    if (this.page === "matrix") {
+      this.node(
+        main,
+        "p",
+        t(
+          "Vacío hereda la selección del ambiente. −1 excluye, 0 apaga y 1–100 fija el brillo.",
+          "Blank inherits the effect selection. −1 excludes, 0 turns off and 1–100 sets brightness.",
+        ),
+      );
+      const wrap = this.node(main, "div");
+      wrap.style.overflowX = "auto";
+      const table = this.node(wrap, "table");
+      const header = this.node(table, "tr");
+      for (const h of [
+        t("Luz", "Light"),
+        t("Perfil", "Profile"),
+        ...Object.values(cfg.effects).map((e) => e.name),
+      ])
+        this.node(header, "th", h);
+      for (const k of lights) {
+        const row = this.node(table, "tr");
+        this.node(row, "td", friendly(k));
+        this.field(this.node(row, "td"), cfg.lights[k], "profile", "", {
+          "": "Manual",
+          ...names(cfg.profiles),
+        });
+        for (const e of Object.values(cfg.effects)) {
+          const input = this.field(
+            this.node(row, "td"),
+            { v: e.targets[k] ?? "" },
+            "v",
+            "",
+          );
+          input.type = "number";
+          input.min = -1;
+          input.max = 100;
+          input.placeholder = e.all ? String(e.level) : "—";
+          input.oninput = () => {
+            this.dirty = true;
+            if (input.value === "") delete e.targets[k];
+            else e.targets[k] = input.valueAsNumber;
+          };
+        }
+      }
+    }
+    if (this.page === "log") {
+      this.node(main, "small", "Entry ID · " + data.entry);
+      for (const k of lights) {
+        const r = data.status[k] || {},
+          box = this.card(main, friendly(k));
+        const dev = this.h.states[k];
+        const row = (name, value) =>
+          this.node(box, "div", name + " · " + (value ?? "—"));
+        row(t("Entidad", "Entity"), k);
+        row(t("Estado", "State"), r.gate);
+        row(t("Autoridad", "Guard"), r.authority);
+        row(t("Origen", "Source"), cfg.effects[r.source]?.name || r.source);
+        row(t("Escena", "Scene"), r.scene);
+        row(
+          t("Horario / objetivo / real", "Scheduled / target / actual"),
+          [r.scheduled, r.level, r.actual]
+            .map((n) => (n == null ? "—" : n + "%"))
+            .join(" / "),
+        );
+        row(
+          t("Último cambio", "Last change"),
+          dev ? new Date(dev.last_changed).toLocaleString() : null,
+        );
+        const history = this.node(box, "a", t("Historial en HA", "HA history"));
+        history.href = "/history?entity_id=" + encodeURIComponent(k);
+        history.style.color = "var(--primary-color)";
+      }
+      for (const event of [...(data.log || [])].reverse())
+        this.node(
+          main,
+          "p",
+          new Date(event.at * 1000).toLocaleString() +
+            " · " +
+            event.light +
+            " · " +
+            event.source +
+            " · " +
+            event.gate +
+            " · " +
+            (event.level ?? "—"),
+        );
+    }
     if (this.page === "lights") {
       const id = { v: "" };
       this.field(main, id, "v", t("Nueva luz", "New light"), {
@@ -379,6 +486,10 @@ class GardenPanel extends HTMLElement {
           guard: t("Entidad de autoridad", "Guard entity"),
           required: t("Estado permitido", "Required state"),
           contact: t("Sensor de orden local (opcional)", "Local action sensor"),
+          bridge: t(
+            "Orden REST opcional (glm_…)",
+            "Optional REST command (glm_…)",
+          ),
         }))
           this.field(box, l, field, title);
         remove(box, cfg.lights, k);
@@ -492,7 +603,48 @@ class GardenPanel extends HTMLElement {
         );
         this.field(box, e, "transition", t("Transición (s)", "Fade (s)"));
         this.field(box, e, "priority", t("Prioridad 1–79", "Priority 1–79"));
+        e.trigger ??= "";
+        e.match ??= "on";
+        e.release ??= false;
+        this.field(
+          box,
+          e,
+          "trigger",
+          t("Entidad de activación opcional", "Optional trigger entity"),
+        );
+        this.field(box, e, "match", t("Estado de inicio", "Start state"));
+        this.field(
+          box,
+          e,
+          "release",
+          t("Cancelar al salir del estado", "Cancel on state exit"),
+        );
         participants(box, e.targets, true);
+        e.exceptions ??= {};
+        for (const [k, name] of Object.entries(names(cfg.effects))) {
+          if (k === id) continue;
+          const group = this.node(box, "details");
+          this.node(
+            group,
+            "summary",
+            t("Inhibir por luz · ", "Suppress per light · ") + name,
+          );
+          for (const key of lights) {
+            this.field(
+              group,
+              { v: (e.exceptions[k] || []).includes(key) },
+              "v",
+              friendly(key),
+              null,
+              (v) => {
+                e.exceptions[k] = (e.exceptions[k] || []).filter(
+                  (x) => x !== key,
+                );
+                if (v) e.exceptions[k].push(key);
+              },
+            );
+          }
+        }
         for (const [k, name] of Object.entries(names(cfg.effects)))
           if (k !== id)
             this.field(
@@ -513,6 +665,19 @@ class GardenPanel extends HTMLElement {
     if (this.page === "backup") {
       const area = this.node(main, "textarea");
       area.style.cssText = "width:100%;height:45vh";
+      this.button(
+        main,
+        t("Descargar configuración", "Download settings"),
+        () => {
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(
+            new Blob([area.value], { type: "application/json" }),
+          );
+          a.download = "glm-config.json";
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        },
+      );
       area.value = JSON.stringify({ version: 1, cfg }, null, 2);
       this.button(
         main,

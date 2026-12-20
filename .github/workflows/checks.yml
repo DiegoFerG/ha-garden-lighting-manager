@@ -18,6 +18,7 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - run: npm install --ignore-scripts --no-save jsdom@27
       - run: node tests/panel.cjs
+      - run: node tests/shelly.cjs
   home-assistant:
     runs-on: ubuntu-latest
     timeout-minutes: 12

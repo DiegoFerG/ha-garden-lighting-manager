@@ -29,7 +29,7 @@ async def async_setup(hass, config):
         "glm-panel",
         sidebar_title="GLM",
         sidebar_icon="mdi:outdoor-lamp",
-        module_url=url + "?v=0.2.0",
+        module_url=url + "?v=0.2.1",
         require_admin=True,
     )
 
@@ -88,7 +88,13 @@ async def ws(hass, connection, msg):
             await m.run(msg["op"], msg["key"], msg.get("value"))
         connection.send_result(
             msg["id"],
-            dict(entries=entries, entry=m.entry.entry_id, status=m.status, **m.data),
+            dict(
+                entries=entries,
+                entry=m.entry.entry_id,
+                status=m.status,
+                log=list(m.log),
+                **m.data,
+            ),
         )
     except (
         ValueError,

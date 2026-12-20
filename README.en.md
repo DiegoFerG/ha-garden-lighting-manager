@@ -2,12 +2,17 @@
 
 [Español](README.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
-Version 0.1.0 is an observation-only preview for Home Assistant. Choose a name and a set of lights to create a sensor counting the lights that are on. Its attributes list missing or unavailable entities. If all states are missing, the count is unknown. This version never sends commands to lights. Scheduling, scenes and temporary overrides are planned.
+**0.2.1 preview.** A custom Home Assistant integration for time and solar profiles, temporary effects and individual light decisions. Local checks use simulated devices. Actual HA deployment and physical device testing are pending.
 
-## Installation
+## Setup
 
-1. In HACS, open Custom repositories and add https://github.com/DiegoFerG/ha-garden-lighting-manager as an Integration.
-2. Download Garden Lighting Manager and restart Home Assistant.
-3. Open Settings → Devices & services → Add integration. Search for Garden Lighting Manager, enter a name and select lights.
+1. Add https://github.com/DiegoFerG/ha-garden-lighting-manager as an Integration in HACS custom repositories and download it. Alternatively, copy `custom_components/garden_lighting_manager` into your HA configuration directory under `custom_components`.
+2. Restart HA and add Garden Lighting Manager under Settings → Devices & services. Select a name and lights. Entries from 0.1.0 start in observation mode.
+3. Open GLM in the sidebar as an administrator. The overview shows actual and proposed levels. Keep real commands **off** until you have checked ownership and removed conflicting automations.
+4. Use Profiles for ordered rules, Lights for assignments and authority guards, Effects for temporary settings, Assignments for per-light exceptions, Diagnostics for recent decisions and Backups for JSON import/export. Imports initially disable writes.
 
-For manual installation, copy `custom_components/garden_lighting_manager` into the Home Assistant configuration directory under `custom_components`, restart and follow step 3.
+The default Access profile uses sunrise, sunset, a descending −6° solar crossing, 23:15 and 00:15. Use local HH:MM and order rules by cycle. Blank effect targets inherit the selection, −1 excludes a light and 0 explicitly switches it off. A session with a higher priority wins unless blocked. Priority ties use the latest start and then the ID. An arrival session may temporarily override a previous manual off. Repeated ON does not extend it. Cancelling via its switch recomputes each participating light independently.
+
+Each effect gets a switch. Use its attributes to find `entry_id` and `effect` for the admin action `garden_lighting_manager.set_effect`, which also takes a boolean `active`. Optional state triggers respond to transitions, not initial unknown or unavailable values. Use HA automations for advanced conditions. A blank authority guard permits control when real commands are enabled. A configured guard must match exactly. Stop active effects before changing controllers.
+
+The Shelly example under extras is optional, experimental and only for standalone dimmers. Never replace an existing PLC arbitration script. Device credentials belong in local secrets only. Disable control before removing the integration. No physical failover is provided by Home Assistant itself.
