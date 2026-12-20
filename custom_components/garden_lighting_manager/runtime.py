@@ -68,6 +68,19 @@ class Manager:
         ids.update(
             e["trigger"] for e in self.cfg["effects"].values() if e.get("trigger")
         )
+
+        self.monitored = set()
+
+        def collect(node):
+            if node.get("op") == "last_on":
+                self.monitored.add(node["entity"])
+            if "entity" in node:
+                ids.add(node["entity"])
+            for child in node.get("items", []):
+                collect(child)
+
+        for e in self.cfg["effects"].values():
+            collect(e.get("conditions", {}))
         for l in self.cfg["lights"].values():
             ids.update(x for x in (l["guard"], l["contact"]) if x)
         self.unsubscribe = (
@@ -90,7 +103,7 @@ class Manager:
 
     @callback
     def changed(self, event):
-        if any(
+        if event.data["entity_id"] in self.monitored or any(
             e.get("trigger") == event.data["entity_id"]
             for e in self.cfg["effects"].values()
         ):
@@ -171,6 +184,19 @@ class Manager:
                         hold[k] = saved
             for k in set(hold) - cfg["lights"].keys():
                 del hold[k]
+            due = [ts + 30]
+            edge = None
+            if op == "save":
+                for eid, old in self.cfg["effects"].items():
+                    revised = cfg["effects"].get(eid, {})
+                    if (
+                        old["kind"] != revised.get("kind")
+                        and eid in state["sessions"]
+                        and revised
+                    ):
+                        raise ValueError("Stop the action before changing its type")
+                    if old.get("trigger") != revised.get("trigger"):
+                        state.get("events", {}).pop(eid, None)
             if op == "trigger":
                 old, new = value.get("old_state"), value.get("new_state")
                 if (
@@ -181,14 +207,19 @@ class Manager:
                         {"unknown", "unavailable"}
                     )
                 ):
-                    for eid, e in cfg["effects"].items():
-                        if e.get("trigger") == key and e["enabled"]:
-                            if new.state == e["match"]:
-                                engine.session(state, cfg["effects"], eid, True, ts)
-                            elif old.state == e["match"] and e["release"]:
-                                engine.session(state, cfg["effects"], eid, False, ts)
+                    edge = (key, old.state, new.state)
+            engine.automate(cfg, state, self.hass.states.get, ts, due, edge, now)
             if op == "session":
-                engine.session(state, cfg["effects"], key, value, ts)
+                effect = cfg["effects"][key]
+                if effect["kind"] == "event":
+                    if not value:
+                        state["events"].setdefault(key, {})["cancel"] = True
+                        engine.session(state, cfg["effects"], key, False, ts)
+                    elif key not in state["sessions"]:
+                        engine.session(state, cfg["effects"], key, True, ts)
+                        state["sessions"][key].update(test=True, end=ts + 30)
+                else:
+                    engine.session(state, cfg["effects"], key, value, ts)
             problems = {}
             record_for = {}
             for k, l in cfg["lights"].items():
@@ -235,7 +266,6 @@ class Manager:
                 self.data = candidate
                 if op == "save":
                     self.watch()
-            due = [ts + 30]
             for group in ("sessions", "manual"):
                 due.extend(s["end"] for s in state[group].values() if s["end"] > ts)
             previous = self.status

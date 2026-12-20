@@ -101,7 +101,10 @@ class GardenPanel extends HTMLElement {
       input.type = typeof obj[key] === "number" ? "number" : "text";
       input.value = obj[key] ?? "";
     }
-    if (["guard", "trigger", "contact"].includes(key) && input.type === "text")
+    if (
+      ["guard", "trigger", "contact", "entity"].includes(key) &&
+      input.type === "text"
+    )
       input.setAttribute("list", "entities");
     input.oninput = () => {
       obj[key] =
@@ -261,7 +264,7 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
       profiles: t("Perfiles", "Profiles"),
       matrix: t("Asignaciones", "Assignments"),
       log: t("Diagnóstico", "Diagnostics"),
-      effects: t("Ambientes y acciones", "Effects"),
+      effects: t("Acciones", "Actions"),
       backup: t("Copias", "Backups"),
     })) {
       this.button(
@@ -506,7 +509,7 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
             ),
       );
       const heading = this.node(main, "div", null, "row");
-      this.node(heading, "h3", t("Ambientes y acciones", "Effects"));
+      this.node(heading, "h3", t("Acciones", "Actions"));
       this.button(heading, t("Editar", "Edit"), () => {
         this.page = "effects";
         this.draw();
@@ -535,15 +538,19 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
           "icon",
           s
             ? "mdi:stop-circle-outline"
-            : e.kind === "arrival"
-              ? "mdi:home-import-outline"
+            : e.kind === "temporary"
+              ? "mdi:timer-outline"
               : "mdi:play-circle-outline",
         );
         const text = this.node(b, "span", e.name);
         this.node(
           text,
           "small",
-          s ? t("Cancelar", "Cancel") : t("Activar", "Start"),
+          s
+            ? t("Cancelar", "Cancel")
+            : e.kind === "event"
+              ? t("Probar 30 s", "Test 30 s")
+              : t("Activar", "Start"),
         );
         if (s?.end) {
           const clock = this.node(b, "time");
@@ -892,20 +899,52 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
       }
     }
     if (this.page === "effects") {
-      this.button(main, t("＋ Ambiente o acción", "＋ Effect"), () => {
-        addEffect({
-          name: t("Nuevo ambiente", "New effect"),
-          kind: "ambient",
-          enabled: true,
-          all: false,
-          level: 50,
-          duration: 0,
-          transition: 3,
-          priority: 60,
-          targets: {},
-          blocked: [],
-        });
-      });
+      const types = {
+        ambient: t("Ambiente", "Ambient"),
+        temporary: t("Temporal", "Temporary"),
+        event: t("Evento", "Event"),
+      };
+      const help = {
+        ambient: t(
+          "Crea una iluminación hasta cancelarla o agotar el tiempo.",
+          "Set a mood until cancelled or timed out.",
+        ),
+        temporary: t(
+          "Aplica un brillo durante unos minutos, incluso tras un apagado manual.",
+          "Set brightness for a limited time, even after manual off.",
+        ),
+        event: t(
+          "Sigue el estado de un sensor y permite retardos.",
+          "Follow a sensor with optional delays.",
+        ),
+      };
+      const defaults = { ambient: 40, temporary: 60, event: 70 };
+      this.button(
+        main,
+        t("+ Nueva acción", "+ New action"),
+        () => (chooser.hidden = !chooser.hidden),
+        "active",
+      );
+      const chooser = this.node(main, "div", null, "actions");
+      chooser.hidden = true;
+      for (const [kind, label] of Object.entries(types)) {
+        const b = this.button(chooser, null, () =>
+          addEffect({
+            name: label,
+            kind,
+            enabled: true,
+            all: false,
+            level: 50,
+            duration: kind === "temporary" ? 15 : 0,
+            transition: 3,
+            priority: defaults[kind],
+            targets: {},
+            blocked: [],
+          }),
+        );
+        const text = this.node(b, "span", label);
+        this.node(text, "small", help[kind]);
+      }
       const entries = Object.entries(cfg.effects);
       const drafts = entries.filter(([, e]) => this.drafts.has(e)).reverse();
       for (const [id, e] of [
@@ -924,16 +963,19 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
           const count = lights.filter(
             (k) => (e.targets[k] ?? (e.all ? e.level : -1)) >= 0,
           ).length;
-          const duration = e.duration
-            ? [
-                Math.floor(e.duration / 60)
-                  ? Math.floor(e.duration / 60) + " h"
-                  : "",
-                e.duration % 60 ? (e.duration % 60) + " min" : "",
-              ]
-                .filter(Boolean)
-                .join(" ")
-            : t("Sin límite", "No limit");
+          const duration =
+            e.kind === "event"
+              ? t("Según sensor", "Sensor")
+              : e.duration
+                ? [
+                    Math.floor(e.duration / 60)
+                      ? Math.floor(e.duration / 60) + " h"
+                      : "",
+                    e.duration % 60 ? (e.duration % 60) + " min" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")
+                : t("Sin límite", "No limit");
           info.textContent = [
             e.enabled
               ? kind.selectedOptions[0]?.text
@@ -952,11 +994,21 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
             if (label.dataset.ref === id)
               label.textContent = v || t("Sin nombre", "Unnamed");
         });
-        const kind = this.field(box, e, "kind", t("Tipo", "Type"), {
-          ambient: t("Ambiente", "Ambient"),
-          special: t("Especial", "Special"),
-          arrival: t("Llegada", "Arrival"),
-        });
+
+        if (e.kind === "arrival") e.kind = "temporary";
+        if (e.kind === "special") e.kind = "ambient";
+        const kind = this.field(
+          box,
+          e,
+          "kind",
+          t("Tipo", "Type"),
+          types,
+          (v) => {
+            if (v === "temporary" && !e.duration) e.duration = 15;
+            if (v !== "ambient") e.release = false;
+            options();
+          },
+        );
         refresh();
         this.field(box, e, "enabled", t("Habilitado", "Enabled"));
         this.field(
@@ -980,36 +1032,192 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
               " · " +
               (e.all ? e.level + " %" : t("Fuera", "Out"));
         });
-        this.field(
-          box,
-          e,
-          "duration",
-          t("Minutos (0 indefinido)", "Minutes (0 indefinite)"),
-        );
+
         this.field(box, e, "transition", t("Transición (s)", "Fade (s)"));
         this.field(box, e, "priority", t("Prioridad 1–79", "Priority 1–79"));
-        e.trigger ??= "";
-        e.match ??= "on";
-        e.release ??= false;
-        const advanced = this.node(box, "details");
-        this.node(
-          advanced,
-          "summary",
-          t("Activación automática opcional", "Optional automatic activation"),
-        );
-        this.field(
-          advanced,
-          e,
-          "trigger",
-          t("Entidad de activación opcional", "Optional trigger entity"),
-        );
-        this.field(advanced, e, "match", t("Estado de inicio", "Start state"));
-        this.field(
-          advanced,
-          e,
-          "release",
-          t("Cancelar al salir del estado", "Cancel on state exit"),
-        );
+        const specific = this.node(box, "div");
+        const options = () => {
+          specific.replaceChildren();
+          this.node(specific, "small", help[e.kind]);
+          const event = e.kind === "event";
+          if (!event)
+            this.field(
+              specific,
+              e,
+              "duration",
+              e.kind === "temporary"
+                ? t("Duración (min)", "Duration (min)")
+                : t("Minutos (0 sin límite)", "Minutes (0 unlimited)"),
+            ).min = e.kind === "temporary" ? 1 : 0;
+          if (e.kind === "temporary") {
+            e.restart ??= false;
+            this.field(
+              specific,
+              e,
+              "restart",
+              t("Reiniciar al volver a activar", "Restart on activation"),
+            );
+          }
+          if (event) {
+            e.delay_on ??= 0;
+            e.delay_off ??= 0;
+            e.override ??= false;
+            e.interruptible ??= true;
+            this.field(
+              specific,
+              e,
+              "delay_on",
+              t("Retardo al iniciar (s)", "Start delay (s)"),
+            );
+            this.field(
+              specific,
+              e,
+              "delay_off",
+              t("Retardo al terminar (s)", "End delay (s)"),
+            );
+            this.field(
+              specific,
+              e,
+              "override",
+              t("Prevalece sobre órdenes manuales", "Override manual commands"),
+            );
+            if (e.override)
+              this.field(
+                specific,
+                e,
+                "interruptible",
+                t("Admite interrupción manual", "Allow manual interruption"),
+              );
+            specific.querySelector("input[type=checkbox]").onchange = options;
+          }
+          e.trigger ??= "";
+          e.match ??= "on";
+          e.release ??= false;
+          const advanced = this.node(specific, "details");
+          advanced.open = event || !!e.trigger;
+          this.node(
+            advanced,
+            "summary",
+            event
+              ? t("Activación por entidad obligatoria", "Required trigger")
+              : t(
+                  "Activación automática opcional",
+                  "Optional automatic activation",
+                ),
+          );
+          this.field(advanced, e, "trigger", t("Entidad", "Entity"));
+          this.field(
+            advanced,
+            e,
+            "match",
+            t("Estado de inicio", "Start state"),
+          );
+          if (e.kind === "ambient" || (e.kind === "temporary" && e.release))
+            this.field(
+              advanced,
+              e,
+              "release",
+              t("Cancelar al salir del estado", "Cancel on exit"),
+            );
+          const filters = this.node(advanced, "div");
+          this.node(
+            advanced,
+            "small",
+            t(
+              "Las condiciones solo se aplican a la activación automática. NO significa que no se cumpla ninguna del grupo.",
+              "Automatic activation only. NOT means none of the group matches.",
+            ),
+          );
+          e.conditions ??= { op: "and", items: [] };
+          const redraw = () => {
+            this.dirty = true;
+            this.notice(t("Cambios sin guardar", "Unsaved changes"));
+            filters.replaceChildren();
+            group(filters, e.conditions);
+          };
+          const group = (parent, g) => {
+            const section = this.node(parent, "section");
+            this.field(section, g, "op", t("Condiciones", "Conditions"), {
+              and: t("Y · Todas", "AND · All"),
+              or: t("O · Alguna", "OR · Any"),
+              not: t("NO · Ninguna", "NOT · None"),
+            });
+            for (const [i, c] of g.items.entries()) {
+              const row = this.node(section, "div");
+              if (c.items) group(row, c);
+              else if (c.op === "clock") {
+                this.field(row, c, "from", t("Desde", "From")).type = "time";
+                this.field(row, c, "to", t("Hasta", "Until")).type = "time";
+              } else if (c.op === "last_on") {
+                this.field(row, c, "entity", t("Entidad", "Entity"));
+                this.field(
+                  row,
+                  c,
+                  "seconds",
+                  t(
+                    "Segundos mínimos desde el último on",
+                    "Minimum seconds since last on",
+                  ),
+                );
+              } else {
+                this.field(row, c, "entity", t("Entidad", "Entity"));
+                this.field(
+                  row,
+                  c,
+                  "attribute",
+                  t("Atributo opcional", "Optional attribute"),
+                );
+                this.field(row, c, "op", t("Comparación", "Comparison"), {
+                  eq: "=",
+                  ne: "≠",
+                  lt: "<",
+                  le: "≤",
+                  gt: ">",
+                  ge: "≥",
+                });
+                this.field(row, c, "value", t("Valor", "Value"));
+                this.field(
+                  row,
+                  c,
+                  "seconds",
+                  t("Estado estable (s)", "Stable state (s)"),
+                );
+              }
+              this.button(row, t("Quitar", "Remove"), () => {
+                g.items.splice(i, 1);
+                redraw();
+              });
+            }
+            this.button(section, t("+ Condición", "+ Condition"), () => {
+              g.items.push({
+                entity: "",
+                attribute: "",
+                op: "eq",
+                value: "on",
+                seconds: 0,
+              });
+              redraw();
+            });
+            this.button(section, t("+ Horario", "+ Time window"), () => {
+              g.items.push({ op: "clock", from: "22:00", to: "07:00" });
+              redraw();
+            });
+            this.button(
+              section,
+              t("+ Última activación", "+ Last activation"),
+              () => {
+                g.items.push({ op: "last_on", entity: "", seconds: 30 });
+                redraw();
+              },
+            );
+            this.button(section, t("+ Grupo", "+ Group"), () => {
+              g.items.push({ op: "and", items: [] });
+              redraw();
+            });
+          };
+          group(filters, e.conditions);
+        };
+        options();
         const members = this.node(box, "details");
         this.node(
           members,

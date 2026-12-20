@@ -42,9 +42,9 @@ def initial(lights):
         "effects": {
             "arrival": dict(
                 name="Arrival",
-                kind="arrival",
+                kind="temporary",
                 duration=15,
-                priority=70,
+                priority=60,
                 level=75,
                 all=True,
                 targets={},
@@ -172,8 +172,21 @@ def validate(cfg):
                 )
             levels(r["overrides"])
     for key, e in cfg["effects"].items():
-        check(e["kind"] in ("arrival", "ambient", "special"), "kind")
-        check(e["kind"] != "arrival" or e["duration"] > 0, "arrival duration")
+        e["kind"] = {"arrival": "temporary", "special": "ambient"}.get(
+            e["kind"], e["kind"]
+        )
+        check(e["kind"] in ("temporary", "ambient", "event"), "kind")
+        check(
+            e["kind"] != "temporary" or e["duration"] > 0,
+            "Temporary actions require a duration",
+        )
+        check(e["kind"] != "event" or e.get("trigger"), "Event requires an entity")
+        for flag in ("restart", "override", "interruptible"):
+            check(type(e.get(flag, False)) is bool, flag)
+        for delay in ("delay_on", "delay_off"):
+            check(number(e.get(delay, 0), 0, 86400), delay)
+        if "conditions" in e:
+            validate_filter(e["conditions"])
         check(
             number(e["level"], 0, 100)
             and number(e["duration"], 0, 525600)
@@ -280,6 +293,9 @@ def session(state, effects, key, on, now):
     e = effects[key]
     check(e["enabled"], "disabled")
     if key in active and (not active[key]["end"] or active[key]["end"] > now):
+        if e["kind"] == "temporary" and e.get("restart"):
+            active[key].update(start=now, end=now + e["duration"] * 60)
+
         return
     duration = e["duration"] * 60
     active[key] = {"start": now, "end": now + duration if duration else 0, "skip": []}
@@ -335,8 +351,18 @@ def resolve(cfg, state, key, events, now):
         target = effect["targets"].get(key, effect["level"] if effect["all"] else -1)
         if (
             target < 0
-            or (key in s["skip"] and effect["kind"] == "arrival")
-            or (override and effect["kind"] != "arrival")
+            or (
+                key in s["skip"]
+                and (
+                    effect["kind"] == "temporary"
+                    or (effect["kind"] == "event" and effect.get("interruptible", True))
+                )
+            )
+            or (
+                override
+                and effect["kind"] != "temporary"
+                and not (effect["kind"] == "event" and effect.get("override"))
+            )
         ):
             continue
         candidates.append((effect["priority"], s["start"], eid, target))
@@ -359,7 +385,7 @@ def resolve(cfg, state, key, events, now):
     result["arrival_end"] = 0
     if winner:
         _, _, source, level = winner
-        if cfg["effects"][source]["kind"] == "arrival":
+        if cfg["effects"][source]["kind"] == "temporary":
             result["arrival_end"] = state["sessions"][source]["end"]
         result.update(
             transition=cfg["effects"][source]["transition"],
@@ -410,3 +436,177 @@ def reconcile(state, key, light, record, now, events, location):
     for s in state["sessions"].values():
         if int(s["start"]) <= stamp and key not in s["skip"]:
             s["skip"].append(key)
+
+
+def validate_filter(node):
+    check(isinstance(node, dict), "condition")
+    op = node.get("op")
+    if op in ("and", "or", "not"):
+        check(
+            isinstance(node.get("items"), list) and (op == "and" or node["items"]),
+            "group",
+        )
+        for child in node["items"]:
+            validate_filter(child)
+        return
+    if op == "clock":
+        for key in ("from", "to"):
+            check(re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", node[key]), "HH:MM")
+        return
+    if op == "last_on":
+        check(
+            re.fullmatch(r"[a-z_]+\.[a-z0-9_]+", node["entity"])
+            and number(node["seconds"], 0, 31536000),
+            "last on",
+        )
+        return
+    check(op in ("eq", "ne", "lt", "le", "gt", "ge"), "operator")
+    check(
+        isinstance(node.get("entity"), str)
+        and re.fullmatch(r"[a-z_]+\.[a-z0-9_]+", node["entity"]),
+        "condition entity",
+    )
+    check(
+        isinstance(node.get("value"), str) and node["value"].strip(), "condition value"
+    )
+    check(number(node.get("seconds", 0), 0, 31536000), "seconds")
+    check(isinstance(node.get("attribute", ""), str), "attribute")
+    if op not in ("eq", "ne"):
+        check(isfinite(float(node["value"])), "numeric value")
+
+
+def matches(node, lookup, now, due, context=None):
+    """Unknown inputs cannot turn into a match through negation."""
+    op = node["op"]
+    if op in ("and", "or", "not"):
+        values = [matches(x, lookup, now, due, context) for x in node["items"]]
+        if op == "or":
+            return True if True in values else None if None in values else False
+        if op == "not":
+            return False if True in values else None if None in values else True
+        return False if False in values else None if None in values else True
+    if op == "clock":
+        local = context["local"]
+        due.append(now + 60 - local.second - local.microsecond / 1000000)
+        a, b, v = node["from"], node["to"], local.strftime("%H:%M")
+        return a <= v < b if a <= b else v >= a or v < b
+    obj = lookup(node["entity"])
+    if not obj or obj.state in ("unknown", "unavailable"):
+        return None
+    if op == "last_on":
+        stamp = context["last"].get(node["entity"])
+        if stamp is None:
+            return None
+        deadline = stamp + node["seconds"]
+        if deadline > now:
+            due.append(deadline)
+        return now >= deadline
+    attr = node.get("attribute")
+    a = obj.attributes.get(attr) if attr else obj.state
+    if a is None:
+        return None
+    b = node["value"]
+    if op in ("eq", "ne"):
+        ok = (str(a) == b) == (op == "eq")
+    else:
+        try:
+            a, b = float(a), float(b)
+        except (ValueError, TypeError):
+            return None
+        if not isfinite(a):
+            return None
+        ok = {"lt": a < b, "le": a <= b, "gt": a > b, "ge": a >= b}[op]
+    if ok and node.get("seconds"):
+        at = obj.last_changed.timestamp() + node["seconds"]
+        if at > now:
+            due.append(at)
+            return False
+    return ok
+
+
+def automate(cfg, state, lookup, now, due, edge=None, local=None):
+    """A rising edge starts a timed action. An event follows a level."""
+
+    def monitored(node):
+        if node.get("op") == "last_on":
+            yield node["entity"]
+        for child in node.get("items", []):
+            yield from monitored(child)
+
+    last = state.setdefault("last_on", {})
+    sensors = {
+        k
+        for effect in cfg["effects"].values()
+        for k in monitored(effect.get("conditions", {}))
+    }
+    for key in list(last):
+        if key not in sensors:
+            del last[key]
+    for key in sensors:
+        obj = lookup(key)
+        if edge and edge[0] == key and edge[2] == "on":
+            last[key] = now
+        elif obj and obj.state == "on":
+            last[key] = max(last.get(key, 0), obj.last_changed.timestamp())
+    context = {"local": local, "last": last}
+    tracking = state.setdefault("events", {})
+    effects = cfg["effects"]
+    for key in list(tracking):
+        if (
+            key not in effects
+            or not effects[key]["enabled"]
+            or effects[key]["kind"] != "event"
+        ):
+            del tracking[key]
+    for key, e in effects.items():
+        trigger = e.get("trigger")
+        if not trigger or not e["enabled"]:
+            continue
+        if e["kind"] != "event":
+            if edge and trigger == edge[0]:
+                if edge[2] == e["match"] and matches(
+                    e.get("conditions", {"op": "and", "items": []}),
+                    lookup,
+                    now,
+                    [],
+                    context,
+                ):
+                    session(state, effects, key, True, now)
+                elif edge[1] == e["match"] and e.get("release"):
+                    session(state, effects, key, False, now)
+            continue
+        obj = lookup(trigger)
+        on = bool(
+            obj
+            and obj.state == e["match"]
+            and matches(
+                e.get("conditions", {"op": "and", "items": []}),
+                lookup,
+                now,
+                due,
+                context,
+            )
+        )
+        rec = tracking.setdefault(key, {})
+        if rec.get("on") != on:
+            rec.clear()
+            rec.update(on=on, since=now)
+        active = state["sessions"].get(key)
+        if active and active.get("test"):
+            continue
+        if on and not rec.get("cancel"):
+            if active:
+                active["end"] = 0
+            else:
+                start = rec["since"] + e.get("delay_on", 0)
+                if start <= now:
+                    session(state, effects, key, True, now)
+                    state["sessions"][key]["end"] = 0
+                else:
+                    due.append(start)
+        elif active:
+            end = rec["since"] + e.get("delay_off", 0)
+            if end <= now or rec.get("cancel"):
+                session(state, effects, key, False, now)
+            else:
+                active["end"] = end

@@ -1,10 +1,12 @@
 # Garden Lighting Manager · GLM
 
+[Acciones y condiciones de activación](docs/Acciones.md)
+
 [English](README.en.md) · [Guía de configuración](docs/Guia.md) · [Contribuciones](CONTRIBUTING.md) · [MIT](LICENSE)
 
 Integración personalizada para Home Assistant con perfiles solares y horarios, ambientes y acciones temporales. Las luces se gestionan individualmente mediante entidades `light`. No exige una marca concreta ni un servidor adicional.
 
-**0.3.3 · Versión preliminar.** Empieza en observación. En ese modo el panel muestra objetivos y permite simular sesiones sin enviar órdenes. Las pruebas locales usan dispositivos simulados. Se ha probado la versión 0.2.2 en observación en HA. Queda validar el nuevo panel y el control físico.
+**0.4.0 · Versión preliminar.** Empieza en observación. En ese modo el panel muestra objetivos y permite simular sesiones sin enviar órdenes. Las pruebas locales usan dispositivos simulados. Se ha probado la versión 0.2.2 en observación en HA. Queda validar el nuevo panel y el control físico.
 
 ## Instalación
 
@@ -19,7 +21,7 @@ Si actualizas desde 0.1.0, se conserva la entrada y se inicializan las luces ori
 ## Ejemplo rápido
 
 1. En **Perfiles**, revisa el ejemplo Access. Cambia las horas y los brillos a tu gusto.
-2. En **Ambientes y acciones**, crea «Peli en la piscina» con prioridad 60, duración 180 minutos y todas las luces al 5 %.
+2. En **Acciones**, crea «Peli en la piscina» con prioridad 60, duración 180 minutos y todas las luces al 5 %.
 3. En **Asignaciones**, fija una luz al 0 % para apagarla y otra al 10 %. En Arrival asigna un 75 % a la segunda y excluye la primera con −1.
 4. Guarda y abre **Estado**. Inicia la película y después Arrival. El segundo objetivo pasa del 10 al 75 %. Cancela Arrival y comprueba que recupera el 10 %. Al acabar la película se recalcula el perfil vigente.
 5. Para Android Auto, elige el interruptor de Arrival en los favoritos de la aplicación Companion. Su nombre depende de la entrada de GLM.

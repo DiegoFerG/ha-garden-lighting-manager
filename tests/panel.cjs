@@ -112,11 +112,24 @@ async function test() {
   assert.equal(root.querySelector("svg"), null);
   click("＋ Escena");
   assert.equal(app.data.cfg.profiles.demo.rules.length, 2);
-  click("Ambientes y acciones");
-  click("＋ Ambiente o acción");
+  click("Acciones");
+  click("+ Nueva acción");
+  root.querySelector(".actions button").click();
   assert.equal(Object.keys(app.data.cfg.effects).length, 2);
 
   const first = root.querySelector(".effect");
+  const type = first.querySelector("select");
+  for (const value of ["temporary", "event", "ambient"]) {
+    type.value = value;
+    type.dispatchEvent(new win.Event("input", { bubbles: true }));
+    if (value === "temporary")
+      assert.match(first.textContent, /Reiniciar al volver/);
+    if (value === "event")
+      assert.match(first.textContent, /Retardo al iniciar/);
+  }
+  click("+ Horario");
+  assert.equal(first.querySelectorAll('input[type="time"]').length, 2);
+  click("Quitar");
   assert(first.open);
   assert.equal(root.querySelectorAll(".effect[open]").length, 1);
   const name = first.querySelector("input");

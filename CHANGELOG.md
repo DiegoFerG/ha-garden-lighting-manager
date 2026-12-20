@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+
+Ambient, Temporary and Event actions, nested automatic activation conditions, sensor delays and optional timer restart. Existing arrival and special keys remain stable.
+
 ## 0.3.3
 
 Manage only configured effect blocks. Add global or per-light rules on demand, retaining existing settings.
