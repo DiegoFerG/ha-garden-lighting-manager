@@ -589,6 +589,17 @@ def validate_filter(node):
 
 
 def matches(node, lookup, now, due, context=None):
+    trace = (context or {}).get("trace")
+    if trace is None:
+        return _matches(node, lookup, now, due, context)
+    index = len(trace)
+    trace.append(None)
+    result = _matches(node, lookup, now, due, context)
+    trace[index] = result
+    return result
+
+
+def _matches(node, lookup, now, due, context):
     """Unknown inputs cannot turn into a match through negation."""
     op = node["op"]
     if op in ("and", "or", "not"):
@@ -637,7 +648,7 @@ def matches(node, lookup, now, due, context=None):
     return ok
 
 
-def automate(cfg, state, lookup, now, due, edge=None, local=None):
+def automate(cfg, state, lookup, now, due, edge=None, local=None, reports=None):
     """A rising edge starts a timed action. An event follows a level."""
 
     def monitored(node):
@@ -675,35 +686,62 @@ def automate(cfg, state, lookup, now, due, edge=None, local=None):
         trigger = e.get("trigger")
         if not trigger or not e["enabled"]:
             continue
-        if e["kind"] != "event":
-            if edge and trigger == edge[0]:
-                if edge[2] == e["match"] and matches(
-                    e.get("conditions", {"op": "and", "items": []}),
-                    lookup,
-                    now,
-                    [],
-                    context,
-                ):
-                    session(state, effects, key, True, now)
-                elif edge[1] == e["match"] and e.get("release"):
-                    session(state, effects, key, False, now)
+        event = e["kind"] == "event"
+        if not event and not (edge and trigger == edge[0]):
             continue
         obj = lookup(trigger)
-        on = bool(
-            obj
-            and obj.state == e["match"]
-            and matches(
-                e.get("conditions", {"op": "and", "items": []}),
-                lookup,
-                now,
-                due,
-                context,
-            )
+        current = (obj.state if obj else None) if event else edge[2]
+        trace = []
+
+        def record(reason):
+            if reports is not None:
+                reports[key] = dict(at=now, reason=reason, trace=trace)
+
+        valid = current == e["match"] and matches(
+            e.get("conditions", {"op": "and", "items": []}),
+            lookup,
+            now,
+            due if event else [],
+            dict(context, trace=trace),
         )
+        if not event:
+            if current == e["match"]:
+                if valid:
+                    active = state["sessions"].get(key)
+                    session(state, effects, key, True, now)
+                    record(
+                        "started"
+                        if not active
+                        else "restart"
+                        if e["kind"] == "temporary" and e.get("restart")
+                        else "already"
+                    )
+                else:
+                    record("conditions")
+            elif edge[1] == e["match"] and e.get("release"):
+                session(state, effects, key, False, now)
+                record("exit")
+            continue
+        on = bool(valid)
         rec = tracking.setdefault(key, {})
+        if current == e["match"] and not on:
+            prior = (reports or {}).get(key, {})
+            if (
+                prior.get("reason") != "conditions"
+                or prior.get("trace") != trace
+                or (edge and trigger == edge[0])
+            ):
+                record("conditions")
         if rec.get("on") != on:
             rec.clear()
             rec.update(on=on, since=now)
+            if on:
+                record("delay" if key not in state["sessions"] else "resume")
+            elif current != e["match"] and (
+                key in state["sessions"]
+                or (reports or {}).get(key, {}).get("reason") == "delay"
+            ):
+                record("exit")
         active = state["sessions"].get(key)
         if active and active.get("test"):
             continue
@@ -714,6 +752,7 @@ def automate(cfg, state, lookup, now, due, edge=None, local=None):
                 start = rec["since"] + e.get("delay_on", 0)
                 if start <= now:
                     session(state, effects, key, True, now)
+                    record("started")
                     state["sessions"][key]["end"] = 0
                 else:
                     due.append(start)

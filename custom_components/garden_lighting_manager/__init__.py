@@ -29,7 +29,7 @@ async def async_setup(hass, config):
         "glm-panel",
         sidebar_title="GLM",
         sidebar_icon="mdi:outdoor-lamp",
-        module_url=url + "?v=0.6.0",
+        module_url=url + "?v=0.7.0",
         require_admin=True,
     )
 
@@ -66,7 +66,7 @@ async def async_setup(hass, config):
         vol.Required("type"): "garden_lighting_manager/control",
         vol.Optional("entry"): str,
         vol.Optional("op", default="read"): vol.In(
-            ["read", "save", "manual", "session"]
+            ["read", "preview", "save", "manual", "session"]
         ),
         vol.Optional("key"): vol.Any(str, int),
         vol.Optional("value"): vol.Any(dict, bool, int, float, None),
@@ -82,6 +82,9 @@ async def ws(hass, connection, msg):
         connection.send_result(msg["id"], dict(entries=entries))
         return
     try:
+        if msg["op"] == "preview":
+            connection.send_result(msg["id"], m.preview(msg["value"]))
+            return
         if msg["op"] != "read":
             if msg["op"] == "session" and type(msg.get("value")) is not bool:
                 raise ValueError("active")
@@ -91,6 +94,7 @@ async def ws(hass, connection, msg):
             dict(
                 entries=entries,
                 entry=m.entry.entry_id,
+                reports=m.reports,
                 status=m.status,
                 log=list(m.log),
                 **m.data,

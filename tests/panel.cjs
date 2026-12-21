@@ -252,6 +252,45 @@ async function test() {
   assert.equal(app.data.cfg.lights["light.demo"].live, false);
   assert.equal(Object.values(app.data.cfg.zones)[0].name, "Piscina");
   assert.equal(messages.length, 3);
+  app.h.states["binary_sensor.test"] = {
+    attributes: { friendly_name: "Sótano exterior" },
+    state: "off",
+  };
+  app.h.callWS = async (msg) => {
+    assert.equal(msg.op, "preview");
+    return [false, false];
+  };
+  app.page = "effects";
+  app.data.cfg.effects.arrival.conditions = {
+    op: "and",
+    items: [
+      { entity: "binary_sensor.test", op: "eq", value: "on", seconds: 0 },
+    ],
+  };
+  app.draw();
+  const panel = [...root.querySelectorAll("details.effect")].find(
+    (el) => el.effect === app.data.cfg.effects.arrival,
+  );
+  panel.open = true;
+  win.HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  win.HTMLDialogElement.prototype.close = function () {
+    this.onclose();
+  };
+  panel.querySelector("button[aria-label='Buscar entidad']").click();
+  const search = root.querySelector("dialog input");
+  search.value = "sotano";
+  search.oninput();
+  root.querySelector("dialog div button").click();
+  assert.equal(panel.effect.trigger, "binary_sensor.test");
+  await app.preview();
+  assert.match(
+    panel.querySelector(".evaluation").textContent,
+    /Cuando Sótano exterior/,
+  );
+  assert.match(panel.querySelector(".evaluation").textContent, /No se cumple/);
+  assert.equal(app.dirty, true);
   win.close();
   console.log("Panel DOM checks passed");
 }

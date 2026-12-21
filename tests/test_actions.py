@@ -74,15 +74,28 @@ class Actions(IsolatedAsyncioTestCase):
                 dict(old_state=NS(state=a), new_state=NS(state=b)),
             )
 
+        before = deepcopy(self.m.data)
+        self.assertEqual(
+            self.m.preview(cfg["effects"]["arrival"]["conditions"]),
+            [False, False, True],
+        )
+        self.assertEqual(self.m.data, before)
         await change("off", "on")
+        self.assertEqual(self.m.reports["arrival"]["reason"], "conditions")
+        self.assertEqual(self.m.reports["arrival"]["trace"], [False, False, True])
         self.assertFalse(self.m.data["state"]["sessions"])
         await change("on", "off")
         self.now += timedelta(seconds=30)
+        self.assertEqual(
+            self.m.preview(cfg["effects"]["arrival"]["conditions"]), [True, True, True]
+        )
+        self.assertEqual(self.m.reports["arrival"]["trace"], [False, False, True])
         await change("off", "on")
         await change("on", "off")
         self.assertEqual(
             self.m.status[LIGHT]["arrival_end"], self.now.timestamp() + 180
         )
+        self.assertEqual(self.m.reports["arrival"]["reason"], "started")
         self.now += timedelta(seconds=10)
         await change("off", "on")
         self.assertEqual(
@@ -119,6 +132,7 @@ class Actions(IsolatedAsyncioTestCase):
         await self.m.run("session", "arrival", False)
         await self.m.run()
         self.assertFalse(self.m.data["state"]["sessions"])
+        self.assertEqual(self.m.reports["arrival"]["reason"], "cancel")
         sensor.state = "off"
         await self.m.run()
         sensor.state = "on"

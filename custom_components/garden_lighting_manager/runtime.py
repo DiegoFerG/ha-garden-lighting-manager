@@ -28,6 +28,7 @@ class Manager:
         self.lock = hass.data.setdefault("_glm_lock", asyncio.Lock())
         self.status = {}
         self.listeners = set()
+        self.reports = {}
         self.log = deque(maxlen=150)
         self.sent = {}
         self.ack = {}
@@ -117,6 +118,20 @@ class Manager:
 
     async def tick(self, _):
         await self.run()
+
+    def preview(self, node):
+        """Read a draft against HA without scheduling or changing a session."""
+        engine.validate_filter(node)
+        now = dt_util.now()
+        trace = []
+        engine.matches(
+            node,
+            self.hass.states.get,
+            now.timestamp(),
+            [],
+            dict(local=now, last=self.data["state"].get("last_on", {}), trace=trace),
+        )
+        return trace
 
     async def run(self, op="tick", key=None, value=None):
         async with self.lock:
@@ -208,11 +223,20 @@ class Manager:
                     )
                 ):
                     edge = (key, old.state, new.state)
-            engine.automate(cfg, state, self.hass.states.get, ts, due, edge, now)
+            reports = {
+                k: v
+                for k, v in self.reports.items()
+                if k in cfg["effects"]
+                and cfg["effects"][k] == self.cfg["effects"].get(k)
+            }
+            engine.automate(
+                cfg, state, self.hass.states.get, ts, due, edge, now, reports
+            )
             if op == "session":
                 effect = cfg["effects"][key]
                 if effect["kind"] == "event":
                     if not value:
+                        reports[key] = dict(at=ts, reason="cancel", trace=[])
                         state["events"].setdefault(key, {})["cancel"] = True
                         engine.session(state, cfg["effects"], key, False, ts)
                     elif key not in state["sessions"]:
@@ -266,6 +290,7 @@ class Manager:
                 self.data = candidate
                 if op == "save":
                     self.watch()
+            self.reports = reports
             for group in ("sessions", "manual"):
                 due.extend(s["end"] for s in state[group].values() if s["end"] > ts)
             previous = self.status

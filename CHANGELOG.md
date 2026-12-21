@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.0
+
+Search entities by name and ID, preview draft conditions with the runtime evaluator, read trigger summaries and inspect the last automatic decision per action. No storage migration.
+
 ## 0.6.0
 
 Independent zones and groups, overview filters, dynamic action targets and one-time bulk profile assignment. Previous configurations work without membership changes.

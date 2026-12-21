@@ -23,7 +23,230 @@ class GardenPanel extends HTMLElement {
     clearInterval(this.timer);
     clearInterval(this.clockTimer);
   }
+  pick(input, key) {
+    const t = this.t.bind(this),
+      dialog = this.node(this.root, "dialog");
+    dialog.setAttribute("aria-label", t("Buscar entidad", "Find entity"));
+    const search = this.node(dialog, "input");
+    search.type = "search";
+    search.placeholder = t("Nombre o ID de entidad", "Name or entity ID");
+    this.button(dialog, t("Cerrar", "Close"), () => dialog.close());
+    const results = this.node(dialog, "div");
+    const normalize = (s) =>
+      s
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
+    const allowed = {
+      trigger: [
+        "binary_sensor",
+        "sensor",
+        "input_boolean",
+        "person",
+        "device_tracker",
+        "calendar",
+        "cover",
+        "sun",
+      ],
+      guard: ["binary_sensor", "sensor", "input_boolean"],
+      contact: ["sensor"],
+    }[key];
+    const entities = Object.entries(this.h.states)
+      .filter(([id]) => !allowed || allowed.includes(id.split(".")[0]))
+      .map(([id, s]) => [id, s.attributes.friendly_name || id, s.state]);
+    search.oninput = () => {
+      results.replaceChildren();
+      const words = normalize(search.value).trim().split(/\s+/);
+      for (const [id, name, state] of entities
+        .filter(([id, name]) =>
+          words.every((w) => normalize(name + " " + id).includes(w)),
+        )
+        .slice(0, 50)) {
+        const button = this.button(results, name, () => {
+          input.value = id;
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+          dialog.close();
+        });
+        this.node(button, "small", id + " · " + state);
+      }
+      if (results.childElementCount === 50)
+        this.node(
+          results,
+          "small",
+          t(
+            "Primeros 50 resultados. Escribe para filtrar.",
+            "First 50 results. Type to filter.",
+          ),
+        );
+      if (!results.childElementCount)
+        this.node(results, "p", t("Sin resultados", "No results"));
+    };
+    dialog.onclose = () => {
+      dialog.remove();
+      input.focus();
+    };
+    search.oninput();
+    dialog.showModal();
+    search.focus();
+  }
+  describe(node) {
+    const t = this.t.bind(this);
+    if (node.items) {
+      const join = node.op === "and" ? t(" y ", " and ") : t(" o ", " or ");
+      return (
+        (node.op === "not" ? t("Ninguna de ", "None of ") : "") +
+        "(" +
+        node.items.map((n) => this.describe(n)).join(join) +
+        ")"
+      );
+    }
+    if (node.op === "clock")
+      return t("entre ", "between ") + node.from + t(" y ", " and ") + node.to;
+    const name =
+      this.h.states[node.entity]?.attributes.friendly_name ||
+      node.entity ||
+      "…";
+    if (node.op === "last_on")
+      return (
+        name +
+        t(" lleva al menos ", " last turned on at least ") +
+        node.seconds +
+        t(" s desde el último on", " s ago")
+      );
+    return (
+      name +
+      (node.attribute ? " · " + node.attribute : "") +
+      " " +
+      { eq: "=", ne: "≠", lt: "<", gt: ">", le: "≤", ge: "≥" }[node.op] +
+      " " +
+      node.value +
+      (node.seconds
+        ? t(" con estado estable durante ", " with stable state for ") +
+          node.seconds +
+          " s"
+        : "")
+    );
+  }
+  trace(parent, node, values, current) {
+    const t = this.t.bind(this);
+    let i = 0;
+    const visit = (n, depth) => {
+      const result = values[i++];
+      const status =
+        result == null
+          ? t("Sin datos", "Unknown")
+          : result
+            ? t("Se cumple", "Met")
+            : t("No se cumple", "Unmet");
+      const title = n.items
+        ? {
+            and: t("Todas", "All"),
+            or: t("Alguna", "Any"),
+            not: t("Ninguna", "None"),
+          }[n.op]
+        : this.describe(n);
+      const row = this.node(parent, "div", null, "check");
+      row.style.marginInlineStart = Math.min(depth, 5) * 10 + "px";
+      this.node(row, "strong", status + " · ", result ? "met" : "muted");
+      this.node(row, "span", title);
+      if (current && n.entity && n.op !== "last_on") {
+        const s = this.h.states[n.entity];
+        const value = n.attribute ? s?.attributes[n.attribute] : s?.state;
+        this.node(
+          row,
+          "small",
+          t("Valor actual · ", "Current value · ") +
+            String(value ?? "—").slice(0, 120),
+        );
+      }
+      n.items?.forEach((child) => visit(child, depth + 1));
+    };
+    visit(node, 0);
+  }
+  async preview() {
+    if (!this.isConnected || this.page !== "effects") return;
+    const panel = this.root.querySelector("details.effect[open]");
+    if (!panel?.effect || this.checking || !panel.querySelector(".evaluation"))
+      return;
+    const e = panel.effect,
+      output = panel.querySelector(".evaluation"),
+      t = this.t.bind(this);
+    const signature = JSON.stringify(e);
+    const trigger = this.h.states[e.trigger];
+    const name = trigger?.attributes.friendly_name || e.trigger;
+    const event = e.kind === "event";
+    const text = !e.trigger
+      ? event
+        ? t("Falta la entidad", "Missing entity")
+        : t("Activación manual", "Manual activation")
+      : (event ? t("Mientras ", "While ") : t("Cuando ", "When ")) +
+        name +
+        (event ? t(" esté en ", " is ") : t(" pase a ", " changes to ")) +
+        e.match +
+        (e.conditions.items?.length
+          ? t(" y se cumpla ", " and ") + this.describe(e.conditions)
+          : "");
+    const timing = event
+      ? t("Retardos de inicio y fin · ", "Start and stop delays · ") +
+        (e.delay_on || 0) +
+        " s / " +
+        (e.delay_off || 0) +
+        " s"
+      : e.duration
+        ? e.duration + " min"
+        : t("Sin límite", "Unlimited");
+    const summary =
+      text +
+      " · " +
+      timing +
+      (e.release && !event
+        ? t(" · Cancelar al salir", " · Cancel on exit")
+        : "");
+    if (output.signature !== signature) output.replaceChildren();
+    output.signature = signature;
+    const content = document.createElement("div");
+    this.node(content, "strong", summary);
+    if (!e.enabled) this.node(content, "small", t("Deshabilitada", "Disabled"));
+    if (e.trigger)
+      this.node(
+        content,
+        "small",
+        t("Estado actual · ", "Current state · ") + (trigger?.state ?? "—"),
+      );
+    if (e.conditions.items?.length || e.conditions.op !== "and") {
+      if (!output.childElementCount)
+        output.textContent = t("Evaluando…", "Checking…");
+      this.checking = true;
+      try {
+        const values = await this.h.callWS({
+          type: "garden_lighting_manager/control",
+          entry: this.entry,
+          op: "preview",
+          value: e.conditions,
+        });
+        this.trace(content, e.conditions, values, true);
+      } catch (error) {
+        this.node(
+          content,
+          "small",
+          t(
+            "No se pudieron evaluar las condiciones · ",
+            "Cannot evaluate conditions · ",
+          ) + (error.message || error),
+        );
+      } finally {
+        this.checking = false;
+      }
+    }
+    if (
+      signature === JSON.stringify(e) &&
+      output.isConnected &&
+      output.textContent !== content.textContent
+    )
+      output.replaceChildren(content);
+  }
   tick() {
+    if (this.page === "effects") this.preview();
     for (const el of this.root.querySelectorAll("time[data-end]")) {
       const n = Math.max(
         0,
@@ -105,8 +328,16 @@ class GardenPanel extends HTMLElement {
     if (
       ["guard", "trigger", "contact", "entity"].includes(key) &&
       input.type === "text"
-    )
+    ) {
       input.setAttribute("list", "entities");
+      const picker = this.button(parent, this.t("Buscar", "Find"), () =>
+        this.pick(input, key),
+      );
+      picker.setAttribute(
+        "aria-label",
+        this.t("Buscar entidad", "Find entity"),
+      );
+    }
     input.oninput = () => {
       obj[key] =
         input.type === "checkbox"
@@ -143,6 +374,12 @@ class GardenPanel extends HTMLElement {
       `
       :host{display:block;height:100%;overflow:auto;background:var(--primary-background-color);color:var(--primary-text-color);font:15px/1.5 system-ui}
       main{max-width:1160px;margin:auto;padding:20px 16px 110px}
+dialog{background:var(--card-background-color);color:inherit;border:1px solid var(--line);border-radius:16px;width:min(520px,85vw);max-height:70vh}
+dialog::backdrop{background:#0008}
+dialog div button{display:block;width:98%;text-align:left;overflow-wrap:anywhere}
+.evaluation{padding:12px;background:var(--soft);border-radius:10px;margin:10px 0}
+.evaluation:empty{display:none}
+.check{margin-top:5px;font-size:13px}.met{color:var(--ink)}
       h2,h3{margin:0 0 12px} h2{font-size:24px} h3{font-size:17px}
       section{border:1px solid var(--divider-color);background:var(--card-background-color);padding:16px;border-radius:16px;margin:12px 0;overflow-wrap:anywhere}
       label{display:inline-flex;flex-direction:column;margin:6px;max-width:95%;font-size:13px;gap:4px}
@@ -1031,6 +1268,57 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
       }
     }
     if (this.page === "log") {
+      const history = this.card(
+        main,
+        t(
+          "Última evaluación automática por acción",
+          "Last automatic evaluation per action",
+        ),
+      );
+      this.node(
+        history,
+        "small",
+        t(
+          "Desde la última carga. Cambiar una acción borra su registro. Consulta debajo qué acción controla cada luz.",
+          "Since last load. Editing an action clears its record. See below for per-light decisions.",
+        ),
+      );
+      if (!this.dirty)
+        this.button(history, t("Actualizar", "Refresh"), () => this.request());
+      const reasons = {
+        started: t("Activación automática", "Automatic start"),
+        restart: t("Temporizador reiniciado", "Timer restarted"),
+        already: t("Ya estaba activa", "Already active"),
+        conditions: t(
+          "Condiciones incumplidas o sin datos",
+          "Conditions unmet or unknown",
+        ),
+        delay: t("Inicio pendiente", "Start pending"),
+        resume: t("Se mantiene activa", "Remains active"),
+        cancel: t("Evento cancelado manualmente", "Event cancelled manually"),
+        exit: t("Fin de la señal de activación", "Activation signal ended"),
+      };
+      for (const [id, e] of Object.entries(cfg.effects)) {
+        if (!e.trigger) continue;
+        const report = data.reports?.[id];
+        const row = this.node(history, "details");
+        this.node(
+          row,
+          "summary",
+          e.name +
+            " · " +
+            (!e.enabled
+              ? t("Deshabilitada", "Disabled")
+              : report
+                ? reasons[report.reason] +
+                  " · " +
+                  new Date(report.at * 1000).toLocaleString()
+                : t("Sin registro", "No record")),
+        );
+        this.node(row, "small", e.trigger + " → " + e.match);
+        if (report?.trace?.length && e.conditions?.items?.length && !this.dirty)
+          this.trace(row, e.conditions, report.trace, false);
+      }
       const debug = this.node(main, "div", null, "grid");
       for (const k of lights) {
         const r = data.status[k] || {},
@@ -1707,6 +1995,8 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
             filters.replaceChildren();
             group(filters, e.conditions);
           };
+          if (!e.conditions.items)
+            e.conditions = { op: "and", items: [e.conditions] };
           const group = (parent, g) => {
             const section = this.node(parent, "section");
             this.field(section, g, "op", t("Condiciones", "Conditions"), {
@@ -1788,7 +2078,12 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
             });
           };
           group(filters, e.conditions);
+          this.node(specific, "div", null, "evaluation");
         };
+        panel.effect = e;
+        panel.addEventListener("toggle", () => {
+          if (panel.open) this.preview();
+        });
         options();
         const selector = this.node(box, "div");
         const renderScope = () => {

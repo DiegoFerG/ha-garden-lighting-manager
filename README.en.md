@@ -2,7 +2,7 @@
 
 [Español](README.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
-**0.6.0 preview.** A custom Home Assistant integration for time and solar profiles, temporary effects and individual light decisions. Local checks use simulated devices. Version 0.4.0 was tested in HA in observation mode. The new panel and physical controls still need field testing.
+**0.7.0 preview.** A custom Home Assistant integration for time and solar profiles, temporary effects and individual light decisions. Local checks use simulated devices. Zones and groups were tested in HA in observation mode in 0.6.0. The new panel and physical controls still need field testing.
 
 ## Setup
 
@@ -26,3 +26,5 @@ Under **Profiles**, add a schedule to copy the default scenes or duplicate an ex
 Create overlapping location zones and functional groups under **Zones and groups**. Filter overview cards or select action targets. A light must match at least one selection in each selected category. Changes to membership affect running actions when saved. Individual levels and exclusions are retained and only apply inside the selected scope. Switching back to all or individual targets restores their previous reach. Unlink actions before deleting a set.
 
 Bulk profile assignment affects current members once. Each light keeps one profile and its existing schedule and live permissions. Export settings before upgrading and restore the matching configuration when downgrading.
+
+In **Actions**, use **Find** to search by entity name or ID. The open editor checks draft conditions every second without starting a session. Temporary actions require a new matching transition. **Diagnostics → Refresh** shows the last recorded automatic outcome per action in memory until reload or action edits. Individual lights can still be inhibited.
