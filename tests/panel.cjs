@@ -97,7 +97,11 @@ async function test() {
   assert.equal(title.textContent, "Garden Lighting Manager");
   const nav = root.querySelector("header nav");
   nav.scrollLeft = 75;
-  app.scrollTop = 310;
+  const viewport = () => root.querySelector("main > .viewport");
+  const overviewViewport = viewport();
+  assert.equal(overviewViewport.contains(title), false);
+  assert(overviewViewport.querySelector(".page-content"));
+  viewport().scrollTop = 310;
   root.querySelector(".actions button").click();
   await wait();
   assert.equal(messages.at(-1).op, "session");
@@ -112,16 +116,17 @@ async function test() {
   assert.equal(root.querySelector("header h2"), title);
   assert.equal(root.querySelector("header nav"), nav);
   assert.equal(nav.scrollLeft, 75);
-  assert.equal(app.scrollTop, 310);
+  assert.equal(viewport(), overviewViewport);
+  assert.equal(viewport().scrollTop, 310);
   click("Diagnóstico");
-  assert.equal(app.scrollTop, 0);
+  assert.equal(viewport().scrollTop, 0);
   const diagnosticHeader = root.querySelector("header");
   assert.match(root.textContent, /Observación/);
   const lamp = () => root.querySelector('[data-key="light:light.demo"]');
   lamp().open = true;
   lamp().querySelector("summary").focus();
   root.querySelector('[data-key="events"]').open = true;
-  app.scrollTop = 120;
+  viewport().scrollTop = 120;
   const previous = data.status["light.demo"];
   data.status["light.demo"] = {
     ...previous,
@@ -140,7 +145,7 @@ async function test() {
   assert.equal(lamp().open, true);
   assert.equal(root.activeElement, lamp().querySelector("summary"));
   assert.equal(root.querySelector('[data-key="events"]').open, true);
-  assert.equal(app.scrollTop, 120);
+  assert.equal(viewport().scrollTop, 120);
   assert.equal(root.querySelector("header"), diagnosticHeader);
   data.status["light.demo"] = previous;
   poll();

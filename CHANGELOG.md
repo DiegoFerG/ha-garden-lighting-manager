@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.3
+
+Keep the title and tabs outside the scrolling content area when Home Assistant embeds the panel in an auto-height container. Maintain the same scroll viewport during live updates.
+
 ## 0.11.2
 
 Keep the panel title and navigation visible during scrolling. Replace live content in one step to preserve scroll position and open diagnostic sections when Overview and Diagnostics refresh.

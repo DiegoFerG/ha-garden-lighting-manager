@@ -13,6 +13,17 @@ class GardenPanel extends HTMLElement {
     if (!this.data && !this.busy) this.request();
   }
   connectedCallback() {
+    // HA can wrap the panel in an auto-height view below a toolbar.
+    const measure = () => {
+      const offset = Math.max(0, this.getBoundingClientRect().top);
+      this.style.setProperty("--glm-offset", offset + "px");
+    };
+    measure();
+    if (window.ResizeObserver) {
+      this.layoutObserver = new ResizeObserver(measure);
+      this.layoutObserver.observe(this);
+      if (this.parentElement) this.layoutObserver.observe(this.parentElement);
+    }
     this.clockTimer = setInterval(() => this.tick(), 1000);
     this.timer = setInterval(() => {
       if (
@@ -25,6 +36,7 @@ class GardenPanel extends HTMLElement {
     }, 5000);
   }
   disconnectedCallback() {
+    this.layoutObserver?.disconnect();
     clearInterval(this.timer);
     clearInterval(this.clockTimer);
   }
@@ -290,7 +302,7 @@ class GardenPanel extends HTMLElement {
         return;
       this.discarding = false;
       if (this.entry !== data.entry) this.lightFilter = null;
-      const current = this.root.querySelector("main > .page-content");
+      const current = this.root.querySelector(".viewport > .page-content");
       const refresh =
         current &&
         ["log", "summary"].includes(this.page) &&
@@ -563,7 +575,8 @@ class GardenPanel extends HTMLElement {
   refreshContent(current) {
     // Build off-screen so neither the panel nor an outer HA scroller ever
     // sees an empty page while the live data is being replaced.
-    const top = this.scrollTop;
+    const viewport = current.parentElement;
+    const top = viewport.scrollTop;
     const expanded = new Set(
       Array.from(
         current.querySelectorAll("details[open][data-key]"),
@@ -585,7 +598,7 @@ class GardenPanel extends HTMLElement {
     current.replaceWith(next);
     this.notice("");
     restore?.focus({ preventScroll: true });
-    this.scrollTop = top;
+    viewport.scrollTop = top;
   }
   draw() {
     const t = this.t.bind(this),
@@ -596,8 +609,11 @@ class GardenPanel extends HTMLElement {
       this.root,
       "style",
       `
-      :host{display:block;height:100%;overflow:auto;background:var(--primary-background-color);color:var(--primary-text-color);font:15px/1.5 system-ui}
-      main{max-width:1160px;margin:auto;padding:20px 16px 110px}
+      :host{display:block;height:100%;min-height:0;overflow:clip;background:var(--primary-background-color);color:var(--primary-text-color);font:15px/1.5 system-ui}
+      main{display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr);height:calc(100vh - var(--glm-offset,0px));height:calc(100dvh - var(--glm-offset,0px));max-height:100%}
+.viewport{overflow:auto;overscroll-behavior:contain;min-height:0}
+header,.page-content{width:100%;max-width:1160px;margin-inline:auto;padding-inline:16px}
+.page-content{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 dialog{background:var(--card-background-color);color:inherit;border:1px solid var(--line);border-radius:16px;width:min(520px,85vw);max-height:70vh}
 dialog::backdrop{background:#0008}
 dialog div button{display:block;width:98%;text-align:left;overflow-wrap:anywhere}
@@ -611,13 +627,13 @@ dialog div button{display:block;width:98%;text-align:left;overflow-wrap:anywhere
       input[type=number]{width:100px} input[type=checkbox]{width:23px;margin:0}
       button{cursor:pointer;margin:4px} button:hover{border-color:var(--primary-color)}
       .active{color:white;background:#096354}.warn,output{color:var(--error-color);font-weight:bold}
-      header{position:sticky;top:0;z-index:1;background:var(--primary-background-color);padding:8px 0}
+      header{background:var(--primary-background-color);padding-block:8px}
       .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:10px}
       small{display:block;opacity:.85}details{margin:10px 0}summary{cursor:pointer;font-weight:600}
 
 :host{--accent:#087566;--muted:var(--secondary-text-color);--line:var(--divider-color);--soft:color-mix(in srgb,#14b89c 12%,var(--card-background-color));--ink:color-mix(in srgb,#10af94 43%,var(--primary-text-color));font-family:var(--ha-font-family-body,system-ui)}
 *{box-sizing:border-box}
-main{padding-top:28px}
+
 h2{font-size:clamp(21px,4vw,30px);letter-spacing:-.8px;line-height:1.2}
 h3{letter-spacing:-.25px}
 header{display:flex;align-items:center;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line);margin-bottom:20px}
@@ -662,7 +678,7 @@ time{font-variant-numeric:tabular-nums;font-weight:600}
 .controls button{margin:0;flex:1;padding:6px 2px;font-size:14px;border:1px solid transparent;background:transparent}
 .controls button:hover{border-color:var(--ink)}
 .controls button[aria-pressed=true]{background:var(--card-background-color);box-shadow:0 1px 4px #0002;color:var(--ink)}
-@container(max-width:650px){main{padding:16px 12px 90px}section{padding:15px}label{width:100%;margin:5px 0;max-width:100%}input:not([type=checkbox]),select{width:100%}nav button{padding:8px;margin:1px}.actions button{max-width:none}header label{width:auto}header button{margin:0}output{font-size:12px}nav{scroll-snap-type:x proximity}nav button{scroll-snap-align:start}}
+@container(max-width:650px){section{padding:15px}label{width:100%;margin:5px 0;max-width:100%}input:not([type=checkbox]),select{width:100%}nav button{padding:8px;margin:1px}.actions button{max-width:none}header label{width:auto}header button{margin:0}output{font-size:12px}nav{scroll-snap-type:x proximity}nav button{scroll-snap-align:start}}
 
 [hidden]{display:none!important}
 .rule{margin:0;padding:0}
@@ -699,10 +715,11 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
 @container(max-width:650px){.effect>summary{padding:12px;gap:8px}.effect>summary .muted{order:3;flex-basis:100%}}
 .blocks button:disabled{opacity:.55;cursor:default}
 .blocks [hidden]{display:none!important}
- :host{container-type:inline-size;scroll-padding-top:165px}
-header{z-index:5;margin-bottom:12px}
+ :host{container-type:inline-size;}
+header{margin-bottom:0}
+.page-content{padding-top:12px}
 header h2{flex:1 1 100%;margin:0;font-size:clamp(20px,3cqw,26px)}
-main{padding-top:0}
+
 .page-content{overflow-anchor:none}
 main{overflow-wrap:anywhere}
 nav{min-width:0}
@@ -730,8 +747,8 @@ label:has(.origin){min-width:135px}
 input.inherited{border-style:dashed;border-color:var(--muted);background:var(--soft)}
 input.inherited::placeholder{color:var(--ink);opacity:1}
 @container(max-width:650px){
-main{padding:0 10px 80px}
-header{padding:4px 0;gap:4px}
+header,.page-content{padding-inline:10px}
+header{padding-block:4px;gap:4px}
 h2{font-size:21px;margin-bottom:4px}
 section,.editor{padding:10px}
 section{border-radius:14px}
@@ -757,9 +774,11 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
     const main = this.node(this.root, "main");
     const header = this.node(main, "header");
     this.node(header, "h2", "Garden Lighting Manager");
+    const viewport = this.node(main, "div", null, "viewport");
+    const content = this.node(viewport, "div", null, "page-content");
     if (!cfg) {
       this.node(
-        main,
+        content,
         "p",
         t(
           "Añade la integración en Dispositivos y servicios.",
@@ -797,7 +816,6 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         () => {
           this.page = p;
           this.draw();
-          this.scrollTop = 0;
         },
         this.page === p ? "active" : "",
       );
@@ -807,7 +825,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       selected.setAttribute("aria-current", "page");
       nav.scrollLeft = Math.max(0, selected.offsetLeft - nav.clientWidth / 2);
     }
-    this.drawContent(this.node(main, "div", null, "page-content"), header);
+    this.drawContent(content, header);
   }
   drawContent(main, header) {
     const t = this.t.bind(this),
@@ -1354,7 +1372,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       this.redraw();
       const first = this.root.querySelector(".effect");
       first.open = true;
-      this.scrollTop = 0;
+
       const name = first.querySelector("input");
       name.focus({ preventScroll: true });
       name.select();
