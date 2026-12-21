@@ -6,9 +6,21 @@
 
 Integración personalizada para Home Assistant con perfiles solares y horarios, ambientes y acciones temporales. Las luces se gestionan individualmente mediante entidades `light`. No exige una marca concreta ni un servidor adicional.
 
-**0.9.0 · Versión preliminar.** Empieza en observación. En ese modo el panel muestra objetivos y permite simular sesiones sin enviar órdenes. Las pruebas locales usan dispositivos simulados. En HA se han probado las zonas y los diagnósticos en observación. Queda validar el cambio de fin de semana, las excepciones, las transiciones y el control físico.
+**0.10.0 · Versión preliminar.** Empieza en observación. En ese modo el panel muestra objetivos y permite simular sesiones sin enviar órdenes. Las pruebas locales usan dispositivos simulados. En HA se han probado las zonas y los diagnósticos en observación. Queda validar el cambio de fin de semana, las excepciones, las transiciones y el control físico.
 
 En **Acciones**, pulsa **Buscar** para elegir una entidad por nombre o ID. La acción abierta muestra el estado actual y evalúa las condiciones del borrador cada segundo sin ejecutar la acción. En una acción temporal, el disparador debe cambiar al estado indicado cuando se cumplan las condiciones. **Diagnóstico → Actualizar** muestra el último resultado automático registrado por acción desde la carga de la integración. Los resultados se mantienen en memoria y se descartan al editar la acción. Una sesión activa puede quedar inhibida en una luz concreta.
+
+## Condiciones combinadas
+
+En **Perfiles → Aplicar según → Condiciones combinadas** puedes mezclar días de la semana, fechas, periodos y calendarios en grupos anidados. **Y** exige todas las reglas, **O** acepta cualquiera y **NO** exige que ninguna se cumpla. Cada condición de calendario permite filtrar el título, consultar el día siguiente y exigir que no haya evento coincidente. Un calendario inaccesible da un resultado desconocido, incluso al negar la condición. La programación solo se aplica si el conjunto da verdadero.
+
+### Noche prolongada
+
+1. Edita la programación existente de viernes y sábado. Cambia a Condiciones combinadas y pulsa **Plantilla · Noche prolongada**. Conserva sus escenas, incluida la de madrugada con **Día siguiente**.
+2. En la primera fila de calendario selecciona los festivos. En las otras dos selecciona los calendarios de trabajo de cada persona. Si compartís calendario, usa filtros de título distintos. Cada turno debe figurar como evento en la fecha de trabajo. Se cuentan todos los días ocupados por el evento.
+3. Deshabilita cualquier programación independiente de víspera que prolongue la noche por sí sola. Comprueba que la predeterminada contiene el apagado habitual y guarda.
+
+Ejemplo con apagado habitual a las 00:15 y prolongado a las 02:00. El viernes, el sábado o la víspera de un festivo se prolonga la iluminación solo si ambos calendarios laborales están libres al día siguiente. Si trabaja alguien, se sigue la programación que corresponda entre las demás habilitadas. Las excepciones de mayor prioridad pueden prevalecer. El día de referencia sigue siendo el de inicio de la jornada tras pasar medianoche.
 
 ## Festivos, vísperas y vacaciones
 

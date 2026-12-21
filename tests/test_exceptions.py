@@ -137,3 +137,99 @@ class Exceptions(IsolatedAsyncioTestCase):
         self.hass.states[LIGHT].attributes["supported_features"] = 0
         await self.m.run("manual", LIGHT, 100)
         self.assertNotIn("transition", self.call.await_args.args[2])
+
+    def extended(self):
+        def tomorrow(name, absent=False):
+            return dict(
+                mode="calendar", calendar="calendar." + name, eve=True, absent=absent
+            )
+
+        criteria = dict(
+            op="and",
+            items=[
+                dict(
+                    op="or",
+                    items=[dict(mode="weekly", days=[4, 5]), tomorrow("holidays")],
+                ),
+                tomorrow("first", True),
+                tomorrow("second", True),
+            ],
+        )
+        cfg, p, v = self.plan(mode="combined", criteria=criteria)
+        v["rules"][-1].update(day="next", value="02:00")
+        return e.validate(cfg), p, v
+
+    def test_work_combinations(self):
+        from glm.exceptions import calendars
+
+        cfg, p, v = self.extended()
+        self.assertEqual(
+            calendars(cfg), {"calendar.first", "calendar.second", "calendar.holidays"}
+        )
+        for d in range(14, 21):
+            day = self.now.date().replace(day=d)
+            tomorrow = day + timedelta(days=1)
+            for mask in range(8):
+                agenda = {
+                    key: ({tomorrow: ["event"]} if mask & (1 << i) else {})
+                    for i, key in enumerate(
+                        ["calendar.holidays", "calendar.first", "calendar.second"]
+                    )
+                }
+                expected = (day.weekday() in (4, 5) or mask == 1) and not mask & 6
+                self.assertIs(
+                    program_for(p, day, agenda), v if expected else p, (d, mask)
+                )
+
+    def test_unknown_and_negation(self):
+        _, p, v = self.extended()
+        day = self.now.date()
+        agenda = {"calendar.first": {}}
+        self.assertIs(program_for(p, day, agenda), p)
+        v["criteria"] = {
+            "op": "not",
+            "items": [dict(mode="calendar", calendar="calendar.second")],
+        }
+        self.assertIs(program_for(p, day, agenda), p)
+        agenda["calendar.second"] = {}
+        self.assertIs(program_for(p, day, agenda), v)
+
+    def test_nested_dates_and_filter(self):
+        cfg, p, v = self.extended()
+        day = self.now.date()
+        v["criteria"]["items"][1]["contains"] = "TRABAJO"
+        agenda = {
+            "calendar.first": {day + timedelta(days=1): ["descanso"]},
+            "calendar.second": {},
+        }
+        self.assertIs(program_for(p, day, agenda), v)
+        v["criteria"]["items"].append(
+            dict(op="not", items=[dict(mode="date", start=day.isoformat())])
+        )
+        e.validate(cfg)
+        self.assertIs(program_for(p, day, agenda), p)
+        for bad in [
+            dict(op="and", items=[]),
+            dict(op="x", items=[{}]),
+            dict(op="or", items=[dict(mode="weekly", days=[8])]),
+            dict(op="not", items=[dict(mode="calendar", calendar="light.x")]),
+        ]:
+            v["criteria"] = bad
+            with self.assertRaises(ValueError):
+                e.validate(cfg)
+
+    async def test_combined_overnight(self):
+        cfg, _, _ = self.extended()
+        self.call.return_value = {
+            k: {"events": []}
+            for k in ("calendar.first", "calendar.second", "calendar.holidays")
+        }
+        await self.m.run("save", 0, cfg)
+        self.assertEqual(self.call.await_count, 3)
+        self.now = self.now.replace(day=20, hour=1)
+        await self.m.run()
+        self.assertEqual(self.m.status[LIGHT]["level"], 15)
+        self.assertEqual(self.m.status[LIGHT]["program"], "Holiday")
+        self.now += timedelta(hours=1)
+        await self.m.run()
+        self.assertEqual(self.m.status[LIGHT]["level"], 0)

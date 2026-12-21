@@ -4,7 +4,7 @@ import re
 from datetime import datetime, time, timedelta
 from math import isfinite
 
-from .exceptions import program_for, validate_exception
+from .exceptions import combine, program_for, validate_exception
 
 
 def initial(lights):
@@ -614,11 +614,7 @@ def _matches(node, lookup, now, due, context):
     op = node["op"]
     if op in ("and", "or", "not"):
         values = [matches(x, lookup, now, due, context) for x in node["items"]]
-        if op == "or":
-            return True if True in values else None if None in values else False
-        if op == "not":
-            return False if True in values else None if None in values else True
-        return False if False in values else None if None in values else True
+        return combine(op, values)
     if op == "clock":
         local = context["local"]
         due.append(now + 60 - local.second - local.microsecond / 1000000)

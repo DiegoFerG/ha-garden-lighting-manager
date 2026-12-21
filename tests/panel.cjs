@@ -143,6 +143,32 @@ async function test() {
   set(planMode(), "calendar");
   set(active().querySelector("input[list=entities]"), "calendar.holidays");
   assert.equal(profile.variants[0].calendar, "calendar.holidays");
+  set(planMode(), "combined");
+  const plan = profile.variants[0];
+  assert.equal(plan.criteria.items[0].calendar, "calendar.holidays");
+  click("Plantilla · Noche prolongada");
+  assert.equal(app.validCriteria(plan.criteria), false);
+  const fields = active().querySelectorAll(".criteria input[list=entities]");
+  assert.equal(fields.length, 3);
+  fields.forEach((f, i) =>
+    set(f, ["calendar.holidays", "calendar.first", "calendar.second"][i]),
+  );
+  assert.equal(app.validCriteria(plan.criteria), true);
+  assert.equal(plan.criteria.items[0].op, "or");
+  assert.equal(plan.criteria.items[1].absent, true);
+  assert.equal(plan.criteria.items[2].eve, true);
+  assert.match(
+    active().querySelector(".evaluation").textContent,
+    /sin evento en calendar.second/,
+  );
+
+  const duplicate = [...active().querySelectorAll("button")].find(
+    (b) => b.textContent === "Duplicar programación",
+  );
+  duplicate.click();
+  assert.notEqual(profile.variants[0].criteria, plan.criteria);
+  click("Eliminar programación");
+  root.querySelectorAll(".schedule")[1].open = true;
   const fade = active().querySelector(".scene-fades input");
   set(fade, "0");
   assert.equal(profile.variants[0].rules[0].transitions["light.demo"], 0);

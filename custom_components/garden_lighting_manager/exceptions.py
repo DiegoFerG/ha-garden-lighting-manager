@@ -8,9 +8,60 @@ from re import fullmatch
 _LOGGER = logging.getLogger(__name__)
 
 
+def combine(op, values):
+    """Three-valued groups shared by action and schedule conditions."""
+    if op == "or":
+        return True if True in values else None if None in values else False
+    if op == "not":
+        return False if True in values else None if None in values else True
+    return False if False in values else None if None in values else True
+
+
+def validate_group(node, depth=0):
+    if not isinstance(node, dict) or "mode" in node or depth > 6:
+        raise ValueError("Invalid group or too many nested groups")
+    items = node.get("items")
+    if (
+        node.get("op") not in ("and", "or", "not")
+        or not isinstance(items, list)
+        or not items
+    ):
+        raise ValueError("Each condition group needs at least one rule")
+    for child in items:
+        if not isinstance(child, dict):
+            raise ValueError("Schedule condition")
+        mode = child.get("mode")
+        if mode == "weekly":
+            days = child.get("days")
+            if (
+                not isinstance(days, list)
+                or not days
+                or not all(type(n) is int and 0 <= n <= 6 for n in days)
+                or len(set(days)) != len(days)
+            ):
+                raise ValueError("Weekdays")
+        elif mode in ("calendar", "date"):
+            if "items" in child:
+                raise ValueError("Invalid condition")
+            validate_leaf(child)
+            if type(child.get("absent", False)) is not bool:
+                raise ValueError("Calendar absence")
+        elif mode is None:
+            validate_group(child, depth + 1)
+        else:
+            raise ValueError("Unknown schedule condition")
+
+
 def validate_exception(v):
     if type(v.get("priority")) is not int or not 1 <= v["priority"] <= 100:
         raise ValueError("Priority 1–100")
+    if v["mode"] == "combined":
+        validate_group(v.get("criteria"))
+    else:
+        validate_leaf(v)
+
+
+def validate_leaf(v):
     if v["mode"] == "calendar":
         if (
             not fullmatch(r"calendar\.[a-z0-9_]+", v.get("calendar", ""))
@@ -34,7 +85,22 @@ def validate_exception(v):
         raise ValueError("Schedule type")
 
 
+def evaluate(node, day, agenda):
+    if "mode" not in node:
+        return combine(
+            node["op"], [evaluate(child, day, agenda) for child in node["items"]]
+        )
+    if node["mode"] == "weekly":
+        return day.weekday() in node["days"]
+    if node["mode"] == "calendar" and node["calendar"] not in agenda:
+        return None
+    match = applies(node, day, agenda)
+    return not match if node.get("absent") else match
+
+
 def applies(v, day, agenda):
+    if v["mode"] == "combined":
+        return evaluate(v["criteria"], day, agenda) is True
     if v["mode"] == "calendar":
         key = day + timedelta(days=int(v.get("eve", False)))
         needle = v.get("contains", "").strip().casefold()
@@ -63,11 +129,22 @@ def program_for(profile, day, agenda):
 
 
 def calendars(cfg):
+    def collect(node):
+        mode = node.get("mode")
+        if mode == "calendar":
+            yield node["calendar"]
+        elif mode == "combined":
+            yield from collect(node["criteria"])
+        elif mode is None:
+            for child in node.get("items", []):
+                yield from collect(child)
+
     return {
-        v["calendar"]
+        key
         for p in cfg["profiles"].values()
         for v in p.get("variants", [])
-        if v["enabled"] and v.get("mode") == "calendar"
+        if v["enabled"] and v.get("mode") in ("calendar", "combined")
+        for key in collect(v)
     }
 
 
@@ -110,6 +187,9 @@ class Agenda:
                 if self.retry.get(key, 0) > now.timestamp():
                     return
                 try:
+                    state = hass.states.get(key)
+                    if state and state.state in ("unknown", "unavailable"):
+                        raise ValueError("Calendar unavailable")
                     async with asyncio.timeout(5):
                         response = await hass.services.async_call(
                             "calendar",

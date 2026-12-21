@@ -2,7 +2,11 @@
 
 [Español](README.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
-**0.9.0 preview.** A custom Home Assistant integration for time and solar profiles, temporary effects and individual light decisions. Local checks use simulated devices. Zones and groups were tested in HA in observation mode in 0.6.0. The new panel and physical controls still need field testing.
+**0.10.0 preview.** A custom Home Assistant integration for time and solar profiles, temporary effects and individual light decisions. Local checks use simulated devices. Zones and groups were tested in HA in observation mode in 0.6.0. The new panel and physical controls still need field testing.
+
+## Combined conditions
+
+In Profiles, change the existing weekend schedule to **Combined conditions** and select **Preset · Extended night**. Existing scenes are retained. Choose a holiday calendar and two work calendars, optionally filtering titles. Friday, Saturday or the eve of a holiday qualifies only when both work calendars are free the next day. Disable any separate holiday eve schedule that would otherwise apply. Keep the normal cutoff in the default schedule and the late cutoff on the next day. Nested AND, OR and NOT (none) support weekdays, date ranges and calendar matches or absences. A failed calendar lookup is unknown even under negation. Only a true result selects the schedule.
 
 ## Exceptions and scene fades
 

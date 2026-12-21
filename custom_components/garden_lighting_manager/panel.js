@@ -364,6 +364,188 @@ class GardenPanel extends HTMLElement {
   uid() {
     return "g" + crypto.getRandomValues(new Uint32Array(2)).join("_");
   }
+  validCriteria(n) {
+    if (n.mode === "weekly") return n.days.length > 0;
+    if (n.mode === "calendar")
+      return /^calendar\.[a-z0-9_]+$/.test(n.calendar || "");
+    if (n.mode === "date")
+      return !!n.start && (!n.until || n.annual || n.start <= n.until);
+    return !!n.items?.length && n.items.every((x) => this.validCriteria(x));
+  }
+  scheduleCriteria(editor, plan, labels, names, friendly) {
+    const t = this.t.bind(this);
+    const calendar = (eve = false, absent = false) => ({
+      mode: "calendar",
+      calendar: "",
+      contains: "",
+      eve,
+      absent,
+    });
+    const area = this.node(editor, "div", null, "criteria");
+    const text = this.node(editor, "p", null, "evaluation");
+    const describe = (n) => {
+      if (n.mode === "weekly") return n.days.map((i) => names[i]).join(" / ");
+      if (n.mode === "calendar")
+        return (
+          (n.eve
+            ? t("día siguiente", "next day")
+            : t("día seleccionado", "selected day")) +
+          (n.absent
+            ? t(" sin evento en ", " without an event in ")
+            : t(" con evento en ", " with an event in ")) +
+          friendly(n.calendar) +
+          (n.contains ? " «" + n.contains + "»" : "")
+        );
+      if (n.mode === "date")
+        return (
+          n.start +
+          (n.until ? " – " + n.until : "") +
+          (n.annual ? t(" cada año", " yearly") : "")
+        );
+      return (
+        (n.op === "not" ? t("ninguna de ", "none of ") : "") +
+        "(" +
+        n.items
+          .map(describe)
+          .join(n.op === "and" ? t(" y ", " and ") : t(" o ", " or ")) +
+        ")"
+      );
+    };
+    const update = () => {
+      text.textContent = this.validCriteria(plan.criteria)
+        ? describe(plan.criteria)
+        : t(
+            "Completa cada condición y añade al menos una regla por grupo.",
+            "Complete each condition and add at least one rule per group.",
+          );
+    };
+    const render = () => {
+      area.replaceChildren();
+      group(area, plan.criteria, 0);
+      update();
+    };
+    const edit = () => {
+      this.dirty = true;
+      this.notice(t("Cambios sin guardar", "Unsaved changes"));
+      render();
+    };
+    const group = (parent, g, depth) => {
+      const section = this.node(parent, "section");
+      this.field(section, g, "op", t("Condiciones", "Conditions"), {
+        and: t("Y · Todas", "AND · All"),
+        or: t("O · Alguna", "OR · Any"),
+        not: t("NO · Ninguna", "NOT · None"),
+      });
+      g.items.forEach((n, i) => {
+        const row = this.node(section, "div", null, "criterion");
+        if (n.mode === "weekly") {
+          const week = this.node(row, "div", null, "week");
+          names.forEach((name, k) => {
+            const b = this.button(week, labels[k], () => {
+              n.days = n.days.includes(k)
+                ? n.days.filter((d) => d !== k)
+                : [...n.days, k].sort();
+              edit();
+            });
+            b.setAttribute("aria-label", name);
+            b.setAttribute("aria-pressed", String(n.days.includes(k)));
+          });
+        } else if (n.mode === "calendar") {
+          this.field(row, n, "calendar", t("Calendario", "Calendar"));
+          this.field(
+            row,
+            n,
+            "contains",
+            t("El título contiene (opcional)", "Title contains (optional)"),
+          );
+          this.field(
+            row,
+            n,
+            "eve",
+            t("Consultar día siguiente", "Check next day"),
+          );
+          this.field(
+            row,
+            n,
+            "absent",
+            t("Sin evento coincidente", "No matching event"),
+          );
+        } else if (n.mode === "date") {
+          this.field(row, n, "start", t("Desde", "From")).type = "date";
+          this.field(
+            row,
+            n,
+            "until",
+            t("Hasta inclusive (opcional)", "Through (optional)"),
+          ).type = "date";
+          this.field(row, n, "annual", t("Repetir cada año", "Repeat yearly"));
+        } else group(row, n, depth + 1);
+        this.button(
+          row,
+          n.items ? t("Quitar grupo", "Remove group") : t("Quitar", "Remove"),
+          () => {
+            g.items.splice(i, 1);
+            edit();
+          },
+        );
+      });
+      const add = (n) => {
+        g.items.push(n);
+        edit();
+      };
+      this.button(section, t("+ Días", "+ Days"), () =>
+        add({ mode: "weekly", days: [] }),
+      );
+      this.button(section, t("+ Calendario", "+ Calendar"), () =>
+        add(calendar()),
+      );
+      this.button(section, t("+ Fecha", "+ Date"), () =>
+        add({ mode: "date", annual: false }),
+      );
+      if (depth < 6)
+        this.button(section, t("+ Grupo", "+ Group"), () =>
+          add({ op: "or", items: [] }),
+        );
+    };
+    area.addEventListener("input", update);
+    this.button(
+      editor,
+      t("Plantilla · Noche prolongada", "Preset · Extended night"),
+      () => {
+        if (
+          plan.criteria.items.length &&
+          !confirm(
+            t(
+              "¿Sustituir solo las condiciones? Se mantienen las escenas.",
+              "Replace only the conditions? Scenes are kept.",
+            ),
+          )
+        )
+          return;
+        plan.criteria = {
+          op: "and",
+          items: [
+            {
+              op: "or",
+              items: [{ mode: "weekly", days: [4, 5] }, calendar(true)],
+            },
+            calendar(true, true),
+            calendar(true, true),
+          ],
+        };
+        edit();
+      },
+    );
+    this.node(
+      editor,
+      "small",
+      t(
+        "Plantilla para viernes, sábado o víspera de festivo. Elige, por orden, festivos y dos calendarios laborales. Solo se prolonga la noche si nadie trabaja al día siguiente. Un calendario inaccesible no acredita un día libre.",
+        "Preset for Friday, Saturday or a holiday eve. Select the holiday calendar followed by two work calendars. Both must be free the next day. An unavailable calendar cannot confirm a day off.",
+      ),
+    );
+    render();
+  }
   draw() {
     const t = this.t.bind(this),
       data = this.data,
@@ -468,6 +650,9 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
 .scope{padding:10px 14px;background:var(--soft);border-radius:12px;margin:12px 0}
 .scope small{overflow-wrap:anywhere}
 .scope button[aria-pressed=true]{background:var(--accent);color:white}
+.criteria section{padding:10px;margin:6px 0;border-radius:10px}
+.criterion{border-top:1px solid var(--line);padding:6px 0}
+@media(max-width:650px){.criteria section{padding:4px;border-width:0 0 0 2px}}
 .week{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}.week button{margin:0;min-width:42px}.week button:disabled{opacity:.45;cursor:default}.week [aria-pressed=true]{background:var(--ink);color:var(--card-background-color)}
 .editor{border-top:1px solid var(--line);padding:14px}
 @media(max-width:650px){.effect>summary{padding:12px;gap:8px}.effect>summary .muted{order:3;flex-basis:100%}}
@@ -481,10 +666,8 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
       this.node(
         main,
         "p",
-        t(
-          "No se aplican las excepciones de estos calendarios inaccesibles · ",
-          "Exceptions skipped for unavailable calendars · ",
-        ) + data.calendar_errors.join(", "),
+        t("Calendarios sin datos disponibles · ", "Unavailable calendars · ") +
+          data.calendar_errors.join(", "),
         "warn",
       );
     this.node(main, "h2", "Garden Lighting Manager");
@@ -567,6 +750,25 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
           for (const profile of Object.values(cfg.profiles)) {
             const used = new Set();
             for (const plan of profile.variants || []) {
+              if (
+                plan.mode === "combined" &&
+                !this.validCriteria(plan.criteria)
+              ) {
+                this.page = "profiles";
+                this.openPlan = plan;
+                this.draw();
+                this.notice(
+                  plan.name +
+                    t(
+                      " · Revisa los grupos, días, fechas y calendarios.",
+                      " · Check groups, weekdays, dates and calendars.",
+                    ),
+                );
+                this.root
+                  .querySelector(".schedule[open] .criteria")
+                  ?.scrollIntoView?.({ block: "center" });
+                return;
+              }
               if (!plan.enabled) continue;
               if (
                 ((plan.mode || "weekly") === "weekly" &&
@@ -1515,6 +1717,9 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
                     .map((k) => [k, source[k]]),
                 )
               : {}),
+            ...(source?.mode === "combined"
+              ? { criteria: structuredClone(source.criteria) }
+              : {}),
             days: [],
             rules: structuredClone((source || p).rules),
           };
@@ -1544,6 +1749,7 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
           const base = plan === p;
           const modes = {
             weekly: t("Días de la semana", "Weekdays"),
+            combined: t("Condiciones combinadas", "Combined conditions"),
             date: t("Fecha o periodo", "Date or range"),
             calendar: t(
               "Calendario de Home Assistant",
@@ -1578,13 +1784,15 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
           );
           const dayText = () =>
             special
-              ? (plan.mode === "date"
-                  ? (plan.start || "…") +
-                    (plan.until ? " – " + plan.until : "") +
-                    (plan.annual ? t(" · Anual", " · Annual") : "")
-                  : (plan.eve ? t("Víspera · ", "Eve · ") : "") +
-                    (friendly(plan.calendar) || "…") +
-                    (plan.contains ? " · " + plan.contains : "")) +
+              ? (plan.mode === "combined"
+                  ? modes.combined
+                  : plan.mode === "date"
+                    ? (plan.start || "…") +
+                      (plan.until ? " – " + plan.until : "") +
+                      (plan.annual ? t(" · Anual", " · Annual") : "")
+                    : (plan.eve ? t("Víspera · ", "Eve · ") : "") +
+                      (friendly(plan.calendar) || "…") +
+                      (plan.contains ? " · " + plan.contains : "")) +
                 t(" · Prioridad ", " · Priority ") +
                 plan.priority
               : days.length === 7
@@ -1629,6 +1837,28 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
               t("Aplicar según", "Apply by"),
               modes,
               (mode) => {
+                if (mode === "combined") {
+                  const items = [];
+                  if (plan.calendar)
+                    items.push({
+                      mode: "calendar",
+                      calendar: plan.calendar,
+                      contains: plan.contains || "",
+                      eve: !!plan.eve,
+                      absent: false,
+                    });
+                  else if (plan.start)
+                    items.push({
+                      mode: "date",
+                      start: plan.start,
+                      until: plan.until || "",
+                      annual: !!plan.annual,
+                    });
+                  else if (plan.days.length)
+                    items.push({ mode: "weekly", days: [...plan.days] });
+                  plan.criteria ??= { op: "and", items };
+                }
+                if (mode !== "combined") delete plan.criteria;
                 if (mode !== "weekly") plan.priority ??= 50;
                 if (mode !== "date")
                   for (const k of ["annual", "start", "until"]) delete plan[k];
@@ -1649,7 +1879,9 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
               );
               priority.min = 1;
               priority.max = 100;
-              if (plan.mode === "date") {
+              if (plan.mode === "combined")
+                this.scheduleCriteria(editor, plan, labels, names, friendly);
+              else if (plan.mode === "date") {
                 this.field(editor, plan, "start", t("Desde", "From")).type =
                   "date";
                 this.field(
