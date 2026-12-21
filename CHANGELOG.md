@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.2
+
+Keep the panel title and navigation visible during scrolling. Replace live content in one step to preserve scroll position and open diagnostic sections when Overview and Diagnostics refresh.
+
 ## 0.11.1
 
 Refresh diagnostics every five seconds while preserving open sections and scroll position. Pause polling for unsaved edits.

@@ -93,6 +93,11 @@ async function test() {
   assert.match(root.textContent, /Observación/);
   const now = Date.now() / 1000;
   data.state.sessions = { arrival: { start: now + 1, end: now + 901 } };
+  const title = root.querySelector("header h2");
+  assert.equal(title.textContent, "Garden Lighting Manager");
+  const nav = root.querySelector("header nav");
+  nav.scrollLeft = 75;
+  app.scrollTop = 310;
   root.querySelector(".actions button").click();
   await wait();
   assert.equal(messages.at(-1).op, "session");
@@ -102,7 +107,15 @@ async function test() {
     "true",
   );
   assert.equal(root.querySelectorAll(".track").length, 2);
+  poll();
+  await wait();
+  assert.equal(root.querySelector("header h2"), title);
+  assert.equal(root.querySelector("header nav"), nav);
+  assert.equal(nav.scrollLeft, 75);
+  assert.equal(app.scrollTop, 310);
   click("Diagnóstico");
+  assert.equal(app.scrollTop, 0);
+  const diagnosticHeader = root.querySelector("header");
   assert.match(root.textContent, /Observación/);
   const lamp = () => root.querySelector('[data-key="light:light.demo"]');
   lamp().open = true;
@@ -128,6 +141,7 @@ async function test() {
   assert.equal(root.activeElement, lamp().querySelector("summary"));
   assert.equal(root.querySelector('[data-key="events"]').open, true);
   assert.equal(app.scrollTop, 120);
+  assert.equal(root.querySelector("header"), diagnosticHeader);
   data.status["light.demo"] = previous;
   poll();
   await wait();
@@ -356,7 +370,7 @@ async function test() {
   click("Previsualizar importación");
   assert.equal(app.data.cfg.lights["light.demo"].live, false);
   assert.equal(Object.values(app.data.cfg.zones)[0].name, "Piscina");
-  assert.equal(messages.length, 5);
+  assert.equal(messages.length, 6);
   app.h.states["binary_sensor.test"] = {
     attributes: { friendly_name: "Sótano exterior" },
     state: "off",

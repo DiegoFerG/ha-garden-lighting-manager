@@ -251,9 +251,9 @@ class GardenPanel extends HTMLElement {
     )
       output.replaceChildren(content);
   }
-  tick() {
+  tick(root = this.root) {
     if (this.page === "effects") this.preview();
-    for (const el of this.root.querySelectorAll("time[data-end]")) {
+    for (const el of root.querySelectorAll("time[data-end]")) {
       const n = Math.max(
         0,
         Math.min(
@@ -290,34 +290,19 @@ class GardenPanel extends HTMLElement {
         return;
       this.discarding = false;
       if (this.entry !== data.entry) this.lightFilter = null;
-      const preserve = this.page === "log" && this.data?.entry === data.entry;
-      const scroll = this.scrollTop;
-      const expanded = preserve
-        ? new Set(
-            Array.from(
-              this.root.querySelectorAll("details[open][data-key]"),
-              (el) => el.dataset.key,
-            ),
-          )
-        : null;
-      const focus = preserve ? this.root.activeElement : null;
-      const focusedKey = focus?.closest("details")?.dataset.key;
+      const current = this.root.querySelector("main > .page-content");
+      const refresh =
+        current &&
+        ["log", "summary"].includes(this.page) &&
+        !this.dirty &&
+        data.cfg &&
+        this.data?.entry === data.entry &&
+        JSON.stringify(this.data.entries) === JSON.stringify(data.entries);
       this.data = data;
       this.entry = data.entry;
       this.dirty = false;
-      this.draw();
-      if (expanded) {
-        for (const fold of this.root.querySelectorAll("details[data-key]")) {
-          fold.open = expanded.has(fold.dataset.key);
-          if (fold.dataset.key === focusedKey)
-            fold
-              .querySelector(focus.matches("a") ? "a" : "summary")
-              ?.focus({ preventScroll: true });
-        }
-        if (focus?.matches(".refresh"))
-          this.root.querySelector(".refresh")?.focus({ preventScroll: true });
-        this.scrollTop = scroll;
-      }
+      if (refresh) this.refreshContent(current);
+      else this.draw();
     } catch (error) {
       this.notice(error.message || String(error));
     } finally {
@@ -575,6 +560,33 @@ class GardenPanel extends HTMLElement {
     );
     render();
   }
+  refreshContent(current) {
+    // Build off-screen so neither the panel nor an outer HA scroller ever
+    // sees an empty page while the live data is being replaced.
+    const top = this.scrollTop;
+    const expanded = new Set(
+      Array.from(
+        current.querySelectorAll("details[open][data-key]"),
+        (el) => el.dataset.key,
+      ),
+    );
+    const focus = this.root.activeElement;
+    const focusedKey = focus?.closest("details")?.dataset.key;
+    const next = document.createElement("div");
+    next.className = "page-content";
+    this.drawContent(next);
+    let restore;
+    for (const fold of next.querySelectorAll("details[data-key]")) {
+      fold.open = expanded.has(fold.dataset.key);
+      if (fold.dataset.key === focusedKey)
+        restore = fold.querySelector(focus.matches("a") ? "a" : "summary");
+    }
+    if (focus?.matches(".refresh")) restore = next.querySelector(".refresh");
+    current.replaceWith(next);
+    this.notice("");
+    restore?.focus({ preventScroll: true });
+    this.scrollTop = top;
+  }
   draw() {
     const t = this.t.bind(this),
       data = this.data,
@@ -689,6 +701,9 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
 .blocks [hidden]{display:none!important}
  :host{container-type:inline-size;scroll-padding-top:165px}
 header{z-index:5;margin-bottom:12px}
+header h2{flex:1 1 100%;margin:0;font-size:clamp(20px,3cqw,26px)}
+main{padding-top:0}
+.page-content{overflow-anchor:none}
 main{overflow-wrap:anywhere}
 nav{min-width:0}
 summary{min-height:44px;padding-block:10px}
@@ -715,7 +730,7 @@ label:has(.origin){min-width:135px}
 input.inherited{border-style:dashed;border-color:var(--muted);background:var(--soft)}
 input.inherited::placeholder{color:var(--ink);opacity:1}
 @container(max-width:650px){
-main{padding:12px 10px 80px}
+main{padding:0 10px 80px}
 header{padding:4px 0;gap:4px}
 h2{font-size:21px;margin-bottom:4px}
 section,.editor{padding:10px}
@@ -740,15 +755,8 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
     `,
     );
     const main = this.node(this.root, "main");
-    if (data.calendar_errors?.length)
-      this.node(
-        main,
-        "p",
-        t("Calendarios sin datos disponibles · ", "Unavailable calendars · ") +
-          data.calendar_errors.join(", "),
-        "warn",
-      );
-    this.node(main, "h2", "Garden Lighting Manager");
+    const header = this.node(main, "header");
+    this.node(header, "h2", "Garden Lighting Manager");
     if (!cfg) {
       this.node(
         main,
@@ -760,7 +768,6 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       );
       return;
     }
-    const header = this.node(main, "header");
     if (Object.keys(data.entries).length > 1)
       this.field(
         header,
@@ -800,110 +807,130 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       selected.setAttribute("aria-current", "page");
       nav.scrollLeft = Math.max(0, selected.offsetLeft - nav.clientWidth / 2);
     }
-    if (!["summary", "log", "backup"].includes(this.page) || this.dirty) {
-      this.button(
-        header,
-        t("Guardar", "Save"),
-        () => {
-          for (const axis of ["zones", "groups"]) {
-            const names = Object.values(cfg[axis] || {}).map((x) =>
-              x.name.trim().toLowerCase(),
-            );
-            if (names.includes("") || new Set(names).size !== names.length)
-              return this.notice(
-                t(
-                  "Revisa los nombres vacíos o repetidos en Zonas y grupos.",
-                  "Check empty or duplicate names in Zones and groups.",
-                ),
+    this.drawContent(this.node(main, "div", null, "page-content"), header);
+  }
+  drawContent(main, header) {
+    const t = this.t.bind(this),
+      data = this.data,
+      cfg = data.cfg;
+    if (header) {
+      if (!["summary", "log", "backup"].includes(this.page) || this.dirty) {
+        this.button(
+          header,
+          t("Guardar", "Save"),
+          () => {
+            for (const axis of ["zones", "groups"]) {
+              const names = Object.values(cfg[axis] || {}).map((x) =>
+                x.name.trim().toLowerCase(),
               );
-          }
-          for (const e of Object.values(cfg.effects))
-            if (e.scope && !hasScope(e.scope))
-              return this.notice(
-                e.name +
+              if (names.includes("") || new Set(names).size !== names.length)
+                return this.notice(
                   t(
-                    " · Elige al menos una zona o grupo.",
-                    " · Choose at least one zone or group.",
+                    "Revisa los nombres vacíos o repetidos en Zonas y grupos.",
+                    "Check empty or duplicate names in Zones and groups.",
                   ),
-              );
-          for (const profile of Object.values(cfg.profiles)) {
-            const used = new Set();
-            for (const plan of profile.variants || []) {
-              if (
-                plan.mode === "combined" &&
-                !this.validCriteria(plan.criteria)
-              ) {
-                this.page = "profiles";
-                this.openPlan = plan;
-                this.draw();
-                this.notice(
-                  plan.name +
+                );
+            }
+            for (const e of Object.values(cfg.effects))
+              if (e.scope && !hasScope(e.scope))
+                return this.notice(
+                  e.name +
                     t(
-                      " · Revisa los grupos, días, fechas y calendarios.",
-                      " · Check groups, weekdays, dates and calendars.",
+                      " · Elige al menos una zona o grupo.",
+                      " · Choose at least one zone or group.",
                     ),
                 );
-                this.root
-                  .querySelector(".schedule[open] .criteria")
-                  ?.scrollIntoView?.({ block: "center" });
-                return;
+            for (const profile of Object.values(cfg.profiles)) {
+              const used = new Set();
+              for (const plan of profile.variants || []) {
+                if (
+                  plan.mode === "combined" &&
+                  !this.validCriteria(plan.criteria)
+                ) {
+                  this.page = "profiles";
+                  this.openPlan = plan;
+                  this.draw();
+                  this.notice(
+                    plan.name +
+                      t(
+                        " · Revisa los grupos, días, fechas y calendarios.",
+                        " · Check groups, weekdays, dates and calendars.",
+                      ),
+                  );
+                  this.root
+                    .querySelector(".schedule[open] .criteria")
+                    ?.scrollIntoView?.({ block: "center" });
+                  return;
+                }
+                if (!plan.enabled) continue;
+                if (
+                  ((plan.mode || "weekly") === "weekly" &&
+                    (!plan.days.length ||
+                      plan.days.some((day) => used.has(day)))) ||
+                  (plan.mode === "calendar" && !plan.calendar) ||
+                  (plan.mode === "date" &&
+                    (!plan.start ||
+                      (!plan.annual &&
+                        plan.until &&
+                        plan.until < plan.start))) ||
+                  !plan.rules.some((r) => r.enabled !== false) ||
+                  !plan.name.trim()
+                ) {
+                  this.page = "profiles";
+                  this.openPlan = plan;
+                  this.draw();
+                  this.notice(
+                    t(
+                      "Revisa nombre, fechas, calendario y escenas de ",
+                      "Check name, dates, calendar and scenes for ",
+                    ) +
+                      profile.name +
+                      " · " +
+                      plan.name,
+                  );
+                  this.root
+                    .querySelector(".schedule[open] .plan-name")
+                    ?.focus();
+                  return;
+                }
+                if ((plan.mode || "weekly") === "weekly")
+                  plan.days.forEach((day) => used.add(day));
               }
-              if (!plan.enabled) continue;
-              if (
-                ((plan.mode || "weekly") === "weekly" &&
-                  (!plan.days.length ||
-                    plan.days.some((day) => used.has(day)))) ||
-                (plan.mode === "calendar" && !plan.calendar) ||
-                (plan.mode === "date" &&
-                  (!plan.start ||
-                    (!plan.annual && plan.until && plan.until < plan.start))) ||
-                !plan.rules.some((r) => r.enabled !== false) ||
-                !plan.name.trim()
-              ) {
-                this.page = "profiles";
-                this.openPlan = plan;
-                this.draw();
-                this.notice(
-                  t(
-                    "Revisa nombre, fechas, calendario y escenas de ",
-                    "Check name, dates, calendar and scenes for ",
-                  ) +
-                    profile.name +
-                    " · " +
-                    plan.name,
-                );
-                this.root.querySelector(".schedule[open] .plan-name")?.focus();
-                return;
-              }
-              if ((plan.mode || "weekly") === "weekly")
-                plan.days.forEach((day) => used.add(day));
             }
-          }
-          const live = Object.keys(cfg.lights).filter(
-            (k) => cfg.lights[k].live,
-          );
-          if (
-            live.length &&
-            !confirm(
-              t("Se podrán enviar órdenes a ", "Commands may be sent to ") +
-                live.join(", "),
+            const live = Object.keys(cfg.lights).filter(
+              (k) => cfg.lights[k].live,
+            );
+            if (
+              live.length &&
+              !confirm(
+                t("Se podrán enviar órdenes a ", "Commands may be sent to ") +
+                  live.join(", "),
+              )
             )
-          )
-            return;
-          this.request("save", data.revision, cfg);
-        },
-        "active",
+              return;
+            this.request("save", data.revision, cfg);
+          },
+          "active",
+        );
+        this.button(header, t("Descartar", "Discard"), () => {
+          this.discarding = true;
+          this.request();
+        });
+      }
+      this.node(
+        header,
+        "output",
+        this.dirty ? t("Cambios sin guardar", "Unsaved changes") : "",
       );
-      this.button(header, t("Descartar", "Discard"), () => {
-        this.discarding = true;
-        this.request();
-      });
     }
-    this.node(
-      header,
-      "output",
-      this.dirty ? t("Cambios sin guardar", "Unsaved changes") : "",
-    );
+    if (data.calendar_errors?.length)
+      this.node(
+        main,
+        "p",
+        t("Calendarios sin datos disponibles · ", "Unavailable calendars · ") +
+          data.calendar_errors.join(", "),
+        "warn",
+      );
     const translate = (name) =>
       this.t(
         {
@@ -1429,7 +1456,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
             s.start != null ? s.end - s.start : e.duration * 60;
         }
       }
-      this.tick();
+      this.tick(main);
       this.node(main, "h3", t("Luces", "Lights"));
       const filter = (this.lightFilter ??= emptyScope());
       for (const a of Object.keys(axes))
