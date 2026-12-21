@@ -193,10 +193,56 @@ async function test() {
     root.querySelector(".effect[open] summary").textContent,
     /Cinema \(2\)/,
   );
+  click("Zonas y grupos");
+  const cfg = app.data.cfg;
+  for (const [button, name] of [
+    ["+ Nueva zona", "Piscina"],
+    ["+ Nuevo grupo", "Grupo 2"],
+  ]) {
+    click(button);
+    const card = root.querySelector(".collection-list[open]");
+    const input = card.querySelector("input");
+    input.value = name;
+    input.dispatchEvent(new win.Event("input"));
+    card.querySelector("input[type=checkbox]").click();
+    assert.match(card.querySelector("summary").textContent, /1 luz/);
+  }
+  click("Piscina");
+  click("Grupo 2");
+  const profileSelect = root.querySelector("select");
+  profileSelect.value = "demo";
+  profileSelect.dispatchEvent(new win.Event("input"));
+  click("Aplicar perfil");
+  assert.equal(cfg.lights["light.demo"].profile, "demo");
+  click("Acciones");
+  const mode = root.querySelector('option[value="scope"]').parentElement;
+  mode.value = "scope";
+  mode.dispatchEvent(new win.Event("input", { bubbles: true }));
+  click("Piscina");
+  click("Grupo 2");
+  assert.match(root.querySelector(".scope small").textContent, /Demo/);
+  assert(
+    Object.values(cfg.effects).some(
+      (e) => e.scope?.zones.length === 1 && e.scope.groups.length === 1,
+    ),
+  );
+  click("Zonas y grupos");
+  assert.match(root.textContent, /desvincula/);
   click("Luces");
   click("Guardar");
   await wait();
   assert.equal(messages.at(-1).op, "save");
+  app.data.cfg = structuredClone(messages.at(-1).value);
+  app.data.cfg.lights["light.other"] = structuredClone(
+    app.data.cfg.lights["light.demo"],
+  );
+  click("Estado");
+  click("Piscina");
+  click("Grupo 2");
+  assert.equal(root.querySelectorAll(".grid section:not([hidden])").length, 1);
+  click("Ver todas");
+  assert.equal(root.querySelectorAll(".grid section:not([hidden])").length, 2);
+  assert.equal(app.dirty, false);
   click("Copias");
   const area = root.querySelector("textarea");
   const backup = JSON.parse(area.value);
@@ -204,6 +250,7 @@ async function test() {
   area.value = JSON.stringify(backup);
   click("Previsualizar importación");
   assert.equal(app.data.cfg.lights["light.demo"].live, false);
+  assert.equal(Object.values(app.data.cfg.zones)[0].name, "Piscina");
   assert.equal(messages.length, 3);
   win.close();
   console.log("Panel DOM checks passed");

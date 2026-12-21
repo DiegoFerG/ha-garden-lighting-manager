@@ -68,7 +68,8 @@ def number(n, low, high):
 def validate(cfg):
     """Reject malformed imports before any change to the running configuration."""
     check(
-        isinstance(cfg, dict) and set(cfg) == {"lights", "profiles", "effects"},
+        isinstance(cfg, dict)
+        and set(cfg) - {"zones", "groups"} == {"lights", "profiles", "effects"},
         "collections",
     )
     for group, items in cfg.items():
@@ -88,6 +89,19 @@ def validate(cfg):
                 check(isinstance(obj["name"], str) and obj["name"].strip(), key)
             for flag in ("enabled", "live", "all"):
                 check(type(obj.get(flag, False)) is bool, flag)
+    for axis in ("zones", "groups"):
+        names = set()
+        for collection in cfg.get(axis, {}).values():
+            name = collection["name"].strip().casefold()
+            check(name not in names, "Duplicate " + axis)
+            names.add(name)
+            members = collection.get("members")
+            check(
+                isinstance(members, list)
+                and all(isinstance(k, str) and k in cfg["lights"] for k in members)
+                and len(members) == len(set(members)),
+                "Invalid members",
+            )
     contacts = set()
     bridges = set()
     for key, l in cfg["lights"].items():
@@ -221,6 +235,22 @@ def validate(cfg):
                 and all(k in cfg["lights"] for k in excluded),
                 "exception",
             )
+        if "scope" in e:
+            scope = e["scope"]
+            check(
+                isinstance(scope, dict)
+                and set(scope) == {"zones", "groups"}
+                and not e["all"],
+                "scope",
+            )
+            for axis, ids in scope.items():
+                check(
+                    isinstance(ids, list)
+                    and all(isinstance(i, str) and i in cfg.get(axis, {}) for i in ids)
+                    and len(ids) == len(set(ids)),
+                    "Unknown zone or group",
+                )
+            check(any(scope.values()), "Empty scope")
         levels(e["targets"], True)
     return cfg
 
@@ -386,6 +416,19 @@ def expire(state, cfg, now):
                 del records[key]
 
 
+def action_level(cfg, effect, key):
+    """Match any selected member set per axis, requiring both axes when specified."""
+    scope = effect.get("scope")
+    if scope is not None:
+        if not any(scope.values()) or not all(
+            not ids or any(key in cfg[axis][i]["members"] for i in ids)
+            for axis, ids in scope.items()
+        ):
+            return -1
+    default = effect["level"] if scope or effect["all"] else -1
+    return effect["targets"].get(key, default)
+
+
 def resolve(cfg, state, key, events, now):
     light = cfg["lights"][key]
     past = [r for at, r in events if at <= now]
@@ -418,7 +461,7 @@ def resolve(cfg, state, key, events, now):
     candidates = []
     for eid, s in state.get("sessions", {}).items():
         effect = cfg["effects"][eid]
-        target = effect["targets"].get(key, effect["level"] if effect["all"] else -1)
+        target = action_level(cfg, effect, key)
         if (
             target < 0
             or (

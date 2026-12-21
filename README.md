@@ -6,7 +6,7 @@
 
 Integración personalizada para Home Assistant con perfiles solares y horarios, ambientes y acciones temporales. Las luces se gestionan individualmente mediante entidades `light`. No exige una marca concreta ni un servidor adicional.
 
-**0.5.0 · Versión preliminar.** Empieza en observación. En ese modo el panel muestra objetivos y permite simular sesiones sin enviar órdenes. Las pruebas locales usan dispositivos simulados. La versión 0.4.0 se probó en observación en HA. Queda validar la programación semanal en HA y el control físico.
+**0.6.0 · Versión preliminar.** Empieza en observación. En ese modo el panel muestra objetivos y permite simular sesiones sin enviar órdenes. Las pruebas locales usan dispositivos simulados. La versión 0.4.0 se probó en observación en HA. Queda validar el cambio de programación durante el fin de semana, las zonas y el control físico en HA.
 
 ## Instalación
 
@@ -25,6 +25,16 @@ Si actualizas desde 0.1.0, se conserva la entrada y se inicializan las luces ori
 3. En **Asignaciones**, fija una luz al 0 % para apagarla y otra al 10 %. En Arrival asigna un 75 % a la segunda y excluye la primera con −1.
 4. Guarda y abre **Estado**. Inicia la película y después Arrival. El segundo objetivo pasa del 10 al 75 %. Cancela Arrival y comprueba que recupera el 10 %. Al acabar la película se recalcula el perfil vigente.
 5. Para Android Auto, elige el interruptor de Arrival en los favoritos de la aplicación Companion. Su nombre depende de la entrada de GLM.
+
+## Zonas y grupos
+
+En **Zonas y grupos** crea zonas por ubicación y grupos por función. Marca los miembros de cada conjunto y guarda. Una luz admite varias zonas y grupos. Estas etiquetas solo organizan las luces en GLM. No cambian el cableado, el controlador ni los permisos de envío de órdenes.
+
+- En **Estado** filtra las tarjetas sin cambiar las acciones. Desmarca los filtros para ver todas las luces.
+- En **Acciones → Destinatarios → Zonas y grupos** selecciona una o varias zonas o grupos. Basta coincidir con una opción de cada categoría seleccionada. Por ejemplo, Piscina y Grupo 2 incluye solo los miembros de ese grupo dentro de la piscina. Una luz que coincide varias veces se procesa una sola vez.
+- Al guardar cambios de miembros se recalculan también las acciones en curso. Los ajustes individuales se conservan y solo se aplican dentro de la selección. Al volver al modo individual o global vuelven a contar todos los ajustes guardados. Desvincula las acciones antes de eliminar una zona o grupo.
+- **Aplicar perfil** copia la asignación a las luces seleccionadas en ese momento. Revisa la lista y pulsa **Guardar**. Cada luz mantiene un solo perfil aunque pertenezca a varios grupos. El horario y los permisos de control no cambian.
+- Exporta una copia antes de actualizar. Las configuraciones anteriores se admiten sin crear grupos automáticamente. Para volver a una versión anterior restaura también su configuración.
 
 ## Programaciones semanales
 

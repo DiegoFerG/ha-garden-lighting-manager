@@ -60,6 +60,7 @@ class GardenPanel extends HTMLElement {
       )
         return;
       this.discarding = false;
+      if (this.entry !== data.entry) this.lightFilter = null;
       this.data = data;
       this.entry = data.entry;
       this.dirty = false;
@@ -224,6 +225,11 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
 .effect>summary:hover{background:var(--soft);border-radius:14px}
 .effect>summary strong{flex:1;min-width:110px}
 .effect>summary .muted{font-weight:400}
+.grid>[hidden]{display:none!important}.collections{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
+.collection-list label{display:flex;justify-content:space-between;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.scope{padding:10px 14px;background:var(--soft);border-radius:12px;margin:12px 0}
+.scope small{overflow-wrap:anywhere}
+.scope button[aria-pressed=true]{background:var(--accent);color:white}
 .week{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}.week button{margin:0;min-width:42px}.week button:disabled{opacity:.45;cursor:default}.week [aria-pressed=true]{background:var(--ink);color:var(--card-background-color)}
 .editor{border-top:1px solid var(--line);padding:14px}
 @media(max-width:650px){.effect>summary{padding:12px;gap:8px}.effect>summary .muted{order:3;flex-basis:100%}}
@@ -262,6 +268,7 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
     for (const [p, label] of Object.entries({
       summary: t("Estado", "Overview"),
       lights: t("Luces", "Lights"),
+      collections: t("Zonas y grupos", "Zones and groups"),
       profiles: t("Perfiles", "Profiles"),
       matrix: t("Asignaciones", "Assignments"),
       log: t("Diagnóstico", "Diagnostics"),
@@ -288,6 +295,27 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
         header,
         t("Guardar", "Save"),
         () => {
+          for (const axis of ["zones", "groups"]) {
+            const names = Object.values(cfg[axis] || {}).map((x) =>
+              x.name.trim().toLowerCase(),
+            );
+            if (names.includes("") || new Set(names).size !== names.length)
+              return this.notice(
+                t(
+                  "Revisa los nombres vacíos o repetidos en Zonas y grupos.",
+                  "Check empty or duplicate names in Zones and groups.",
+                ),
+              );
+          }
+          for (const e of Object.values(cfg.effects))
+            if (e.scope && !hasScope(e.scope))
+              return this.notice(
+                e.name +
+                  t(
+                    " · Elige al menos una zona o grupo.",
+                    " · Choose at least one zone or group.",
+                  ),
+              );
           for (const profile of Object.values(cfg.profiles)) {
             const used = new Set();
             for (const plan of profile.variants || []) {
@@ -374,7 +402,258 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
       for (const key of Object.keys(this.h.states).sort())
         list.append(new Option(friendly(key), key));
     }
+    const axes = { zones: t("Zonas", "Zones"), groups: t("Grupos", "Groups") };
+    const hasSets = Object.keys(axes).some(
+      (a) => Object.keys(cfg[a] || {}).length,
+    );
+    const emptyScope = () => ({ zones: [], groups: [] });
+    const hasScope = (s) => s.zones.length + s.groups.length > 0;
+    const matches = (s, k) =>
+      !s ||
+      (hasScope(s) &&
+        Object.keys(axes).every(
+          (a) =>
+            !s[a].length ||
+            s[a].some((id) => cfg[a]?.[id]?.members.includes(k)),
+        ));
+    const scopePicker = (parent, s, change, filter = false) => {
+      const scope = this.node(parent, "div", null, "scope");
+      const buttons = [];
+      for (const [a, label] of Object.entries(axes)) {
+        const items = Object.entries(cfg[a] || {});
+        if (!items.length) continue;
+        const row = this.node(scope, "div", null, "week");
+        this.node(row, "strong", label);
+        for (const [id, item] of items) {
+          const button = this.button(row, item.name, () => {
+            s[a] = s[a].includes(id)
+              ? s[a].filter((x) => x !== id)
+              : [...s[a], id];
+            update();
+            change();
+          });
+          buttons.push([button, a, id]);
+        }
+      }
+      const preview = this.node(scope, "small");
+      const update = () => {
+        for (const [b, a, id] of buttons) {
+          b.textContent = cfg[a][id].name;
+          b.setAttribute("aria-pressed", String(s[a].includes(id)));
+        }
+        const keys = lights.filter(
+          (k) => (filter && !hasScope(s)) || matches(s, k),
+        );
+        preview.textContent = keys.length
+          ? (keys.length === 1
+              ? t("1 luz · ", "1 light · ")
+              : keys.length + t(" luces · ", " lights · ")) +
+            keys.map(friendly).join(", ")
+          : t("Sin luces seleccionadas", "No lights selected");
+      };
+      update();
+      return update;
+    };
+    if (this.page === "collections") {
+      this.node(
+        main,
+        "p",
+        t(
+          "Una luz puede estar en varias zonas y grupos. Cambiar sus miembros actualiza las acciones vinculadas al guardar.",
+          "A light can belong to multiple zones and groups. Saving membership changes updates linked actions.",
+        ),
+      );
+      let updateBulk;
+      const columns = this.node(main, "div", null, "collections");
+      for (const [a, label] of Object.entries(axes)) {
+        const section = this.card(columns, label);
+        const items = (cfg[a] ??= {});
+        const noun = a === "zones" ? t("Zona", "Zone") : t("Grupo", "Group");
+        this.node(
+          section,
+          "small",
+          a === "zones"
+            ? t(
+                "Ubicación física, como Piscina o Terraza.",
+                "Physical location, such as Pool or Terrace.",
+              )
+            : t(
+                "Función común, como iluminación de toda la noche.",
+                "Shared purpose, such as all-night lighting.",
+              ),
+        );
+        this.button(
+          section,
+          a === "zones"
+            ? t("+ Nueva zona", "+ New zone")
+            : t("+ Nuevo grupo", "+ New group"),
+          () => {
+            let n = 1;
+            while (Object.values(items).some((x) => x.name === noun + " " + n))
+              n++;
+            const id = this.uid();
+            items[id] = { name: noun + " " + n, members: [] };
+            this.openSet = id;
+            this.redraw();
+            const field = this.root.querySelector(
+              ".collection-list[open] input",
+            );
+            field?.focus();
+            field?.select();
+          },
+          "active",
+        );
+        for (const [id, item] of Object.entries(items).reverse()) {
+          const card = this.node(
+            section,
+            "details",
+            null,
+            "effect collection-list",
+          );
+          card.open = id === this.openSet;
+          const head = this.node(card, "summary");
+          const title = this.node(head, "strong", item.name);
+          const count = this.node(head, "span", null, "badge");
+          const editor = this.node(card, "div", null, "editor");
+          const refresh = () => {
+            updateBulk?.();
+            title.textContent = item.name;
+            count.textContent =
+              item.members.length === 1
+                ? t("1 luz", "1 light")
+                : item.members.length + t(" luces", " lights");
+          };
+          refresh();
+          this.field(editor, item, "name", t("Nombre", "Name"), null, refresh);
+          for (const k of lights)
+            this.field(
+              editor,
+              { on: item.members.includes(k) },
+              "on",
+              friendly(k),
+              null,
+              (on) => {
+                item.members = on
+                  ? [...item.members, k]
+                  : item.members.filter((x) => x !== k);
+                refresh();
+              },
+            );
+          const used = Object.values(cfg.effects).filter((e) =>
+            e.scope?.[a].includes(id),
+          );
+          if (used.length)
+            this.node(
+              editor,
+              "small",
+              t(
+                "Antes de eliminar, desvincula estas acciones: ",
+                "Unlink these actions before deleting: ",
+              ) + used.map((e) => e.name).join(", "),
+            );
+          else
+            this.button(
+              editor,
+              t("Eliminar", "Delete"),
+              () => {
+                if (
+                  confirm(
+                    t(
+                      "¿Eliminar sin borrar las luces? ",
+                      "Delete without removing lights? ",
+                    ) + item.name,
+                  )
+                ) {
+                  delete items[id];
+                  this.lightFilter = null;
+                  this.redraw();
+                }
+              },
+              "danger",
+            );
+        }
+      }
+      if (hasSets) {
+        const bulk = this.card(
+          main,
+          t(
+            "Asignar perfil a varias luces",
+            "Assign profile to multiple lights",
+          ),
+        );
+        this.node(
+          bulk,
+          "small",
+          t(
+            "Selecciona zonas o grupos. Al combinar ambos solo se incluyen las luces que coinciden en ambos. Se aplica una vez a los miembros actuales.",
+            "Choose zones or groups. Combining both selects their intersection. Applies once to current members.",
+          ),
+        );
+        const s = emptyScope(),
+          choice = { profile: "" };
+        const update = () =>
+          (apply.disabled =
+            !choice.profile || !lights.some((k) => matches(s, k)));
+        const preview = scopePicker(bulk, s, update);
+        updateBulk = () => {
+          preview();
+          update();
+        };
+        const apply = this.button(
+          bulk,
+          t("Aplicar perfil", "Apply profile"),
+          () => {
+            const keys = lights.filter((k) => matches(s, k));
+            if (
+              !confirm(
+                cfg.profiles[choice.profile].name +
+                  " → " +
+                  keys.map(friendly).join(", "),
+              )
+            )
+              return;
+            for (const k of keys) cfg.lights[k].profile = choice.profile;
+            this.redraw();
+            this.notice(
+              t(
+                "Perfil asignado. Pulsa Guardar.",
+                "Profile assigned. Click Save.",
+              ),
+            );
+          },
+          "active",
+        );
+        const select = this.field(
+          bulk,
+          choice,
+          "profile",
+          t("Perfil", "Profile"),
+          {
+            "": t("Selecciona un perfil", "Choose profile"),
+            ...Object.fromEntries(
+              Object.entries(cfg.profiles).map(([id, p]) => [id, p.name]),
+            ),
+          },
+          update,
+        );
+        select.oninput = () => {
+          choice.profile = select.value;
+          update();
+        };
+        bulk.append(apply);
+        update();
+      }
+    }
     const target = (parent, e, k, label) => {
+      if (!matches(e.scope, k)) {
+        this.node(
+          parent,
+          "small",
+          (label ? label + " · " : "") +
+            t("Fuera de la selección", "Outside selection"),
+        );
+        return;
+      }
       const value = e.targets[k],
         mode =
           value == null
@@ -394,7 +673,7 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
           inherit:
             t("Heredar", "Inherit") +
             " · " +
-            (e.all ? e.level + " %" : t("Fuera", "Out")),
+            (e.all || e.scope ? e.level + " %" : t("Fuera", "Out")),
           exclude: t("Excluir", "Exclude"),
           off: t("Apagar", "Off"),
           custom: t("Brillo propio", "Custom level"),
@@ -463,6 +742,9 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
             return;
           delete items[id];
           if (items === cfg.lights) {
+            for (const a of Object.keys(axes))
+              for (const item of Object.values(cfg[a] || {}))
+                item.members = item.members.filter((k) => k !== id);
             for (const p of Object.values(cfg.profiles))
               for (const plan of [p, ...(p.variants || [])])
                 for (const r of plan.rules) delete r.overrides[id];
@@ -591,10 +873,53 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
       }
       this.tick();
       this.node(main, "h3", t("Luces", "Lights"));
+      const filter = (this.lightFilter ??= emptyScope());
+      for (const a of Object.keys(axes))
+        filter[a] = filter[a].filter((id) => Object.hasOwn(cfg[a] || {}, id));
+      const cards = new Map();
+      const updateVisibility = () => {
+        for (const [k, card] of cards)
+          card.hidden = hasScope(filter) && !matches(filter, k);
+      };
+      if (hasSets) {
+        const filters = this.node(main, "details");
+        filters.open = !!this.filtersOpen;
+        const caption = this.node(filters, "summary");
+        const describe = () => {
+          caption.textContent =
+            t("Filtrar luces", "Filter lights") +
+            (hasScope(filter)
+              ? " · " +
+                lights.filter((k) => matches(filter, k)).length +
+                " / " +
+                lights.length
+              : "");
+        };
+        filters.ontoggle = () => {
+          if (filters.isConnected) this.filtersOpen = filters.open;
+        };
+        describe();
+        scopePicker(
+          filters,
+          filter,
+          () => {
+            updateVisibility();
+            describe();
+          },
+          true,
+        );
+        this.button(filters, t("Ver todas", "Show all"), () => {
+          this.lightFilter = null;
+          this.filtersOpen = false;
+          this.draw();
+        });
+      }
       const grid = this.node(main, "div", null, "grid");
       for (const k of lights) {
         const r = data.status[k] || {},
           box = this.node(grid, "section");
+        cards.set(k, box);
+        box.hidden = hasScope(filter) && !matches(filter, k);
         const top = this.node(box, "div", null, "row");
         this.node(top, "h3", friendly(k));
         this.node(top, "span", translate(r.gate || "—"), "badge");
@@ -1185,7 +1510,9 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
         const box = this.node(panel, "div", null, "editor");
         const refresh = () => {
           const count = lights.filter(
-            (k) => (e.targets[k] ?? (e.all ? e.level : -1)) >= 0,
+            (k) =>
+              matches(e.scope, k) &&
+              (e.targets[k] ?? (e.all || e.scope ? e.level : -1)) >= 0,
           ).length;
           const duration =
             e.kind === "event"
@@ -1235,14 +1562,35 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
         );
         refresh();
         this.field(box, e, "enabled", t("Habilitado", "Enabled"));
-        this.field(
-          box,
-          e,
-          "all",
-          t("Todas las luces", "All lights"),
-          null,
-          () => updateInheritance(),
-        );
+        if (hasSets || e.scope) {
+          this.field(
+            box,
+            { mode: e.scope ? "scope" : e.all ? "all" : "manual" },
+            "mode",
+            t("Destinatarios", "Targets"),
+            {
+              all: t("Todas las luces", "All lights"),
+              manual: t("Individual", "Individual"),
+              scope: t("Zonas y grupos", "Zones and groups"),
+            },
+            (v) => {
+              e.all = v === "all";
+              if (v === "scope") e.scope = emptyScope();
+              else delete e.scope;
+              renderScope();
+              renderMembers();
+              refresh();
+            },
+          );
+        } else
+          this.field(
+            box,
+            e,
+            "all",
+            t("Todas las luces", "All lights"),
+            null,
+            () => updateInheritance(),
+          );
         const brightness = this.field(
           box,
           e,
@@ -1254,7 +1602,7 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
             option.textContent =
               t("Heredar", "Inherit") +
               " · " +
-              (e.all ? e.level + " %" : t("Fuera", "Out"));
+              (e.all || e.scope ? e.level + " %" : t("Fuera", "Out"));
         });
 
         this.field(box, e, "transition", t("Transición (s)", "Fade (s)"));
@@ -1442,13 +1790,40 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
           group(filters, e.conditions);
         };
         options();
+        const selector = this.node(box, "div");
+        const renderScope = () => {
+          selector.replaceChildren();
+          if (!e.scope) return;
+          this.node(
+            selector,
+            "small",
+            t(
+              "Elige zonas o grupos. Si eliges ambos, se aplican los dos filtros. Los ajustes individuales solo actúan dentro de la selección.",
+              "Choose zones or groups. Selecting both applies both filters. Individual settings only apply inside the selection.",
+            ),
+          );
+          scopePicker(selector, e.scope, () => {
+            this.dirty = true;
+            this.notice(t("Cambios sin guardar", "Unsaved changes"));
+            renderMembers();
+            refresh();
+          });
+        };
         const members = this.node(box, "details");
         this.node(
           members,
           "summary",
           t("Participación y brillo por luz", "Participation and brightness"),
         );
-        for (const key of lights) target(members, e, key, friendly(key));
+        const memberList = this.node(members, "div");
+        const renderMembers = () => {
+          memberList.replaceChildren();
+          for (const key of lights)
+            if (matches(e.scope, key))
+              target(memberList, e, key, friendly(key));
+        };
+        renderScope();
+        renderMembers();
 
         const rules = this.node(box, "details", null, "blocks");
         const caption = this.node(rules, "summary");

@@ -2,7 +2,7 @@
 
 [Español](README.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
-**0.5.0 preview.** A custom Home Assistant integration for time and solar profiles, temporary effects and individual light decisions. Local checks use simulated devices. Version 0.4.0 was tested in HA in observation mode. The new panel and physical controls still need field testing.
+**0.6.0 preview.** A custom Home Assistant integration for time and solar profiles, temporary effects and individual light decisions. Local checks use simulated devices. Version 0.4.0 was tested in HA in observation mode. The new panel and physical controls still need field testing.
 
 ## Setup
 
@@ -20,3 +20,9 @@ The Shelly example under extras is optional, experimental and only for standalon
 ## Weekly schedules
 
 Under **Profiles**, add a schedule to copy the default scenes or duplicate an existing variant. Each local weekday can belong to one enabled variant per profile. Unassigned days use the original default schedule. For Friday and Saturday nights select Friday and Saturday, then set the cutoff to **02:00 · Next day**. Saturday's cutoff runs on Sunday. Automatic timing retains the previous midnight inference. Verify the active schedule and next scene in the status panel before enabling live commands.
+
+## Zones and groups
+
+Create overlapping location zones and functional groups under **Zones and groups**. Filter overview cards or select action targets. A light must match at least one selection in each selected category. Changes to membership affect running actions when saved. Individual levels and exclusions are retained and only apply inside the selected scope. Switching back to all or individual targets restores their previous reach. Unlink actions before deleting a set.
+
+Bulk profile assignment affects current members once. Each light keeps one profile and its existing schedule and live permissions. Export settings before upgrading and restore the matching configuration when downgrading.

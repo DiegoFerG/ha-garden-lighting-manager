@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0
+
+Independent zones and groups, overview filters, dynamic action targets and one-time bulk profile assignment. Previous configurations work without membership changes.
+
 ## 0.5.0
 
 Weekly schedules per profile with independent scenes and per-light levels, weekday conflict checks and explicit next-day times. Existing rules remain the default. The dashboard shows the active schedule and upcoming scene brightness.
