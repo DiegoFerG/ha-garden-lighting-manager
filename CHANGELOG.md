@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0
+
+Combined preview for milestones 8 and 9. Added date ranges, yearly recurrence, calendar events and eves with exception priorities, per-scene and per-light fades, calendar error warnings and requested fade diagnostics. Existing weekly schedules and light defaults remain valid. Tested locally with simulated services.
+
 ## 0.7.0
 
 Search entities by name and ID, preview draft conditions with the runtime evaluator, read trigger summaries and inspect the last automatic decision per action. No storage migration.

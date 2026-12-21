@@ -14,6 +14,8 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from . import engine
+from .exceptions import Agenda
+from .exceptions import calendars as calendar_ids
 from .schedule import build, expiry
 
 DOMAIN = "garden_lighting_manager"
@@ -29,6 +31,7 @@ class Manager:
         self.status = {}
         self.listeners = set()
         self.reports = {}
+        self.agenda = Agenda()
         self.log = deque(maxlen=150)
         self.sent = {}
         self.ack = {}
@@ -65,7 +68,7 @@ class Manager:
     def watch(self):
         if self.unsubscribe:
             self.unsubscribe()
-        ids = set(self.cfg["lights"])
+        ids = set(self.cfg["lights"]) | calendar_ids(self.cfg)
         ids.update(
             e["trigger"] for e in self.cfg["effects"].values() if e.get("trigger")
         )
@@ -104,6 +107,7 @@ class Manager:
 
     @callback
     def changed(self, event):
+        self.agenda.retry.pop(event.data["entity_id"], None)
         if event.data["entity_id"] in self.monitored or any(
             e.get("trigger") == event.data["entity_id"]
             for e in self.cfg["effects"].values()
@@ -134,6 +138,13 @@ class Manager:
         return trace
 
     async def run(self, op="tick", key=None, value=None):
+        if self.stopped:
+            return
+        if op in ("save", "tick") and self.hass.is_running:
+            config = engine.validate(value) if op == "save" else self.cfg
+            ids = calendar_ids(config)
+            if ids:
+                await self.agenda.refresh(self.hass, ids, dt_util.now())
         async with self.lock:
             if self.stopped:
                 return
@@ -180,7 +191,7 @@ class Manager:
                     ].get(ident, {}).get("contact"):
                         state["history"].pop(ident, None)
             engine.expire(state, cfg, ts)
-            calendars = build(cfg, now, self.location)
+            calendars = build(cfg, now, self.location, self.agenda.days)
             hold = state.setdefault("hold", {})
             for k, l in cfg["lights"].items():
                 if l["enabled"] and l["profile"]:
@@ -290,6 +301,11 @@ class Manager:
                 self.data = candidate
                 if op == "save":
                     self.watch()
+                    ids = calendar_ids(cfg)
+                    self.agenda.failed.intersection_update(ids)
+                    for removed in self.agenda.retry.keys() - ids:
+                        self.agenda.days.pop(removed, None)
+                        self.agenda.retry.pop(removed, None)
             self.reports = reports
             for group in ("sessions", "manual"):
                 due.extend(s["end"] for s in state[group].values() if s["end"] > ts)
@@ -326,7 +342,14 @@ class Manager:
                 target = result["level"]
                 bridge = l.get("bridge")
                 deadline = result["arrival_end"]
-                signature = (target, deadline, record_for.get(k), l["manual"], bridge)
+                signature = (
+                    target,
+                    deadline,
+                    record_for.get(k),
+                    l["manual"],
+                    bridge,
+                    result["transition"],
+                )
                 arm = bridge and self.ack.get(k) != signature
                 if target is None or (actual == target and not arm):
                     if target is not None and self.sent.get(k, (None,))[0] != signature:

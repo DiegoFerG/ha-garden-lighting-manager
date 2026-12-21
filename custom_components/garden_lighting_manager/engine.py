@@ -4,6 +4,8 @@ import re
 from datetime import datetime, time, timedelta
 from math import isfinite
 
+from .exceptions import program_for, validate_exception
+
 
 def initial(lights):
     def rule(key, name, trigger, value, level):
@@ -139,12 +141,12 @@ def validate(cfg):
             )
             contacts.add(l["contact"])
 
-    def levels(values, exclude=False):
+    def levels(values, exclude=False, maximum=100):
         check(isinstance(values, dict), "levels")
         for key, n in values.items():
             check(
                 key in cfg["lights"]
-                and number(n, -1 if exclude else 0, 100)
+                and number(n, -1 if exclude else 0, maximum)
                 and (n >= 0 or n == -1),
                 "target " + key,
             )
@@ -160,6 +162,9 @@ def validate(cfg):
                 "variant name",
             )
             check(type(variant.get("enabled")) is bool, "variant enabled")
+            if variant.get("mode", "weekly") != "weekly":
+                validate_exception(variant)
+                continue
             days = variant.get("days")
             check(
                 isinstance(days, list)
@@ -296,9 +301,13 @@ def validate_rules(p, levels):
         else:
             check(t in ("ascending", "descending") and number(v, -90, 90), "elevation")
         levels(r["overrides"])
+        if "transition" in r:
+            check(number(r["transition"], 0, 300), "Scene transition 0–300")
+        fades = r.get("transitions", {})
+        levels(fades, maximum=300)
 
 
-def timeline(profile, now, solar):
+def timeline(profile, now, solar, agenda=None):
     """Resolve ordered scenes within a cycle starting at the first rule.
 
     Each fixed time acts as a boundary for preceding solar events. A missing
@@ -309,10 +318,7 @@ def timeline(profile, now, solar):
     for offset in range(-8, 9) if variants else range(-2, 3):
         day = now.date() + timedelta(days=offset)
         origin = day
-        program = next(
-            (v for v in variants if v["enabled"] and day.weekday() in v["days"]),
-            profile,
-        )
+        program = program_for(profile, day, agenda or {})
         rules = [r for r in program["rules"] if r.get("enabled", True)]
         previous_clock = None
         last = None
@@ -503,6 +509,10 @@ def resolve(cfg, state, key, events, now):
         result.update(
             transition=cfg["effects"][source]["transition"],
             end=state["sessions"][source]["end"],
+        )
+    elif source == "profile" and rule:
+        result["transition"] = rule.get("transitions", {}).get(
+            key, rule.get("transition", light["transition"])
         )
     if level:
         level = max(light["minimum"], min(level, light["maximum"]))

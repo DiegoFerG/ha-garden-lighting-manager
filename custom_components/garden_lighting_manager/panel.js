@@ -48,6 +48,7 @@ class GardenPanel extends HTMLElement {
         "cover",
         "sun",
       ],
+      calendar: ["calendar"],
       guard: ["binary_sensor", "sensor", "input_boolean"],
       contact: ["sensor"],
     }[key];
@@ -326,7 +327,7 @@ class GardenPanel extends HTMLElement {
       input.value = obj[key] ?? "";
     }
     if (
-      ["guard", "trigger", "contact", "entity"].includes(key) &&
+      ["guard", "trigger", "contact", "entity", "calendar"].includes(key) &&
       input.type === "text"
     ) {
       input.setAttribute("list", "entities");
@@ -476,6 +477,16 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
     `,
     );
     const main = this.node(this.root, "main");
+    if (data.calendar_errors?.length)
+      this.node(
+        main,
+        "p",
+        t(
+          "No se aplican las excepciones de estos calendarios inaccesibles · ",
+          "Exceptions skipped for unavailable calendars · ",
+        ) + data.calendar_errors.join(", "),
+        "warn",
+      );
     this.node(main, "h2", "Garden Lighting Manager");
     if (!cfg) {
       this.node(
@@ -558,8 +569,13 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
             for (const plan of profile.variants || []) {
               if (!plan.enabled) continue;
               if (
-                !plan.days.length ||
-                plan.days.some((day) => used.has(day)) ||
+                ((plan.mode || "weekly") === "weekly" &&
+                  (!plan.days.length ||
+                    plan.days.some((day) => used.has(day)))) ||
+                (plan.mode === "calendar" && !plan.calendar) ||
+                (plan.mode === "date" &&
+                  (!plan.start ||
+                    (!plan.annual && plan.until && plan.until < plan.start))) ||
                 !plan.rules.some((r) => r.enabled !== false) ||
                 !plan.name.trim()
               ) {
@@ -568,8 +584,8 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
                 this.draw();
                 this.notice(
                   t(
-                    "Revisa nombre, días y escenas de ",
-                    "Check name, days and scenes for ",
+                    "Revisa nombre, fechas, calendario y escenas de ",
+                    "Check name, dates, calendar and scenes for ",
                   ) +
                     profile.name +
                     " · " +
@@ -578,7 +594,8 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
                 this.root.querySelector(".schedule[open] .plan-name")?.focus();
                 return;
               }
-              plan.days.forEach((day) => used.add(day));
+              if ((plan.mode || "weekly") === "weekly")
+                plan.days.forEach((day) => used.add(day));
             }
           }
           const live = Object.keys(cfg.lights).filter(
@@ -984,7 +1001,10 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
                 item.members = item.members.filter((k) => k !== id);
             for (const p of Object.values(cfg.profiles))
               for (const plan of [p, ...(p.variants || [])])
-                for (const r of plan.rules) delete r.overrides[id];
+                for (const r of plan.rules) {
+                  delete r.overrides[id];
+                  if (r.transitions) delete r.transitions[id];
+                }
             for (const e of Object.values(cfg.effects)) {
               delete e.targets[id];
               for (const [k, v] of Object.entries(e.exceptions || {}))
@@ -1335,6 +1355,14 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
         );
         row(t("Escena", "Scene"), translate(r.scene));
         row(
+          t("Programación", "Schedule"),
+          r.program || t("Predeterminada", "Default"),
+        );
+        row(
+          t("Transición solicitada", "Requested fade"),
+          r.transition != null ? r.transition + " s" : "—",
+        );
+        row(
           t("Horario / objetivo / real", "Scheduled / target / actual"),
           [r.scheduled, r.level, r.actual]
             .map((n) => (n == null ? "—" : n + "%"))
@@ -1471,6 +1499,22 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
               ? (source === p ? defaultName : source.name) + " (2)"
               : t("Nueva programación", "New schedule"),
             enabled: true,
+            ...(source && source !== p && source.mode !== "weekly"
+              ? Object.fromEntries(
+                  [
+                    "mode",
+                    "annual",
+                    "start",
+                    "until",
+                    "calendar",
+                    "eve",
+                    "contains",
+                    "priority",
+                  ]
+                    .filter((k) => k in source)
+                    .map((k) => [k, source[k]]),
+                )
+              : {}),
             days: [],
             rules: structuredClone((source || p).rules),
           };
@@ -1498,11 +1542,25 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
         );
         for (const plan of [p, ...variants]) {
           const base = plan === p;
+          const modes = {
+            weekly: t("Días de la semana", "Weekdays"),
+            date: t("Fecha o periodo", "Date or range"),
+            calendar: t(
+              "Calendario de Home Assistant",
+              "Home Assistant calendar",
+            ),
+          };
+          if (!base) plan.mode ??= "weekly";
+          const special = !base && plan.mode !== "weekly";
           const taken = (day) =>
             variants.some(
-              (v) => v !== plan && v.enabled && v.days.includes(day),
+              (v) =>
+                v !== plan &&
+                v.enabled &&
+                (v.mode || "weekly") === "weekly" &&
+                v.days.includes(day),
             );
-          const days = base ? all.filter((d) => !taken(d)) : plan.days;
+          const days = base ? all.filter((d) => !taken(d)) : (plan.days ??= []);
           const card = this.node(box, "details", null, "effect schedule");
           card.open =
             this.openPlan === plan ||
@@ -1518,15 +1576,28 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
             "strong",
             base ? defaultName : plan.name,
           );
-          const dayText =
-            days.length === 7
-              ? t("Todos los días", "Every day")
-              : days.map((d) => labels[d]).join(" · ") ||
-                (base
-                  ? t("Sin días libres", "No days left")
-                  : t("Selecciona días", "Choose days"));
-          this.node(summary, "span", null, "muted").textContent =
-            dayText + " · " + plan.rules.length + t(" escenas", " scenes");
+          const dayText = () =>
+            special
+              ? (plan.mode === "date"
+                  ? (plan.start || "…") +
+                    (plan.until ? " – " + plan.until : "") +
+                    (plan.annual ? t(" · Anual", " · Annual") : "")
+                  : (plan.eve ? t("Víspera · ", "Eve · ") : "") +
+                    (friendly(plan.calendar) || "…") +
+                    (plan.contains ? " · " + plan.contains : "")) +
+                t(" · Prioridad ", " · Priority ") +
+                plan.priority
+              : days.length === 7
+                ? t("Todos los días", "Every day")
+                : days.map((d) => labels[d]).join(" · ") ||
+                  (base
+                    ? t("Sin días libres", "No days left")
+                    : t("Selecciona días", "Choose days"));
+          const description = this.node(summary, "span", null, "muted");
+          const update = () =>
+            (description.textContent =
+              dayText() + " · " + plan.rules.length + t(" escenas", " scenes"));
+          update();
           if (!base && !plan.enabled)
             this.node(summary, "span", t("Inactiva", "Disabled"), "badge");
           const editor = this.node(card, "div", null, "editor");
@@ -1551,55 +1622,143 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
               null,
               redrawPlan,
             );
-            const week = this.node(editor, "div", null, "week");
-            const choose = (ds) => {
-              plan.days = ds.filter((d) => !plan.enabled || !taken(d));
-              redrawPlan();
-            };
-            for (const day of all) {
-              const selected = days.includes(day);
-              const b = this.button(week, labels[day], () =>
-                choose(
-                  all.filter((d) => (d === day ? !selected : days.includes(d))),
-                ),
+            this.field(
+              editor,
+              plan,
+              "mode",
+              t("Aplicar según", "Apply by"),
+              modes,
+              (mode) => {
+                if (mode !== "weekly") plan.priority ??= 50;
+                if (mode !== "date")
+                  for (const k of ["annual", "start", "until"]) delete plan[k];
+                if (mode !== "calendar")
+                  for (const k of ["calendar", "contains", "eve"])
+                    delete plan[k];
+                if (mode === "date") plan.annual ??= false;
+                if (mode === "calendar") plan.eve ??= false;
+                redrawPlan();
+              },
+            );
+            if (special) {
+              const priority = this.field(
+                editor,
+                plan,
+                "priority",
+                t("Prioridad 1–100", "Priority 1–100"),
               );
-              b.setAttribute("aria-pressed", String(selected));
-              b.setAttribute("aria-label", names[day]);
-              b.disabled = plan.enabled && taken(day) && !selected;
-              b.title = names[day];
-            }
-            for (const [label, ds] of [
-              [t("Lunes a viernes", "Mon–Fri"), all.slice(0, 5)],
-              [t("Sábado y domingo", "Sat–Sun"), [5, 6]],
-              [t("Todos", "All"), all],
-            ]) {
-              this.button(editor, label, () => choose(ds)).disabled =
-                plan.enabled && ds.some(taken);
-            }
-            if (plan.enabled && all.some(taken))
+              priority.min = 1;
+              priority.max = 100;
+              if (plan.mode === "date") {
+                this.field(editor, plan, "start", t("Desde", "From")).type =
+                  "date";
+                this.field(
+                  editor,
+                  plan,
+                  "until",
+                  t("Hasta inclusive (opcional)", "Through (optional)"),
+                ).type = "date";
+                plan.annual ??= false;
+                this.field(
+                  editor,
+                  plan,
+                  "annual",
+                  t("Repetir cada año", "Repeat yearly"),
+                );
+              } else {
+                this.field(
+                  editor,
+                  plan,
+                  "calendar",
+                  t("Calendario", "Calendar"),
+                );
+                this.field(
+                  editor,
+                  plan,
+                  "contains",
+                  t(
+                    "El título contiene (opcional)",
+                    "Title contains (optional)",
+                  ),
+                );
+                plan.eve ??= false;
+                this.field(
+                  editor,
+                  plan,
+                  "eve",
+                  t("Aplicar la víspera", "Apply the day before"),
+                );
+                this.node(
+                  editor,
+                  "small",
+                  t(
+                    "Se aplica a cada día del evento o a su víspera. Sin filtro cuentan todos los eventos.",
+                    "Applies to each event day or its eve. Leave the filter blank for all events.",
+                  ),
+                );
+              }
               this.node(
                 editor,
                 "small",
                 t(
-                  "Los días atenuados ya tienen otra programación.",
-                  "Dimmed days already have a schedule.",
+                  "Las excepciones prevalecen sobre los días de la semana. Gana la prioridad más alta y, en empate, la primera de la lista.",
+                  "Exceptions override weekdays. Highest priority wins, then first in the list.",
                 ),
               );
-            if (
-              plan.enabled &&
-              (!days.length ||
-                days.some(taken) ||
-                !plan.rules.some((r) => r.enabled !== false))
-            )
-              this.node(
-                editor,
-                "p",
-                t(
-                  "Para guardar, elige días sin solapamientos y activa al menos una escena.",
-                  "Select non-overlapping days and enable at least one scene before saving.",
-                ),
-                "danger",
-              );
+              editor.addEventListener("input", update);
+            } else {
+              const week = this.node(editor, "div", null, "week");
+              const choose = (ds) => {
+                plan.days = ds.filter((d) => !plan.enabled || !taken(d));
+                redrawPlan();
+              };
+              for (const day of all) {
+                const selected = days.includes(day);
+                const b = this.button(week, labels[day], () =>
+                  choose(
+                    all.filter((d) =>
+                      d === day ? !selected : days.includes(d),
+                    ),
+                  ),
+                );
+                b.setAttribute("aria-pressed", String(selected));
+                b.setAttribute("aria-label", names[day]);
+                b.disabled = plan.enabled && taken(day) && !selected;
+                b.title = names[day];
+              }
+              for (const [label, ds] of [
+                [t("Lunes a viernes", "Mon–Fri"), all.slice(0, 5)],
+                [t("Sábado y domingo", "Sat–Sun"), [5, 6]],
+                [t("Todos", "All"), all],
+              ]) {
+                this.button(editor, label, () => choose(ds)).disabled =
+                  plan.enabled && ds.some(taken);
+              }
+              if (plan.enabled && all.some(taken))
+                this.node(
+                  editor,
+                  "small",
+                  t(
+                    "Los días atenuados ya tienen otra programación.",
+                    "Dimmed days already have a schedule.",
+                  ),
+                );
+              if (
+                plan.enabled &&
+                (!days.length ||
+                  days.some(taken) ||
+                  !plan.rules.some((r) => r.enabled !== false))
+              )
+                this.node(
+                  editor,
+                  "p",
+                  t(
+                    "Para guardar, elige días sin solapamientos y activa al menos una escena.",
+                    "Select non-overlapping days and enable at least one scene before saving.",
+                  ),
+                  "danger",
+                );
+            }
           }
           this.button(
             editor,
@@ -1699,7 +1858,64 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
               });
             }
             this.field(row, r, "level", "%");
+            const fadeField = (parent, map, key, label, placeholder) => {
+              const input = this.field(
+                parent,
+                { v: map[key] ?? "" },
+                "v",
+                label,
+              );
+              input.type = "number";
+              input.min = 0;
+              input.max = 300;
+              input.step = "any";
+              input.placeholder = placeholder;
+              input.oninput = () => {
+                this.dirty = true;
+                this.notice(t("Cambios sin guardar", "Unsaved changes"));
+                if (input.value === "") delete map[key];
+                else map[key] = input.valueAsNumber;
+              };
+              return input;
+            };
+            const general = fadeField(
+              row,
+              r,
+              "transition",
+              t("Transición (s)", "Fade (s)"),
+              t("Por luz", "Per light"),
+            );
             participants(row, r.overrides, false);
+            const fades = this.node(row, "details", null, "scene-fades");
+            this.node(
+              fades,
+              "summary",
+              t("Transición por luz", "Per-light fade"),
+            );
+            this.node(
+              fades,
+              "small",
+              t(
+                "De 0 a 300 s. Vacío usa la transición de la escena o, si está vacía, la de la luz. 0 indica cambio inmediato.",
+                "0 to 300 s. Blank uses the scene fade, then the light default. 0 means immediate.",
+              ),
+            );
+            for (const id of lights) {
+              const field = fadeField(
+                fades,
+                (r.transitions ??= {}),
+                id,
+                friendly(id),
+                String(r.transition ?? cfg.lights[id].transition),
+              );
+              general.addEventListener(
+                "input",
+                () =>
+                  (field.placeholder = String(
+                    r.transition ?? cfg.lights[id].transition,
+                  )),
+              );
+            }
             for (const j of [i - 1, i + 1])
               if (plan.rules[j])
                 this.button(row, j < i ? "↑" : "↓", () => {

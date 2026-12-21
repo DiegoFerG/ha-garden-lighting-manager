@@ -6,9 +6,27 @@
 
 Integración personalizada para Home Assistant con perfiles solares y horarios, ambientes y acciones temporales. Las luces se gestionan individualmente mediante entidades `light`. No exige una marca concreta ni un servidor adicional.
 
-**0.7.0 · Versión preliminar.** Empieza en observación. En ese modo el panel muestra objetivos y permite simular sesiones sin enviar órdenes. Las pruebas locales usan dispositivos simulados. Las zonas y los grupos de 0.6.0 se probaron en observación en HA. Queda validar el cambio de programación durante el fin de semana, el nuevo diagnóstico y el control físico en HA.
+**0.9.0 · Versión preliminar.** Empieza en observación. En ese modo el panel muestra objetivos y permite simular sesiones sin enviar órdenes. Las pruebas locales usan dispositivos simulados. En HA se han probado las zonas y los diagnósticos en observación. Queda validar el cambio de fin de semana, las excepciones, las transiciones y el control físico.
 
 En **Acciones**, pulsa **Buscar** para elegir una entidad por nombre o ID. La acción abierta muestra el estado actual y evalúa las condiciones del borrador cada segundo sin ejecutar la acción. En una acción temporal, el disparador debe cambiar al estado indicado cuando se cumplan las condiciones. **Diagnóstico → Actualizar** muestra el último resultado automático registrado por acción desde la carga de la integración. Los resultados se mantienen en memoria y se descartan al editar la acción. Una sesión activa puede quedar inhibida en una luz concreta.
+
+## Festivos, vísperas y vacaciones
+
+En **Perfiles**, duplica una programación para conservar sus escenas. En **Aplicar según** elige una opción.
+
+- **Días de la semana** conserva el reparto semanal habitual.
+- **Fecha o periodo** admite un día, un intervalo con ambos extremos incluidos y repetición anual por mes y día. Deja el final vacío para un solo día. Con repetición anual puedes cruzar de diciembre a enero.
+- **Calendario de Home Assistant** usa cada día local ocupado por un evento. Puedes filtrar por parte del título sin distinguir mayúsculas. **Aplicar la víspera** adelanta un día cada fecha del evento. Usa un calendario de festivos o un filtro específico para evitar que una cita cualquiera cambie la iluminación.
+
+Por ejemplo, duplica Fin de semana, elige el calendario de festivos y activa la víspera. Si el miércoles es festivo, la jornada del martes puede terminar el miércoles a las 02:00 con **Día siguiente**. Las excepciones sustituyen la programación completa de la jornada. Gana la excepción con mayor prioridad (1–100) y, en empate, la primera de la lista. Esta prioridad es independiente de las acciones.
+
+GLM consulta `calendar.get_events` cada 15 minutos y al cambiar la entidad. Las fechas y títulos solo se conservan en memoria. Si falla la consulta, el panel avisa, se omite ese calendario y se reintenta al cabo de un minuto. Siguen disponibles las demás excepciones y la semana habitual.
+
+## Transiciones por escena
+
+Cada escena permite definir de 0 a 300 segundos. **Transición por luz** tiene preferencia, seguida de la transición de la escena y del valor de **Luces**. Deja el campo vacío para heredar. Cero solicita un cambio inmediato. Las acciones conservan su propia transición. En **Diagnóstico** se muestra el tiempo solicitado. La ejecución depende del dispositivo.
+
+Antes de actualizar, exporta la configuración desde **Copias**. Para volver a una versión anterior, restaura la copia correspondiente. Las versiones antiguas desconocen los criterios de excepción.
 
 ## Instalación
 

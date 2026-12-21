@@ -2,7 +2,13 @@
 
 [Español](README.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
-**0.7.0 preview.** A custom Home Assistant integration for time and solar profiles, temporary effects and individual light decisions. Local checks use simulated devices. Zones and groups were tested in HA in observation mode in 0.6.0. The new panel and physical controls still need field testing.
+**0.9.0 preview.** A custom Home Assistant integration for time and solar profiles, temporary effects and individual light decisions. Local checks use simulated devices. Zones and groups were tested in HA in observation mode in 0.6.0. The new panel and physical controls still need field testing.
+
+## Exceptions and scene fades
+
+In **Profiles**, duplicate a schedule and choose **Apply by**. Use an inclusive date range, a single date with the end blank, an annual range (including December–January), or a Home Assistant calendar. An optional case-insensitive title filter narrows the events. Each occupied local day counts, shifted back one day for an eve. Use **Next day** for overnight cutoffs. Exceptions replace the entire weekly schedule for the selected cycle. Highest priority (1–100) wins, then first in the list.
+
+Calendar events are read in memory every 15 minutes and on entity changes. On failure GLM warns, skips that calendar and retries after a minute. Per-light scene fades override scene defaults, then the light setting applies. Blank inherits and zero requests an immediate change (0–300 seconds, device dependent). Actions retain their own fades. Export a backup before updating and restore a matching backup if downgrading.
 
 ## Setup
 

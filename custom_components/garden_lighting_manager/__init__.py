@@ -29,7 +29,7 @@ async def async_setup(hass, config):
         "glm-panel",
         sidebar_title="GLM",
         sidebar_icon="mdi:outdoor-lamp",
-        module_url=url + "?v=0.7.0",
+        module_url=url + "?v=0.9.0",
         require_admin=True,
     )
 
@@ -95,6 +95,7 @@ async def ws(hass, connection, msg):
                 entries=entries,
                 entry=m.entry.entry_id,
                 reports=m.reports,
+                calendar_errors=sorted(m.agenda.failed),
                 status=m.status,
                 log=list(m.log),
                 **m.data,

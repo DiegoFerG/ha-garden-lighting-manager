@@ -22,11 +22,11 @@ def event(latitude, longitude, elevation, zone, day, kind, value):
         return None
 
 
-def build(cfg, now, location):
+def build(cfg, now, location, agenda=None):
     def solar(day, kind, value):
         return event(*location, now.tzinfo, day, kind, value)
 
-    return {k: timeline(v, now, solar) for k, v in cfg["profiles"].items()}
+    return {k: timeline(v, now, solar, agenda) for k, v in cfg["profiles"].items()}
 
 
 def expiry(level, now, events, location):

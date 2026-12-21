@@ -131,6 +131,23 @@ async function test() {
   assert.equal(variant.rules[0].day, "next");
   click("＋ Nueva programación");
   assert(active().querySelector('[aria-label="Viernes"]').disabled);
+  const planMode = () =>
+    active().querySelector('option[value="calendar"]').parentElement;
+  const set = (el, value) => {
+    el.value = value;
+    el.dispatchEvent(new win.Event("input", { bubbles: true }));
+  };
+  set(planMode(), "date");
+  set(active().querySelector("input[type=date]"), "2026-12-24");
+  assert.match(active().querySelector("summary").textContent, /2026-12-24/);
+  set(planMode(), "calendar");
+  set(active().querySelector("input[list=entities]"), "calendar.holidays");
+  assert.equal(profile.variants[0].calendar, "calendar.holidays");
+  const fade = active().querySelector(".scene-fades input");
+  set(fade, "0");
+  assert.equal(profile.variants[0].rules[0].transitions["light.demo"], 0);
+  set(fade, "");
+  assert.deepEqual(Object.keys(profile.variants[0].rules[0].transitions), []);
   click("Eliminar programación");
   click("Eliminar programación");
   assert.equal(profile.variants.length, 0);
