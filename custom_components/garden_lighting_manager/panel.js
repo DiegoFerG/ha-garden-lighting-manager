@@ -590,7 +590,7 @@ section{padding:20px;border-radius:20px;box-shadow:0 3px 14px #00000008}
 input,select{min-height:44px;border-radius:10px}
 label{vertical-align:top;gap:6px;font-weight:550}
 label:has(input[type=checkbox]){flex-direction:row;align-items:center;min-height:44px}
-input[type=checkbox]{appearance:none;min-height:24px;width:42px;height:24px;padding:2px;border-radius:20px;cursor:pointer;background:var(--disabled-text-color);border:0;flex:none}
+input[type=checkbox]{appearance:none;min-height:24px;width:42px;height:24px;padding:2px;border-radius:20px;cursor:pointer;background:var(--disabled-text-color,#777);border:0;flex:none}
 input[type=checkbox]:checked{background:var(--accent)}
 input[type=checkbox]:before{display:block;content:"";width:20px;height:20px;border-radius:50%;background:white;box-shadow:0 1px 4px #0004}
 input[type=checkbox]:checked:before{transform:translateX(18px)}
@@ -621,7 +621,7 @@ time{font-variant-numeric:tabular-nums;font-weight:600}
 .controls button{margin:0;flex:1;padding:6px 2px;font-size:14px;border:1px solid transparent;background:transparent}
 .controls button:hover{border-color:var(--ink)}
 .controls button[aria-pressed=true]{background:var(--card-background-color);box-shadow:0 1px 4px #0002;color:var(--ink)}
-@media(max-width:650px){main{padding:16px 12px 90px}section{padding:15px}label{width:100%;margin:5px 0;max-width:100%}input:not([type=checkbox]),select{width:100%}nav button{padding:8px;margin:1px}.actions button{max-width:none}header label{width:auto}header button{margin:0}output{font-size:12px}nav{scroll-snap-type:x proximity}nav button{scroll-snap-align:start}}
+@container(max-width:650px){main{padding:16px 12px 90px}section{padding:15px}label{width:100%;margin:5px 0;max-width:100%}input:not([type=checkbox]),select{width:100%}nav button{padding:8px;margin:1px}.actions button{max-width:none}header label{width:auto}header button{margin:0}output{font-size:12px}nav{scroll-snap-type:x proximity}nav button{scroll-snap-align:start}}
 
 [hidden]{display:none!important}
 .rule{margin:0;padding:0}
@@ -634,7 +634,7 @@ time{font-variant-numeric:tabular-nums;font-weight:600}
 table{width:100%;border-spacing:0;border-radius:16px;background:var(--card-background-color)}
 td,th{text-align:left;padding:10px;border-bottom:1px solid var(--line);min-width:150px}
 td:first-child{position:sticky;left:0;background:var(--card-background-color);z-index:1;max-width:180px;overflow-wrap:anywhere}
-@media(max-width:650px){.rule>summary{grid-template-columns:14px 1fr auto}.rule .muted{grid-row:2;grid-column:2/-1}td:first-child{min-width:96px}td{padding:5px}.target{display:flex}}
+@container(max-width:650px){.rule>summary{grid-template-columns:14px 1fr auto}.rule .muted{grid-row:2;grid-column:2/-1}td:first-child{min-width:96px}td{padding:5px}.target{display:flex}}
 
 .effect{border:1px solid var(--line);border-radius:15px;background:var(--card-background-color);padding:0;overflow-wrap:anywhere}
 .effect[open]{border-color:var(--ink)}
@@ -652,12 +652,61 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
 .scope button[aria-pressed=true]{background:var(--accent);color:white}
 .criteria section{padding:10px;margin:6px 0;border-radius:10px}
 .criterion{border-top:1px solid var(--line);padding:6px 0}
-@media(max-width:650px){.criteria section{padding:4px;border-width:0 0 0 2px}}
+@container(max-width:650px){.criteria section{padding:4px;border-width:0 0 0 2px}}
 .week{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}.week button{margin:0;min-width:42px}.week button:disabled{opacity:.45;cursor:default}.week [aria-pressed=true]{background:var(--ink);color:var(--card-background-color)}
 .editor{border-top:1px solid var(--line);padding:14px}
-@media(max-width:650px){.effect>summary{padding:12px;gap:8px}.effect>summary .muted{order:3;flex-basis:100%}}
+@container(max-width:650px){.effect>summary{padding:12px;gap:8px}.effect>summary .muted{order:3;flex-basis:100%}}
 .blocks button:disabled{opacity:.55;cursor:default}
 .blocks [hidden]{display:none!important}
+ :host{container-type:inline-size;scroll-padding-top:165px}
+header{z-index:5;margin-bottom:12px}
+main{overflow-wrap:anywhere}
+nav{min-width:0}
+summary{min-height:44px;padding-block:10px}
+.overview{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:8px;margin-bottom:16px}
+.overview button{max-width:none;padding:10px 12px;gap:8px;flex-wrap:wrap;height:100%}
+.overview time{margin-left:auto;font-variant-numeric:tabular-nums}
+.grid section{margin:0;padding:16px}
+.meter{margin:10px 0}
+.matrix{overflow:auto;max-height:62vh;max-height:62dvh;isolation:isolate;border:1px solid var(--line);border-radius:12px}
+.matrix th{position:sticky;top:0;background:var(--soft);z-index:2;overflow-wrap:anywhere}
+.matrix th:first-child{left:0;z-index:3}
+.matrix :is(td,th):first-child{border-right:1px solid var(--line)}
+.matrix label{max-width:175px}
+.fold>summary{padding:10px 14px}
+.fold .editor{line-height:1.75}
+.filters{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
+.add-light{display:flex;align-items:end;gap:6px}.add-light label{min-width:0;margin:4px 0;flex:0 1 420px}.add-light select{width:100%}
+.filters input::placeholder{color:var(--muted);opacity:1}
+.filters input{flex:1 1 200px;min-width:0}
+.filters details{flex-basis:100%;margin:0}
+.filters .scope small{display:none}
+label:has(.origin){min-width:135px}
+.origin{color:var(--muted);opacity:1;font-size:12px}
+input.inherited{border-style:dashed;border-color:var(--muted);background:var(--soft)}
+input.inherited::placeholder{color:var(--ink);opacity:1}
+@container(max-width:650px){
+main{padding:12px 10px 80px}
+header{padding:4px 0;gap:4px}
+h2{font-size:21px;margin-bottom:4px}
+section,.editor{padding:10px}
+section{border-radius:14px}
+.row{flex-wrap:wrap}
+.overview{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.overview button{padding:9px;gap:5px;font-size:13px}
+.overview time{flex-basis:100%;text-align:right}
+.week{gap:3px}
+.week button{min-width:0;padding-inline:9px}
+label:has(input[type=number]){width:calc(50% - 6px);margin:5px 3px;min-width:min(100%,95px);max-width:100%}
+label:has(.origin){min-width:min(100%,115px)}
+input:not([type=checkbox]),select{font-size:16px;min-width:0}
+.matrix :is(td,th):first-child{min-width:88px;max-width:30cqw}
+.matrix label{width:140px}
+.rule>summary{gap:5px}
+.effect>summary{padding:10px}
+.filters{gap:6px}
+.filters input{flex-basis:100%}
+}
 .block{padding:4px 12px;border-radius:12px;background:var(--soft)}
     `,
     );
@@ -712,6 +761,7 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
         () => {
           this.page = p;
           this.draw();
+          this.scrollTop = 0;
         },
         this.page === p ? "active" : "",
       );
@@ -1155,7 +1205,20 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
       level.max = 100;
       level.parentElement.hidden = mode !== "custom";
     };
-    const participants = (parent, map, exclude) => {
+    const origin = (input, unit, source, base) => {
+      const hint = this.node(input.parentElement, "small", null, "origin");
+      const update = () => {
+        const inherited = input.value === "";
+        input.classList.toggle("inherited", inherited);
+        hint.textContent = inherited
+          ? t("Heredado · ", "Inherited · ") + source()
+          : t("Propio · ", "Custom · ") + input.value + unit;
+      };
+      input.addEventListener("input", update);
+      base?.addEventListener("input", update);
+      update();
+    };
+    const participants = (parent, map, exclude, base) => {
       const details = this.node(parent, "details");
       this.node(
         details,
@@ -1180,8 +1243,15 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
         box.type = "number";
         box.min = exclude ? -1 : 0;
         box.max = 100;
+        origin(
+          box,
+          " %",
+          () => t("Escena ", "Scene ") + (base.value || "—") + " %",
+          base,
+        );
         box.oninput = () => {
           this.dirty = true;
+          this.notice(t("Cambios sin guardar", "Unsaved changes"));
           if (box.value === "") delete map[id];
           else map[id] = box.valueAsNumber;
         };
@@ -1285,7 +1355,7 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
         this.page = "effects";
         this.draw();
       });
-      const actions = this.node(main, "div", null, "actions");
+      const actions = this.node(main, "div", null, "actions overview");
       if (!effects.length)
         this.node(
           actions,
@@ -1462,8 +1532,10 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
           "Choose each light’s profile and effect participation.",
         ),
       );
-      const wrap = this.node(main, "div");
-      wrap.style.overflowX = "auto";
+      const wrap = this.node(main, "div", null, "matrix");
+      wrap.tabIndex = 0;
+      wrap.setAttribute("role", "region");
+      wrap.setAttribute("aria-label", t("Asignaciones", "Assignments"));
       const table = this.node(wrap, "table");
       const header = this.node(table, "tr");
       for (const h of [
@@ -1541,10 +1613,35 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
         if (report?.trace?.length && e.conditions?.items?.length && !this.dirty)
           this.trace(row, e.conditions, report.trace, false);
       }
-      const debug = this.node(main, "div", null, "grid");
+      const debug = this.node(main, "div");
       for (const k of lights) {
         const r = data.status[k] || {},
-          box = this.card(debug, friendly(k));
+          fold = this.node(debug, "details", null, "effect fold"),
+          head = this.node(fold, "summary"),
+          box = this.node(fold, "div", null, "editor");
+        this.node(head, "strong", friendly(k));
+        this.node(
+          head,
+          "span",
+          [
+            translate(r.gate),
+            cfg.effects[r.source]?.name || translate(r.source),
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          "muted",
+        );
+        this.node(
+          head,
+          "span",
+          t("Real ", "Actual ") +
+            (r.actual ?? "—") +
+            " % · " +
+            t("Objetivo ", "Target ") +
+            (r.level ?? "—") +
+            " %",
+          "badge",
+        );
         const dev = this.h.states[k];
         const row = (name, value) =>
           this.node(box, "div", name + " · " + (value ?? "—"));
@@ -1578,9 +1675,16 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
         history.href = "/history?entity_id=" + encodeURIComponent(k);
         history.style.color = "var(--primary-color)";
       }
+      const events = this.node(main, "details", null, "effect fold");
+      this.node(
+        events,
+        "summary",
+        t("Registro reciente", "Recent log") + " · " + (data.log?.length || 0),
+      );
+      const list = this.node(events, "div", null, "editor");
       for (const event of [...(data.log || [])].reverse())
         this.node(
-          main,
+          list,
           "p",
           new Date(event.at * 1000).toLocaleString() +
             " · " +
@@ -1595,7 +1699,8 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
     }
     if (this.page === "lights") {
       const id = { v: "" };
-      this.field(main, id, "v", t("Nueva luz", "New light"), {
+      const addRow = this.node(main, "div", null, "add-light");
+      const choice = this.field(addRow, id, "v", t("Nueva luz", "New light"), {
         "": "—",
         ...Object.fromEntries(
           Object.keys(this.h.states)
@@ -1603,7 +1708,10 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
             .map((k) => [k, friendly(k)]),
         ),
       });
-      this.button(main, "＋", () => {
+      choice.oninput = () => {
+        id.v = choice.value;
+      };
+      this.button(addRow, "＋", () => {
         if (id.v) {
           cfg.lights[id.v] = {
             live: false,
@@ -1617,11 +1725,71 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
             required: "on",
             contact: "",
           };
+          this.revealLight = id.v;
           this.redraw();
         }
+      }).setAttribute("aria-label", t("Añadir luz", "Add light"));
+      const tools = this.node(main, "div", null, "filters");
+      const search = this.node(tools, "input");
+      search.type = "search";
+      search.placeholder = t("Nombre o entidad", "Name or entity");
+      search.setAttribute("aria-label", t("Buscar luces", "Find lights"));
+      const count = this.node(tools, "span", null, "badge");
+      count.setAttribute("role", "status");
+      const scope = { zones: [], groups: [] },
+        items = new Map();
+      const normalize = (x) =>
+        x.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+      const update = () => {
+        let n = 0;
+        const q = normalize(search.value.trim());
+        for (const [k, item] of items) {
+          item.hidden = !(
+            normalize(friendly(k) + " " + k).includes(q) &&
+            (!hasScope(scope) || matches(scope, k))
+          );
+          if (!item.hidden) n++;
+        }
+        count.textContent = n + " / " + lights.length;
+      };
+      search.oninput = update;
+      let refresh;
+      this.button(tools, t("Ver todas", "Show all"), () => {
+        search.value = "";
+        scope.zones = [];
+        scope.groups = [];
+        refresh?.();
+        update();
       });
+      if (Object.keys(axes).some((a) => Object.keys(cfg[a] || {}).length)) {
+        const filters = this.node(tools, "details");
+        this.node(filters, "summary", t("Zonas y grupos", "Zones and groups"));
+        refresh = scopePicker(filters, scope, update, true);
+      }
       for (const [k, l] of Object.entries(cfg.lights)) {
-        const box = this.card(main, friendly(k));
+        const fold = this.node(main, "details", null, "effect fold");
+        items.set(k, fold);
+        const head = this.node(fold, "summary");
+        this.node(head, "strong", friendly(k));
+        const profile = this.node(head, "span", null, "muted"),
+          mode = this.node(head, "span", null, "badge");
+        const summarize = () => {
+          profile.textContent = l.enabled
+            ? translate(cfg.profiles[l.profile]?.name || "Manual")
+            : t("Sin horario", "Unscheduled");
+          mode.textContent = l.live
+            ? t("Control real", "Live control")
+            : t("Observación", "Observation");
+        };
+        summarize();
+        fold.addEventListener("input", summarize);
+        if (this.revealLight === k) {
+          this.revealLight = null;
+          fold.open = true;
+          head.focus();
+        }
+        const box = this.node(fold, "div", null, "editor");
+        this.node(box, "small", k);
         this.field(box, l, "profile", t("Perfil", "Profile"), {
           "": "Manual",
           ...Object.fromEntries(
@@ -1644,7 +1812,7 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
           "summary",
           t("Control externo y respaldo", "External control and fallback"),
         );
-        this.node(advanced, "small", k);
+
         for (const [field, title] of Object.entries({
           minimum: "Min %",
           maximum: "Max %",
@@ -1669,6 +1837,7 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
         box.append(advanced);
         remove(advanced, cfg.lights, k);
       }
+      update();
     }
     if (this.page === "profiles") {
       this.button(main, t("＋ Perfil", "＋ Profile"), () => {
@@ -2089,7 +2258,7 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
                 next: t("Día siguiente", "Next day"),
               });
             }
-            this.field(row, r, "level", "%");
+            const baseInput = this.field(row, r, "level", "%");
             const fadeField = (parent, map, key, label, placeholder) => {
               const input = this.field(
                 parent,
@@ -2117,7 +2286,8 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
               t("Transición (s)", "Fade (s)"),
               t("Por luz", "Per light"),
             );
-            participants(row, r.overrides, false);
+            origin(general, " s", () => t("Por luz", "Per light"));
+            participants(row, r.overrides, false, baseInput);
             const fades = this.node(row, "details", null, "scene-fades");
             this.node(
               fades,
@@ -2139,6 +2309,15 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
                 id,
                 friendly(id),
                 String(r.transition ?? cfg.lights[id].transition),
+              );
+              origin(
+                field,
+                " s",
+                () =>
+                  general.value === ""
+                    ? t("Luz ", "Light ") + cfg.lights[id].transition + " s"
+                    : t("Escena ", "Scene ") + general.value + " s",
+                general,
               );
               general.addEventListener(
                 "input",

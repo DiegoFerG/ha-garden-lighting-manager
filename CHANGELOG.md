@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.0
+
+Responsive panel layout, compact action controls and collapsible light and diagnostic details. Search light names and entity IDs alongside zone and group filters. Scene brightness and fade fields distinguish inherited values from explicit zeroes. Assignment headers stay visible when scrolling. No configuration migration or lighting engine changes.
+
 ## 0.10.0
 
 Combine weekday, date and calendar conditions in nested groups. Added next-day work exclusions, three-valued calendar checks and an extended-night preset. Existing profiles keep their original schedules until edited. Tested locally with simulated services.

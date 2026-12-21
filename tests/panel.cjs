@@ -96,6 +96,7 @@ async function test() {
   click("Diagnóstico");
   assert.match(root.textContent, /Observación/);
   click("Asignaciones");
+  assert(root.querySelector(".matrix th"));
   assert(root.querySelector("table"));
   const choice = root.querySelector(".target select");
   for (const [mode, expected] of [
@@ -170,9 +171,12 @@ async function test() {
   click("Eliminar programación");
   root.querySelectorAll(".schedule")[1].open = true;
   const fade = active().querySelector(".scene-fades input");
+  assert.match(fade.parentElement.textContent, /Heredado · Luz 3 s/);
   set(fade, "0");
+  assert.match(fade.parentElement.textContent, /Propio · 0 s/);
   assert.equal(profile.variants[0].rules[0].transitions["light.demo"], 0);
   set(fade, "");
+  assert(fade.classList.contains("inherited"));
   assert.deepEqual(Object.keys(profile.variants[0].rules[0].transitions), []);
   click("Eliminar programación");
   click("Eliminar programación");
@@ -279,6 +283,20 @@ async function test() {
   app.data.cfg.lights["light.other"] = structuredClone(
     app.data.cfg.lights["light.demo"],
   );
+  click("Luces");
+  const lightSearch = root.querySelector(".filters input");
+  const shown = () => root.querySelectorAll(".fold:not([hidden])").length;
+  assert.equal(shown(), 2);
+  assert.equal(root.querySelectorAll(".fold[open]").length, 0);
+  set(lightSearch, "LIGHT.OTHER");
+  assert.equal(shown(), 1);
+  click("Piscina");
+  assert.equal(shown(), 0);
+  click("Ver todas");
+  assert.equal(shown(), 2);
+  assert.equal(app.dirty, false);
+  click("Diagnóstico");
+  assert.equal(root.querySelectorAll(".fold").length, 3);
   click("Estado");
   click("Piscina");
   click("Grupo 2");
