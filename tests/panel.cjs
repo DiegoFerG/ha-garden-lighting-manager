@@ -94,6 +94,11 @@ async function test() {
   const now = Date.now() / 1000;
   data.state.sessions = { arrival: { start: now + 1, end: now + 901 } };
   const title = root.querySelector("header h2");
+  for (const darkMode of [true, false]) {
+    app.hass = { ...app.h, themes: { darkMode } };
+    assert.equal(app.style.colorScheme, darkMode ? "dark" : "light");
+    assert.equal(root.querySelector("header h2"), title);
+  }
   assert.equal(title.textContent, "Garden Lighting Manager");
   const nav = root.querySelector("header nav");
   nav.scrollLeft = 75;

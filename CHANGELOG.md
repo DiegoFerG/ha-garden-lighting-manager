@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.4
+
+Use Home Assistant theme colors for panel navigation, actions, brightness bars, inputs, toggles, warning banners and backups. Follow light and dark mode for native controls.
+
 ## 0.11.3
 
 Keep the title and tabs outside the scrolling content area when Home Assistant embeds the panel in an auto-height container. Maintain the same scroll viewport during live updates.

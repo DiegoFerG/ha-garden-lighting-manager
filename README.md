@@ -6,7 +6,7 @@
 
 Integración personalizada para Home Assistant con perfiles solares y horarios, ambientes y acciones temporales. Las luces se gestionan individualmente mediante entidades `light`. No exige una marca concreta ni un servidor adicional.
 
-**0.11.3 · Versión preliminar.** Empieza en observación. En ese modo el panel muestra objetivos y permite simular sesiones sin enviar órdenes. Las pruebas locales usan dispositivos simulados. En HA se han probado las zonas y los diagnósticos en observación. Queda validar el cambio de fin de semana, las excepciones, las transiciones y el control físico.
+**0.11.4 · Versión preliminar.** Empieza en observación. En ese modo el panel muestra objetivos y permite simular sesiones sin enviar órdenes. Las pruebas locales usan dispositivos simulados. En HA se han probado las zonas y los diagnósticos en observación. Queda validar el cambio de fin de semana, las excepciones, las transiciones y el control físico.
 
 En **Luces**, busca por nombre o entidad y combina zonas y grupos. Pulsa **Ver todas** para limpiar los filtros. Despliega cada luz para editarla. En **Perfiles**, los valores heredados muestran su origen. Un cero explícito apaga la luz o hace inmediato el cambio de brillo. En **Asignaciones**, desplaza la tabla manteniendo visibles los nombres. **Diagnóstico** permite desplegar cada luz y el registro reciente.
 
