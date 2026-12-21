@@ -15,7 +15,12 @@ class GardenPanel extends HTMLElement {
   connectedCallback() {
     this.clockTimer = setInterval(() => this.tick(), 1000);
     this.timer = setInterval(() => {
-      if (this.h && !this.busy && !this.dirty && this.page === "summary")
+      if (
+        this.h &&
+        !this.busy &&
+        !this.dirty &&
+        ["summary", "log"].includes(this.page)
+      )
         this.request();
     }, 5000);
   }
@@ -285,10 +290,34 @@ class GardenPanel extends HTMLElement {
         return;
       this.discarding = false;
       if (this.entry !== data.entry) this.lightFilter = null;
+      const preserve = this.page === "log" && this.data?.entry === data.entry;
+      const scroll = this.scrollTop;
+      const expanded = preserve
+        ? new Set(
+            Array.from(
+              this.root.querySelectorAll("details[open][data-key]"),
+              (el) => el.dataset.key,
+            ),
+          )
+        : null;
+      const focus = preserve ? this.root.activeElement : null;
+      const focusedKey = focus?.closest("details")?.dataset.key;
       this.data = data;
       this.entry = data.entry;
       this.dirty = false;
       this.draw();
+      if (expanded) {
+        for (const fold of this.root.querySelectorAll("details[data-key]")) {
+          fold.open = expanded.has(fold.dataset.key);
+          if (fold.dataset.key === focusedKey)
+            fold
+              .querySelector(focus.matches("a") ? "a" : "summary")
+              ?.focus({ preventScroll: true });
+        }
+        if (focus?.matches(".refresh"))
+          this.root.querySelector(".refresh")?.focus({ preventScroll: true });
+        this.scrollTop = scroll;
+      }
     } catch (error) {
       this.notice(error.message || String(error));
     } finally {
@@ -1578,7 +1607,22 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         ),
       );
       if (!this.dirty)
-        this.button(history, t("Actualizar", "Refresh"), () => this.request());
+        this.button(
+          history,
+          t("Actualizar", "Refresh"),
+          () => this.request(),
+          "refresh",
+        );
+      this.node(
+        history,
+        "small",
+        this.dirty
+          ? t(
+              "Actualización en pausa por cambios sin guardar.",
+              "Refresh paused for unsaved changes.",
+            )
+          : t("Actualización automática cada 5 s.", "Refreshes every 5 s."),
+      );
       const reasons = {
         started: t("Activación automática", "Automatic start"),
         restart: t("Temporizador reiniciado", "Timer restarted"),
@@ -1596,6 +1640,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         if (!e.trigger) continue;
         const report = data.reports?.[id];
         const row = this.node(history, "details");
+        row.dataset.key = "action:" + id;
         this.node(
           row,
           "summary",
@@ -1619,6 +1664,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           fold = this.node(debug, "details", null, "effect fold"),
           head = this.node(fold, "summary"),
           box = this.node(fold, "div", null, "editor");
+        fold.dataset.key = "light:" + k;
         this.node(head, "strong", friendly(k));
         this.node(
           head,
@@ -1676,6 +1722,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         history.style.color = "var(--primary-color)";
       }
       const events = this.node(main, "details", null, "effect fold");
+      events.dataset.key = "events";
       this.node(
         events,
         "summary",

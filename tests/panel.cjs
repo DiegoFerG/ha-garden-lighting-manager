@@ -69,6 +69,15 @@ app.hass = {
     return structuredClone(data);
   },
 };
+let poll;
+const interval = win.setInterval.bind(win);
+win.setInterval = (callback, ms) => {
+  if (ms === 5000) {
+    poll = callback;
+    return 0;
+  }
+  return interval(callback, ms);
+};
 win.document.body.append(app);
 const root = app.root;
 const click = (text) => {
@@ -95,6 +104,41 @@ async function test() {
   assert.equal(root.querySelectorAll(".track").length, 2);
   click("Diagnóstico");
   assert.match(root.textContent, /Observación/);
+  const lamp = () => root.querySelector('[data-key="light:light.demo"]');
+  lamp().open = true;
+  lamp().querySelector("summary").focus();
+  root.querySelector('[data-key="events"]').open = true;
+  app.scrollTop = 120;
+  const previous = data.status["light.demo"];
+  data.status["light.demo"] = {
+    ...previous,
+    actual: 20,
+    level: 100,
+    source: "arrival",
+  };
+  poll();
+  await wait();
+  assert.equal(messages.at(-1).op, "read");
+  assert.match(
+    lamp().querySelector("summary").textContent,
+    /Arrival.*Real 20 % · Objetivo 100 %/,
+  );
+  assert.match(lamp().querySelector(".editor").textContent, /Origen · Arrival/);
+  assert.equal(lamp().open, true);
+  assert.equal(root.activeElement, lamp().querySelector("summary"));
+  assert.equal(root.querySelector('[data-key="events"]').open, true);
+  assert.equal(app.scrollTop, 120);
+  data.status["light.demo"] = previous;
+  poll();
+  await wait();
+  assert.match(
+    lamp().querySelector("summary").textContent,
+    /Real 0 % · Objetivo 5 %/,
+  );
+  app.dirty = true;
+  poll();
+  assert.equal(app.busy, false);
+  app.dirty = false;
   click("Asignaciones");
   assert(root.querySelector(".matrix th"));
   assert(root.querySelector("table"));
@@ -312,7 +356,7 @@ async function test() {
   click("Previsualizar importación");
   assert.equal(app.data.cfg.lights["light.demo"].live, false);
   assert.equal(Object.values(app.data.cfg.zones)[0].name, "Piscina");
-  assert.equal(messages.length, 3);
+  assert.equal(messages.length, 5);
   app.h.states["binary_sensor.test"] = {
     attributes: { friendly_name: "Sótano exterior" },
     state: "off",

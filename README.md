@@ -6,11 +6,11 @@
 
 Integración personalizada para Home Assistant con perfiles solares y horarios, ambientes y acciones temporales. Las luces se gestionan individualmente mediante entidades `light`. No exige una marca concreta ni un servidor adicional.
 
-**0.11.0 · Versión preliminar.** Empieza en observación. En ese modo el panel muestra objetivos y permite simular sesiones sin enviar órdenes. Las pruebas locales usan dispositivos simulados. En HA se han probado las zonas y los diagnósticos en observación. Queda validar el cambio de fin de semana, las excepciones, las transiciones y el control físico.
+**0.11.1 · Versión preliminar.** Empieza en observación. En ese modo el panel muestra objetivos y permite simular sesiones sin enviar órdenes. Las pruebas locales usan dispositivos simulados. En HA se han probado las zonas y los diagnósticos en observación. Queda validar el cambio de fin de semana, las excepciones, las transiciones y el control físico.
 
 En **Luces**, busca por nombre o entidad y combina zonas y grupos. Pulsa **Ver todas** para limpiar los filtros. Despliega cada luz para editarla. En **Perfiles**, los valores heredados muestran su origen. Un cero explícito apaga la luz o hace inmediato el cambio de brillo. En **Asignaciones**, desplaza la tabla manteniendo visibles los nombres. **Diagnóstico** permite desplegar cada luz y el registro reciente.
 
-En **Acciones**, pulsa **Buscar** para elegir una entidad por nombre o ID. La acción abierta muestra el estado actual y evalúa las condiciones del borrador cada segundo sin ejecutar la acción. En una acción temporal, el disparador debe cambiar al estado indicado cuando se cumplan las condiciones. **Diagnóstico → Actualizar** muestra el último resultado automático registrado por acción desde la carga de la integración. Los resultados se mantienen en memoria y se descartan al editar la acción. Una sesión activa puede quedar inhibida en una luz concreta.
+En **Acciones**, pulsa **Buscar** para elegir una entidad por nombre o ID. La acción abierta muestra el estado actual y evalúa las condiciones del borrador cada segundo sin ejecutar la acción. En una acción temporal, el disparador debe cambiar al estado indicado cuando se cumplan las condiciones. **Diagnóstico** se actualiza cada cinco segundos salvo si hay cambios sin guardar. Muestra el último resultado automático registrado por acción desde la carga de la integración. Los resultados se mantienen en memoria y se descartan al editar la acción. Una sesión activa puede quedar inhibida en una luz concreta.
 
 ## Condiciones combinadas
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.1
+
+Refresh diagnostics every five seconds while preserving open sections and scroll position. Pause polling for unsaved edits.
+
 ## 0.11.0
 
 Responsive panel layout, compact action controls and collapsible light and diagnostic details. Search light names and entity IDs alongside zone and group filters. Scene brightness and fade fields distinguish inherited values from explicit zeroes. Assignment headers stay visible when scrolling. No configuration migration or lighting engine changes.

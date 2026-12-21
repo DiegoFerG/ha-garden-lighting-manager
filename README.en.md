@@ -2,7 +2,7 @@
 
 [Español](README.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
-**0.11.0 preview.** A custom Home Assistant integration for time and solar profiles, temporary effects and individual light decisions. Local checks use simulated devices. Zones and groups were tested in HA in observation mode in 0.6.0. The new panel and physical controls still need field testing.
+**0.11.1 preview.** A custom Home Assistant integration for time and solar profiles, temporary effects and individual light decisions. Local checks use simulated devices. Zones and groups were tested in HA in observation mode in 0.6.0. The new panel and physical controls still need field testing.
 
 In **Lights**, search by name or entity and combine zones and groups. **Show all** clears the filters. Expand a light to edit it. In **Profiles**, inherited values show their source. An explicit zero turns a light off or makes a fade immediate. **Assignments** keeps row and column names visible while scrolling. Expand individual lights and the recent log in **Diagnostics**.
 
@@ -39,4 +39,4 @@ Create overlapping location zones and functional groups under **Zones and groups
 
 Bulk profile assignment affects current members once. Each light keeps one profile and its existing schedule and live permissions. Export settings before upgrading and restore the matching configuration when downgrading.
 
-In **Actions**, use **Find** to search by entity name or ID. The open editor checks draft conditions every second without starting a session. Temporary actions require a new matching transition. **Diagnostics → Refresh** shows the last recorded automatic outcome per action in memory until reload or action edits. Individual lights can still be inhibited.
+In **Actions**, use **Find** to search by entity name or ID. The open editor checks draft conditions every second without starting a session. Temporary actions require a new matching transition. **Diagnostics** refreshes every five seconds unless there are unsaved changes. It shows the last recorded automatic outcome per action in memory until reload or action edits. Individual lights can still be inhibited.
