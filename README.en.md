@@ -2,7 +2,7 @@
 
 [Español](README.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
-**0.4.0 preview.** A custom Home Assistant integration for time and solar profiles, temporary effects and individual light decisions. Local checks use simulated devices. Version 0.2.2 was tested in HA in observation mode. The new panel and physical controls still need field testing.
+**0.5.0 preview.** A custom Home Assistant integration for time and solar profiles, temporary effects and individual light decisions. Local checks use simulated devices. Version 0.4.0 was tested in HA in observation mode. The new panel and physical controls still need field testing.
 
 ## Setup
 
@@ -16,3 +16,7 @@ The default Access profile uses sunrise, sunset, a descending −6° solar cross
 Each effect gets a switch. Use its attributes to find `entry_id` and `effect` for the admin action `garden_lighting_manager.set_effect`, which also takes a boolean `active`. Optional state triggers respond to transitions, not initial unknown or unavailable values. Use HA automations for advanced conditions. A blank authority guard permits control when real commands are enabled. A configured guard must match exactly. Stop active effects before changing controllers.
 
 The Shelly example under extras is optional, experimental and only for standalone dimmers. Never replace an existing PLC arbitration script. Device credentials belong in local secrets only. Disable control before removing the integration. No physical failover is provided by Home Assistant itself.
+
+## Weekly schedules
+
+Under **Profiles**, add a schedule to copy the default scenes or duplicate an existing variant. Each local weekday can belong to one enabled variant per profile. Unassigned days use the original default schedule. For Friday and Saturday nights select Friday and Saturday, then set the cutoff to **02:00 · Next day**. Saturday's cutoff runs on Sunday. Automatic timing retains the previous midnight inference. Verify the active schedule and next scene in the status panel before enabling live commands.

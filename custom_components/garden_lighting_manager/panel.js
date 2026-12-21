@@ -224,6 +224,7 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
 .effect>summary:hover{background:var(--soft);border-radius:14px}
 .effect>summary strong{flex:1;min-width:110px}
 .effect>summary .muted{font-weight:400}
+.week{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}.week button{margin:0;min-width:42px}.week button:disabled{opacity:.45;cursor:default}.week [aria-pressed=true]{background:var(--ink);color:var(--card-background-color)}
 .editor{border-top:1px solid var(--line);padding:14px}
 @media(max-width:650px){.effect>summary{padding:12px;gap:8px}.effect>summary .muted{order:3;flex-basis:100%}}
 .blocks button:disabled{opacity:.55;cursor:default}
@@ -287,6 +288,34 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
         header,
         t("Guardar", "Save"),
         () => {
+          for (const profile of Object.values(cfg.profiles)) {
+            const used = new Set();
+            for (const plan of profile.variants || []) {
+              if (!plan.enabled) continue;
+              if (
+                !plan.days.length ||
+                plan.days.some((day) => used.has(day)) ||
+                !plan.rules.some((r) => r.enabled !== false) ||
+                !plan.name.trim()
+              ) {
+                this.page = "profiles";
+                this.openPlan = plan;
+                this.draw();
+                this.notice(
+                  t(
+                    "Revisa nombre, días y escenas de ",
+                    "Check name, days and scenes for ",
+                  ) +
+                    profile.name +
+                    " · " +
+                    plan.name,
+                );
+                this.root.querySelector(".schedule[open] .plan-name")?.focus();
+                return;
+              }
+              plan.days.forEach((day) => used.add(day));
+            }
+          }
           const live = Object.keys(cfg.lights).filter(
             (k) => cfg.lights[k].live,
           );
@@ -435,7 +464,8 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
           delete items[id];
           if (items === cfg.lights) {
             for (const p of Object.values(cfg.profiles))
-              for (const r of p.rules) delete r.overrides[id];
+              for (const plan of [p, ...(p.variants || [])])
+                for (const r of plan.rules) delete r.overrides[id];
             for (const e of Object.values(cfg.effects)) {
               delete e.targets[id];
               for (const [k, v] of Object.entries(e.exceptions || {}))
@@ -590,6 +620,15 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
           "small",
           t("Escena base · ", "Base scene · ") + translate(r.scene || "—"),
         );
+        const profile = cfg.profiles[cfg.lights[k].profile];
+        if (profile && r.scene)
+          this.node(
+            info,
+            "small",
+            translate(profile.name) +
+              " · " +
+              (r.program || t("Predeterminada", "Default")),
+          );
         for (const [target, by] of Object.entries(r.inhibited || {}))
           this.node(
             info,
@@ -610,7 +649,8 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
                 hour: "2-digit",
                 minute: "2-digit",
                 timeZone: this.h.config?.time_zone,
-              }),
+              }) +
+              (r.next_level == null ? "" : " · " + r.next_level + " %"),
           );
         const controls = this.node(box, "div", null, "controls");
         for (const [label, v] of [
@@ -804,98 +844,282 @@ td:first-child{position:sticky;left:0;background:var(--card-background-color);z-
         );
         clone(box, cfg.profiles, id);
         remove(box, cfg.profiles, id);
-        p.rules.forEach((r, i) => {
-          const row = this.node(box, "details", null, "rule");
-          row.open = this.openRule === r;
-          row.ontoggle = () => {
-            if (row.open && row.isConnected) this.openRule = r;
+        const variants = (p.variants ??= []);
+        const labels = t("L M X J V S D", "M T W T F S S").split(" ");
+        const names = t(
+          "Lunes Martes Miércoles Jueves Viernes Sábado Domingo",
+          "Monday Tuesday Wednesday Thursday Friday Saturday Sunday",
+        ).split(" ");
+        const all = labels.map((_, i) => i);
+        const defaultName = t("Predeterminada", "Default");
+        const addPlan = (source) => {
+          const plan = {
+            name: source
+              ? (source === p ? defaultName : source.name) + " (2)"
+              : t("Nueva programación", "New schedule"),
+            enabled: true,
+            days: [],
+            rules: structuredClone((source || p).rules),
           };
-          const head = this.node(row, "summary");
-          const title = this.node(head, "span");
-          const when = this.node(head, "span", null, "muted");
-          const brightness = this.node(head, "span", null, "badge");
-          const triggers = {
-            time: t("Hora", "Time"),
-            sunrise: t("Amanecer", "Sunrise"),
-            sunset: t("Ocaso", "Sunset"),
-            ascending: t("Sol ascendiendo", "Sun rising"),
-            descending: t("Sol descendiendo", "Sun descending"),
-          };
-          const refresh = () => {
-            title.textContent = i + 1 + " · " + translate(r.name);
-            when.textContent =
-              r.trigger === "time"
-                ? r.value
-                : triggers[r.trigger] +
-                  (r.trigger.startsWith("sun")
-                    ? r.value
-                      ? " " + (r.value > 0 ? "+" : "") + r.value + " min"
-                      : ""
-                    : " " + r.value + "°");
-            brightness.textContent = r.enabled
-              ? r.level + " %"
-              : t("Inactiva", "Disabled");
-          };
-          row.addEventListener("input", refresh);
-          r.enabled ??= true;
-          refresh();
-          this.field(row, r, "enabled", t("Activa", "Enabled"));
-          this.field(row, r, "name", t("Escena", "Scene"));
-          this.field(
-            row,
-            r,
-            "trigger",
-            t("Inicio", "Start"),
-            {
-              ...triggers,
-            },
-            (v) => {
-              this.openRule = r;
-              r.value = v === "time" ? "22:00" : 0;
-              this.redraw();
-            },
-          );
-          this.field(
-            row,
-            r,
-            "value",
-            r.trigger === "time"
-              ? "HH:MM"
-              : r.trigger.startsWith("sun")
-                ? "± min"
-                : "°",
-          );
-          this.field(row, r, "level", "%");
-          participants(row, r.overrides, false);
-          for (const j of [i - 1, i + 1])
-            if (p.rules[j])
-              this.button(row, j < i ? "↑" : "↓", () => {
-                [p.rules[j], p.rules[i]] = [r, p.rules[j]];
-                this.redraw();
-              });
-          this.button(row, t("Duplicar", "Duplicate"), () => {
-            p.rules.splice(i + 1, 0, { ...structuredClone(r), id: this.uid() });
-            this.redraw();
-          });
-          this.button(row, t("Eliminar escena", "Delete scene"), () => {
-            if (!confirm(t("¿Eliminar esta escena?", "Delete this scene?")))
-              return;
-            p.rules.splice(i, 1);
-            this.redraw();
-          });
-        });
-        this.button(box, t("＋ Escena", "＋ Scene"), () => {
-          p.rules.push({
-            id: this.uid(),
-            name: t("Escena", "Scene"),
-            trigger: "time",
-            value: "22:00",
-            level: 50,
-            overrides: {},
-          });
-          this.openRule = p.rules.at(-1);
+          variants.unshift(plan);
+          this.openPlan = plan;
           this.redraw();
-        });
+          const input = this.root.querySelector(".schedule[open] .plan-name");
+          input?.scrollIntoView?.({ block: "center" });
+          input?.focus();
+          input?.select();
+        };
+        this.button(
+          box,
+          t("＋ Nueva programación", "＋ New schedule"),
+          () => addPlan(),
+          "active",
+        );
+        this.node(
+          box,
+          "small",
+          t(
+            "Cada jornada empieza el día seleccionado. Para apagar de madrugada, elige Día siguiente.",
+            "Each cycle starts on the selected day. Choose Next day for an after-midnight cutoff.",
+          ),
+        );
+        for (const plan of [p, ...variants]) {
+          const base = plan === p;
+          const taken = (day) =>
+            variants.some(
+              (v) => v !== plan && v.enabled && v.days.includes(day),
+            );
+          const days = base ? all.filter((d) => !taken(d)) : plan.days;
+          const card = this.node(box, "details", null, "effect schedule");
+          card.open =
+            this.openPlan === plan ||
+            (!this.openPlan && base && !variants.length);
+          card.ontoggle = () => {
+            if (!card.isConnected) return;
+            if (card.open) this.openPlan = plan;
+            else if (this.openPlan === plan) this.openPlan = null;
+          };
+          const summary = this.node(card, "summary");
+          const title = this.node(
+            summary,
+            "strong",
+            base ? defaultName : plan.name,
+          );
+          const dayText =
+            days.length === 7
+              ? t("Todos los días", "Every day")
+              : days.map((d) => labels[d]).join(" · ") ||
+                (base
+                  ? t("Sin días libres", "No days left")
+                  : t("Selecciona días", "Choose days"));
+          this.node(summary, "span", null, "muted").textContent =
+            dayText + " · " + plan.rules.length + t(" escenas", " scenes");
+          if (!base && !plan.enabled)
+            this.node(summary, "span", t("Inactiva", "Disabled"), "badge");
+          const editor = this.node(card, "div", null, "editor");
+          const redrawPlan = () => {
+            this.openPlan = plan;
+            this.redraw();
+          };
+          if (!base) {
+            this.field(
+              editor,
+              plan,
+              "name",
+              t("Nombre", "Name"),
+              null,
+              (v) => (title.textContent = v),
+            ).classList.add("plan-name");
+            this.field(
+              editor,
+              plan,
+              "enabled",
+              t("Habilitada", "Enabled"),
+              null,
+              redrawPlan,
+            );
+            const week = this.node(editor, "div", null, "week");
+            const choose = (ds) => {
+              plan.days = ds.filter((d) => !plan.enabled || !taken(d));
+              redrawPlan();
+            };
+            for (const day of all) {
+              const selected = days.includes(day);
+              const b = this.button(week, labels[day], () =>
+                choose(
+                  all.filter((d) => (d === day ? !selected : days.includes(d))),
+                ),
+              );
+              b.setAttribute("aria-pressed", String(selected));
+              b.setAttribute("aria-label", names[day]);
+              b.disabled = plan.enabled && taken(day) && !selected;
+              b.title = names[day];
+            }
+            for (const [label, ds] of [
+              [t("Lunes a viernes", "Mon–Fri"), all.slice(0, 5)],
+              [t("Sábado y domingo", "Sat–Sun"), [5, 6]],
+              [t("Todos", "All"), all],
+            ]) {
+              this.button(editor, label, () => choose(ds)).disabled =
+                plan.enabled && ds.some(taken);
+            }
+            if (plan.enabled && all.some(taken))
+              this.node(
+                editor,
+                "small",
+                t(
+                  "Los días atenuados ya tienen otra programación.",
+                  "Dimmed days already have a schedule.",
+                ),
+              );
+            if (
+              plan.enabled &&
+              (!days.length ||
+                days.some(taken) ||
+                !plan.rules.some((r) => r.enabled !== false))
+            )
+              this.node(
+                editor,
+                "p",
+                t(
+                  "Para guardar, elige días sin solapamientos y activa al menos una escena.",
+                  "Select non-overlapping days and enable at least one scene before saving.",
+                ),
+                "danger",
+              );
+          }
+          this.button(
+            editor,
+            t("Duplicar programación", "Duplicate schedule"),
+            () => addPlan(plan),
+          );
+          if (!base)
+            this.button(
+              editor,
+              t("Eliminar programación", "Delete schedule"),
+              () => {
+                if (
+                  !confirm(
+                    t("¿Eliminar esta programación?", "Delete this schedule?"),
+                  )
+                )
+                  return;
+                variants.splice(variants.indexOf(plan), 1);
+                this.openPlan = null;
+                this.redraw();
+              },
+              "danger",
+            );
+          plan.rules.forEach((r, i) => {
+            const row = this.node(editor, "details", null, "rule");
+            row.open = this.openRule === r;
+            row.ontoggle = () => {
+              if (row.open && row.isConnected) this.openRule = r;
+            };
+            const head = this.node(row, "summary");
+            const title = this.node(head, "span");
+            const when = this.node(head, "span", null, "muted");
+            const brightness = this.node(head, "span", null, "badge");
+            const triggers = {
+              time: t("Hora", "Time"),
+              sunrise: t("Amanecer", "Sunrise"),
+              sunset: t("Ocaso", "Sunset"),
+              ascending: t("Sol ascendiendo", "Sun rising"),
+              descending: t("Sol descendiendo", "Sun descending"),
+            };
+            const refresh = () => {
+              title.textContent = i + 1 + " · " + translate(r.name);
+              when.textContent =
+                r.trigger === "time"
+                  ? r.value +
+                    (r.day === "next"
+                      ? t(" · Día siguiente", " · Next day")
+                      : "")
+                  : triggers[r.trigger] +
+                    (r.trigger.startsWith("sun")
+                      ? r.value +
+                        (r.day === "next"
+                          ? t(" · Día siguiente", " · Next day")
+                          : "")
+                        ? " " + (r.value > 0 ? "+" : "") + r.value + " min"
+                        : ""
+                      : " " + r.value + "°");
+              brightness.textContent = r.enabled
+                ? r.level + " %"
+                : t("Inactiva", "Disabled");
+            };
+            row.addEventListener("input", refresh);
+            r.enabled ??= true;
+            refresh();
+            this.field(row, r, "enabled", t("Activa", "Enabled"));
+            this.field(row, r, "name", t("Escena", "Scene"));
+            this.field(
+              row,
+              r,
+              "trigger",
+              t("Inicio", "Start"),
+              {
+                ...triggers,
+              },
+              (v) => {
+                this.openRule = r;
+                r.value = v === "time" ? "22:00" : 0;
+                this.redraw();
+              },
+            );
+            this.field(
+              row,
+              r,
+              "value",
+              r.trigger === "time"
+                ? "HH:MM"
+                : r.trigger.startsWith("sun")
+                  ? "± min"
+                  : "°",
+            );
+            if (r.trigger === "time") {
+              r.day ??= "auto";
+              this.field(row, r, "day", t("Día de aplicación", "Apply on"), {
+                auto: t("Automático por orden", "Automatic by order"),
+                same: t("Día seleccionado", "Selected day"),
+                next: t("Día siguiente", "Next day"),
+              });
+            }
+            this.field(row, r, "level", "%");
+            participants(row, r.overrides, false);
+            for (const j of [i - 1, i + 1])
+              if (plan.rules[j])
+                this.button(row, j < i ? "↑" : "↓", () => {
+                  [plan.rules[j], plan.rules[i]] = [r, plan.rules[j]];
+                  this.redraw();
+                });
+            this.button(row, t("Duplicar", "Duplicate"), () => {
+              plan.rules.splice(i + 1, 0, {
+                ...structuredClone(r),
+                id: this.uid(),
+              });
+              this.redraw();
+            });
+            this.button(row, t("Eliminar escena", "Delete scene"), () => {
+              if (!confirm(t("¿Eliminar esta escena?", "Delete this scene?")))
+                return;
+              plan.rules.splice(i, 1);
+              this.redraw();
+            });
+          });
+          this.button(editor, t("＋ Escena", "＋ Scene"), () => {
+            plan.rules.push({
+              id: this.uid(),
+              name: t("Escena", "Scene"),
+              trigger: "time",
+              value: "22:00",
+              level: 50,
+              overrides: {},
+            });
+            this.openRule = plan.rules.at(-1);
+            this.redraw();
+          });
+        }
       }
     }
     if (this.page === "effects") {

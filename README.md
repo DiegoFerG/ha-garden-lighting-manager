@@ -6,7 +6,7 @@
 
 Integración personalizada para Home Assistant con perfiles solares y horarios, ambientes y acciones temporales. Las luces se gestionan individualmente mediante entidades `light`. No exige una marca concreta ni un servidor adicional.
 
-**0.4.0 · Versión preliminar.** Empieza en observación. En ese modo el panel muestra objetivos y permite simular sesiones sin enviar órdenes. Las pruebas locales usan dispositivos simulados. Se ha probado la versión 0.2.2 en observación en HA. Queda validar el nuevo panel y el control físico.
+**0.5.0 · Versión preliminar.** Empieza en observación. En ese modo el panel muestra objetivos y permite simular sesiones sin enviar órdenes. Las pruebas locales usan dispositivos simulados. La versión 0.4.0 se probó en observación en HA. Queda validar la programación semanal en HA y el control físico.
 
 ## Instalación
 
@@ -25,6 +25,14 @@ Si actualizas desde 0.1.0, se conserva la entrada y se inicializan las luces ori
 3. En **Asignaciones**, fija una luz al 0 % para apagarla y otra al 10 %. En Arrival asigna un 75 % a la segunda y excluye la primera con −1.
 4. Guarda y abre **Estado**. Inicia la película y después Arrival. El segundo objetivo pasa del 10 al 75 %. Cancela Arrival y comprueba que recupera el 10 %. Al acabar la película se recalcula el perfil vigente.
 5. Para Android Auto, elige el interruptor de Arrival en los favoritos de la aplicación Companion. Su nombre depende de la entrada de GLM.
+
+## Programaciones semanales
+
+En **Perfiles**, la programación predeterminada conserva las escenas existentes. Pulsa **Nueva programación** para partir de una copia independiente o duplica una variante. Ponle un nombre, selecciona los días y ajusta las escenas. Cada día admite una sola variante habilitada por perfil. Al deshabilitarla, los días libres vuelven a la predeterminada.
+
+Para apagar a las 00:15 salvo las noches del viernes y el sábado, mantén el apagado predeterminado a las 00:15 y selecciona **Día siguiente**. Crea una variante para **V y S** con apagado a las **02:00 del día siguiente**. Guarda y comprueba en **Estado** el próximo cambio. La noche del sábado termina así el domingo a las 02:00.
+
+Las horas fijas usan la zona horaria de Home Assistant. **Automático por orden** conserva la interpretación anterior de medianoche. Para evitar ambigüedades, indica el día explícitamente y ordena las escenas por hora de ejecución. Al cambiar al horario de verano, las 02:00 inexistentes en Madrid se ejecutan a las 03:00. En otoño se usa la primera aparición de las 02:00.
 
 ## Alcance
 

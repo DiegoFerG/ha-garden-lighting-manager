@@ -136,41 +136,37 @@ def validate(cfg):
             )
 
     for p in cfg["profiles"].values():
-        seen = set()
-        check(isinstance(p["rules"], list), "rules")
-        clocks = [
-            r["value"]
-            for r in p["rules"]
-            if r.get("enabled", True) and r["trigger"] == "time"
-        ]
-        check(
-            len(set(clocks)) == len(clocks)
-            and sum(a > b for a, b in zip(clocks, clocks[1:])) <= 1,
-            "clock order",
-        )
-        for r in p["rules"]:
+        variants = p.get("variants", [])
+        check(isinstance(variants, list), "variants")
+        occupied = set()
+        for variant in variants:
+            check(isinstance(variant, dict), "variant")
             check(
-                isinstance(r["name"], str)
-                and r["name"].strip()
-                and r["id"] not in seen
-                and re.fullmatch("[a-z0-9_]+", r["id"]),
-                "rule",
+                isinstance(variant.get("name"), str) and variant["name"].strip(),
+                "variant name",
             )
-            seen.add(r["id"])
-            t, v = r["trigger"], r["value"]
+            check(type(variant.get("enabled")) is bool, "variant enabled")
+            days = variant.get("days")
             check(
-                type(r.get("enabled", True)) is bool and number(r["level"], 0, 100),
-                "scene",
+                isinstance(days, list)
+                and all(type(d) is int and 0 <= d <= 6 for d in days)
+                and len(days) == len(set(days)),
+                "weekdays",
             )
-            if t == "time":
-                check(re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v), "time")
-            elif t in ("sunrise", "sunset"):
-                check(number(v, -720, 720), "offset")
-            else:
+            if variant["enabled"]:
                 check(
-                    t in ("ascending", "descending") and number(v, -90, 90), "elevation"
+                    days and occupied.isdisjoint(days),
+                    "Missing or overlapping weekdays",
                 )
-            levels(r["overrides"])
+                occupied.update(days)
+        for program in [p, *variants]:
+            check(isinstance(program.get("rules"), list), "rules")
+            validate_rules(program, levels)
+            if program is not p and program["enabled"]:
+                check(
+                    any(r.get("enabled", True) for r in program["rules"]),
+                    "Empty weekly schedule",
+                )
     for key, e in cfg["effects"].items():
         e["kind"] = {"arrival": "temporary", "special": "ambient"}.get(
             e["kind"], e["kind"]
@@ -229,6 +225,49 @@ def validate(cfg):
     return cfg
 
 
+def validate_rules(p, levels):
+    seen = set()
+    previous = None
+    seen_clocks = set()
+    offset = 0
+    for r in p["rules"]:
+        check(
+            isinstance(r["name"], str)
+            and r["name"].strip()
+            and r["id"] not in seen
+            and re.fullmatch("[a-z0-9_]+", r["id"]),
+            "rule",
+        )
+        seen.add(r["id"])
+        t, v = r["trigger"], r["value"]
+        check(
+            type(r.get("enabled", True)) is bool and number(r["level"], 0, 100),
+            "scene",
+        )
+        if t == "time":
+            check(re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v), "time")
+            mode = r.get("day", "auto")
+            check(mode in ("auto", "same", "next"), "day")
+            if r.get("enabled", True):
+                if mode == "auto":
+                    check(v not in seen_clocks, "clock order")
+                    if previous and v < previous[1]:
+                        offset += 1
+                else:
+                    offset = int(mode == "next")
+                check(
+                    offset <= 1 and (previous is None or (offset, v) > previous),
+                    "clock order",
+                )
+                seen_clocks.add(v)
+                previous = (offset, v)
+        elif t in ("sunrise", "sunset"):
+            check(number(v, -720, 720), "offset")
+        else:
+            check(t in ("ascending", "descending") and number(v, -90, 90), "elevation")
+        levels(r["overrides"])
+
+
 def timeline(profile, now, solar):
     """Resolve ordered scenes within a cycle starting at the first rule.
 
@@ -236,23 +275,38 @@ def timeline(profile, now, solar):
     solar event skips that rule. A clock wrap places the cut on the next day.
     """
     events = []
-    rules = [r for r in profile["rules"] if r.get("enabled", True)]
-    for offset in (-2, -1, 0, 1, 2):
+    variants = profile.get("variants", [])
+    for offset in range(-8, 9) if variants else range(-2, 3):
         day = now.date() + timedelta(days=offset)
+        origin = day
+        program = next(
+            (v for v in variants if v["enabled"] and day.weekday() in v["days"]),
+            profile,
+        )
+        rules = [r for r in program["rules"] if r.get("enabled", True)]
         previous_clock = None
         last = None
         cycle = []
         for r in rules:
             kind, val = r["trigger"], r["value"]
             if kind == "time":
-                if previous_clock is not None and val < previous_clock:
+                mode = r.get("day", "auto")
+                if mode != "auto":
+                    day = origin + timedelta(days=int(mode == "next"))
+                elif (
+                    previous_clock is not None
+                    and val < previous_clock
+                    and day == origin
+                ):
                     day += timedelta(days=1)
                 previous_clock = val
                 at = datetime.combine(
                     day, time.fromisoformat(val), now.tzinfo
                 ).timestamp()
                 if (
-                    len(cycle) > 0
+                    mode == "auto"
+                    and day == origin
+                    and len(cycle) > 0
                     and last
                     and at < last
                     and int(val[:2]) < 12
@@ -279,7 +333,14 @@ def timeline(profile, now, solar):
                         at = last
                     else:
                         continue
-            cycle.append((at, r))
+            cycle.append(
+                (
+                    at,
+                    dict(
+                        r, program=program["name"] if program is not profile else None
+                    ),
+                )
+            )
             last = at
         events.extend(cycle)
     return sorted(events, key=lambda x: x[0])
@@ -328,13 +389,22 @@ def expire(state, cfg, now):
 def resolve(cfg, state, key, events, now):
     light = cfg["lights"][key]
     past = [r for at, r in events if at <= now]
-    upcoming = next(((at, r["name"]) for at, r in events if at > now), None)
+    upcoming = next(
+        (
+            (at, r["name"], r["overrides"].get(key, r["level"]))
+            for at, r in events
+            if at > now
+        ),
+        None,
+    )
     rule = past[-1] if past else None
     level = rule["overrides"].get(key, rule["level"]) if rule else None
     result = dict(
+        program=rule.get("program") if rule else None,
         scene=rule["name"] if rule else None,
         scheduled=level,
-        upcoming=upcoming,
+        upcoming=upcoming[:2] if upcoming else None,
+        next_level=upcoming[2] if upcoming else None,
         transition=light["transition"],
     )
     source = "profile"

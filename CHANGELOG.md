@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+
+Weekly schedules per profile with independent scenes and per-light levels, weekday conflict checks and explicit next-day times. Existing rules remain the default. The dashboard shows the active schedule and upcoming scene brightness.
+
 ## 0.4.0
 
 Ambient, Temporary and Event actions, nested automatic activation conditions, sensor delays and optional timer restart. Existing arrival and special keys remain stable.

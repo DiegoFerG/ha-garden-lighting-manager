@@ -112,6 +112,28 @@ async function test() {
   assert.equal(root.querySelector("svg"), null);
   click("＋ Escena");
   assert.equal(app.data.cfg.profiles.demo.rules.length, 2);
+  click("＋ Nueva programación");
+  const profile = app.data.cfg.profiles.demo;
+  const variant = profile.variants[0];
+  const active = () => root.querySelector(".schedule[open]");
+  assert.equal(active().querySelector(".plan-name"), root.activeElement);
+  assert.notEqual(variant.rules[0].overrides, profile.rules[0].overrides);
+  click("Guardar");
+  assert.equal(app.page, "profiles");
+  for (const day of ["Viernes", "Sábado"])
+    active()
+      .querySelector('[aria-label="' + day + '"]')
+      .click();
+  assert.equal(variant.days.join(","), "4,5");
+  const next = active().querySelector('option[value="next"]').parentElement;
+  next.value = "next";
+  next.dispatchEvent(new win.Event("input", { bubbles: true }));
+  assert.equal(variant.rules[0].day, "next");
+  click("＋ Nueva programación");
+  assert(active().querySelector('[aria-label="Viernes"]').disabled);
+  click("Eliminar programación");
+  click("Eliminar programación");
+  assert.equal(profile.variants.length, 0);
   click("Acciones");
   click("+ Nueva acción");
   root.querySelector(".actions button").click();
