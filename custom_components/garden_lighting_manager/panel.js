@@ -16,10 +16,6 @@ class GardenPanel extends HTMLElement {
   }
   set hass(value) {
     this.toggleAttribute(
-      "sidebar-hidden",
-      value.dockedSidebar === "always_hidden",
-    );
-    this.toggleAttribute(
       "no-menu",
       value.kioskMode === true ||
         value.config?.auth?.external?.config?.hasSidebar === true,
@@ -754,13 +750,25 @@ td:first-child{position:sticky;left:0;background:var(--glm-card);z-index:1;max-w
 header{margin-bottom:0}
 .page-content{padding-top:12px}
 .panel-title{display:flex;align-items:center;flex:1 1 100%;min-width:0}
-.sidebar-toggle{display:none;align-items:center;justify-content:center;flex:none;width:48px;height:48px;margin:0 6px 0 -6px;padding:0;border:0;border-radius:50%;background:transparent}
-.sidebar-toggle:hover{background:var(--glm-soft)}
 .sidebar-toggle::before{content:"";width:20px;height:2px;background:currentColor;box-shadow:0 -6px currentColor,0 6px currentColor}
-:host([narrow]) .sidebar-toggle,:host([sidebar-hidden]) .sidebar-toggle{display:inline-flex}
-@media(max-width:870px){.sidebar-toggle{display:inline-flex}}
 :host([no-menu]) .sidebar-toggle{display:none}
-header h2{flex:1;min-width:0;margin:0;font-size:clamp(20px,3cqw,26px)}
+header .panel-title{min-height:56px;background:var(--app-header-background-color,var(--primary-background-color));color:var(--app-header-text-color,var(--primary-text-color));gap:4px}
+header h2{flex:1;min-width:0;margin:0;letter-spacing:normal;font-size:clamp(17px,5cqw,20px);font-weight:500;line-height:1.2}
+header h2:focus{outline:none}
+.panel-title button{display:inline-flex;align-items:center;justify-content:center;flex:none;width:48px;height:48px;padding:0;margin:0;border:0;border-radius:50%;background:transparent}
+.panel-title button:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
+.more-button::before{content:"";width:4px;height:4px;border-radius:50%;background:currentColor;box-shadow:0 -7px currentColor,0 7px currentColor}
+.back-button{position:relative}
+.back-button::before{content:"";width:17px;height:2px;background:currentColor}
+.back-button::after{content:"";position:absolute;width:10px;height:10px;border-left:2px solid;border-bottom:2px solid;transform:translateX(-2px) rotate(45deg)}
+.section-menu{position:fixed;inset:auto;margin:0;padding:6px;width:min(260px,90vw);max-height:calc(100dvh - 90px);overflow:auto;box-shadow:0 6px 20px #0004}
+.section-menu button{display:block;width:100%;margin:0;text-align:start;border:0;background:transparent}
+.section-menu button:is(:hover,[aria-current]){background:var(--glm-soft);color:var(--glm-ink)}
+@container(max-width:870px){
+header nav{display:none}
+header .panel-title{margin-inline:-10px;padding-inline:4px;flex-basis:calc(100% + 20px)}
+header:has(.panel-title){padding:0 10px}
+}
 
 .page-content{overflow-anchor:none}
 main{overflow-wrap:anywhere}
@@ -816,25 +824,93 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
     const main = this.node(this.root, "main");
     const header = this.node(main, "header");
     const titleBar = this.node(header, "div", null, "panel-title");
-    const menu = this.button(
+    const sections = {
+      summary: t("Estado", "Overview"),
+      lights: t("Luces", "Lights"),
+      collections: t("Zonas y grupos", "Zones and groups"),
+      profiles: t("Perfiles", "Profiles"),
+      matrix: t("Asignaciones", "Assignments"),
+      log: t("Diagnóstico", "Diagnostics"),
+      effects: t("Acciones", "Actions"),
+      backup: t("Copias", "Backups"),
+    };
+    const home = this.page === "summary";
+    const go = (page) => {
+      if (page === this.page) {
+        this.draw();
+        return;
+      }
+      if (home) this.overviewScroll = viewport.scrollTop;
+      this.page = page;
+      this.draw();
+      if (page === "summary")
+        this.root.querySelector(".viewport").scrollTop =
+          this.overviewScroll ?? 0;
+      this.root.querySelector("header h2").focus({ preventScroll: true });
+    };
+    const leading = this.button(
       titleBar,
       null,
       () => {
-        this.dispatchEvent(
-          new CustomEvent("hass-toggle-menu", {
-            bubbles: true,
-            composed: true,
-          }),
-        );
+        if (home)
+          this.dispatchEvent(
+            new CustomEvent("hass-toggle-menu", {
+              bubbles: true,
+              composed: true,
+            }),
+          );
+        else go("summary");
       },
-      "sidebar-toggle",
+      home ? "sidebar-toggle" : "back-button",
     );
-    menu.type = "button";
-    menu.setAttribute(
+    leading.type = "button";
+    leading.setAttribute(
       "aria-label",
-      t("Abrir menú de Home Assistant", "Open Home Assistant menu"),
+      home
+        ? t("Abrir menú de Home Assistant", "Open Home Assistant menu")
+        : t("Volver a Estado", "Back to overview"),
     );
-    this.node(titleBar, "h2", "Garden Lighting Manager");
+    const heading = this.node(
+      titleBar,
+      "h2",
+      home ? "Garden Lighting Manager" : sections[this.page],
+    );
+    heading.tabIndex = -1;
+    if (cfg) {
+      const label = t("Más opciones", "More options");
+      const more = this.button(
+        titleBar,
+        null,
+        () => {
+          const dialog = this.node(this.root, "dialog", null, "section-menu");
+          dialog.setAttribute("aria-label", label);
+          const box = more.getBoundingClientRect();
+          dialog.style.top = box.bottom + "px";
+          dialog.style.right =
+            Math.max(8, window.innerWidth - box.right) + "px";
+          dialog.onclose = () => {
+            dialog.remove();
+            more.setAttribute("aria-expanded", "false");
+          };
+          dialog.onclick = (ev) => {
+            if (ev.target === dialog) dialog.close();
+          };
+          for (const [page, name] of Object.entries(sections)) {
+            const item = this.button(dialog, name, () => {
+              dialog.close();
+              if (page !== this.page) go(page);
+            });
+            if (page === this.page) item.setAttribute("aria-current", "page");
+          }
+          more.setAttribute("aria-expanded", "true");
+          dialog.showModal();
+        },
+        "more-button",
+      );
+      more.setAttribute("aria-haspopup", "dialog");
+      more.setAttribute("aria-label", label);
+      more.setAttribute("aria-expanded", "false");
+    }
     const viewport = this.node(main, "div", null, "viewport");
     const content = this.node(viewport, "div", null, "page-content");
     if (!cfg) {
@@ -861,25 +937,8 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         },
       );
     const nav = this.node(header, "nav");
-    for (const [p, label] of Object.entries({
-      summary: t("Estado", "Overview"),
-      lights: t("Luces", "Lights"),
-      collections: t("Zonas y grupos", "Zones and groups"),
-      profiles: t("Perfiles", "Profiles"),
-      matrix: t("Asignaciones", "Assignments"),
-      log: t("Diagnóstico", "Diagnostics"),
-      effects: t("Acciones", "Actions"),
-      backup: t("Copias", "Backups"),
-    })) {
-      this.button(
-        nav,
-        label,
-        () => {
-          this.page = p;
-          this.draw();
-        },
-        this.page === p ? "active" : "",
-      );
+    for (const [p, label] of Object.entries(sections)) {
+      this.button(nav, label, () => go(p), this.page === p ? "active" : "");
     }
     const selected = nav.querySelector(".active");
     if (selected) {
@@ -1487,6 +1546,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       const heading = this.node(main, "div", null, "row");
       this.node(heading, "h3", t("Acciones", "Actions"));
       this.button(heading, t("Editar", "Edit"), () => {
+        this.overviewScroll = main.parentElement.scrollTop;
         this.page = "effects";
         this.draw();
       });

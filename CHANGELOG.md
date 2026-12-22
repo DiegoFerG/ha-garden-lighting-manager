@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.6
+
+Use a fixed Home Assistant-style toolbar with a section title, sidebar toggle on Overview, back arrow on subpages and a three-dot navigation menu. Keep the tab bar on wide screens.
+
 ## 0.11.5
 
 Open the Home Assistant sidebar from the fixed GLM header on mobile and when the sidebar is hidden.

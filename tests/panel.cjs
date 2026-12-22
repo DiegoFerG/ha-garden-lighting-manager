@@ -139,6 +139,13 @@ async function test() {
   assert.equal(viewport().scrollTop, 310);
   click("Diagnóstico");
   assert.equal(viewport().scrollTop, 0);
+  assert.equal(root.querySelector("header h2").textContent, "Diagnóstico");
+  assert(!root.querySelector(".sidebar-toggle"));
+  root.querySelector(".back-button").click();
+  assert.equal(app.page, "summary");
+  assert.equal(viewport().scrollTop, 310);
+  assert(root.querySelector(".more-button"));
+  click("Diagnóstico");
   const diagnosticHeader = root.querySelector("header");
   assert.match(root.textContent, /Observación/);
   const lamp = () => root.querySelector('[data-key="light:light.demo"]');
