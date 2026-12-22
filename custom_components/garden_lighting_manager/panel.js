@@ -350,13 +350,9 @@ class GardenPanel extends HTMLElement {
     this.dirty = JSON.stringify(this.data.cfg) !== this.savedConfig;
     const footer = this.root.querySelector("footer");
     if (footer) footer.hidden = !this.dirty;
+    this.notice("");
   }
   notice(text) {
-    if (
-      !this.dirty &&
-      text === this.t("Cambios sin guardar", "Unsaved changes")
-    )
-      text = "";
     const target =
       this.root.querySelector("output") || this.node(this.root, "output");
     target.textContent = text;
@@ -408,7 +404,6 @@ class GardenPanel extends HTMLElement {
             ? input.valueAsNumber
             : input.value;
       this.updateDraft();
-      this.notice(this.t("Cambios sin guardar", "Unsaved changes"));
       change?.(obj[key]);
     };
     return input;
@@ -487,7 +482,6 @@ class GardenPanel extends HTMLElement {
     };
     const edit = () => {
       this.updateDraft();
-      this.notice(t("Cambios sin guardar", "Unsaved changes"));
       render();
     };
     const group = (parent, g, depth) => {
@@ -694,6 +688,8 @@ nav button{display:flex;flex-direction:column;align-items:center;justify-content
 nav ha-icon{color:var(--glm-primary);--mdc-icon-size:26px}
 nav button:hover,nav button:focus-visible{background:var(--glm-soft)}
 footer{display:flex;justify-content:flex-end;gap:10px;padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--glm-line);background:var(--glm-card)}
+.draft-status{align-self:center;font-weight:600;color:var(--primary-text-color);margin-inline-end:6px}
+@container(max-width:650px){footer{flex-wrap:wrap;row-gap:6px}.draft-status{flex:0 0 100%;text-align:center;margin:0;font-size:13px}}
 footer button{margin:0;min-width:120px;min-height:46px}
 @container(max-width:890px){nav button{flex:0 0 calc(25% - 6px);max-width:180px}}
 @container(max-width:650px){nav{padding:10px 8px 0;gap:6px}nav button{flex-basis:calc(25% - 5px);min-height:76px;font-size:12px;min-width:0}footer{padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))}footer button{flex:1;min-width:0}}
@@ -1008,6 +1004,12 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
     if (header) {
       const footer = this.node(header.parentElement, "footer");
       footer.hidden = !this.dirty;
+      this.node(
+        footer,
+        "span",
+        t("Cambios sin guardar", "Unsaved changes"),
+        "draft-status",
+      ).setAttribute("role", "status");
       this.button(footer, t("Descartar", "Discard"), () => {
         this.discarding = true;
         this.request();
@@ -1114,11 +1116,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         },
         "active",
       );
-      this.node(
-        header,
-        "output",
-        this.dirty ? t("Cambios sin guardar", "Unsaved changes") : "",
-      );
+      this.node(header, "output");
     }
     if (data.calendar_errors?.length)
       this.node(
@@ -1512,7 +1510,6 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           if (box.value === "") delete map[id];
           else map[id] = box.valueAsNumber;
           this.updateDraft();
-          this.notice(t("Cambios sin guardar", "Unsaved changes"));
         };
       }
     };
@@ -2729,7 +2726,6 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
                 if (input.value === "") delete map[key];
                 else map[key] = input.valueAsNumber;
                 this.updateDraft();
-                this.notice(t("Cambios sin guardar", "Unsaved changes"));
               };
               return input;
             };
@@ -3072,7 +3068,6 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           e.conditions ??= { op: "and", items: [] };
           const redraw = () => {
             this.updateDraft();
-            this.notice(t("Cambios sin guardar", "Unsaved changes"));
             filters.replaceChildren();
             group(filters, e.conditions);
           };
@@ -3180,7 +3175,6 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           );
           scopePicker(selector, e.scope, () => {
             this.updateDraft();
-            this.notice(t("Cambios sin guardar", "Unsaved changes"));
             renderMembers();
             refresh();
           });
@@ -3215,7 +3209,6 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         const picker = this.node(rules, "div");
         const mark = () => {
           this.updateDraft();
-          this.notice(t("Cambios sin guardar", "Unsaved changes"));
         };
         const keys = () =>
           new Set([

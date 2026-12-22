@@ -31,7 +31,7 @@ async def async_setup(hass, config):
         "glm-panel",
         sidebar_title="GLM",
         sidebar_icon="mdi:outdoor-lamp",
-        module_url=url + "?v=0.12.3",
+        module_url=url + "?v=0.12.4",
         require_admin=True,
     )
 

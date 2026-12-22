@@ -411,6 +411,13 @@ async function test() {
   assert(footer.hidden);
   toggle.click();
   assert(!footer.hidden);
+  assert.equal(
+    footer.querySelector(".draft-status").textContent,
+    "Cambios sin guardar",
+  );
+  assert(
+    !root.querySelector("header").textContent.includes("Cambios sin guardar"),
+  );
   toggle.click();
   assert(footer.hidden);
   const lightSearch = root.querySelector(".filters input");
