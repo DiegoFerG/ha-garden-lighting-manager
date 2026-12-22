@@ -487,6 +487,32 @@ async function test() {
   assert.match(monitor.root.textContent, /Preparación para control real/);
   monitor.root.querySelector("[data-mode=inhibited]").click();
   assert.equal(calls[1][1], "inhibited");
+  sample.status["light.demo"].delivery = {
+    phase: "failed",
+    attempts: 4,
+    sent: 100,
+    target: 50,
+    error: "unconfirmed",
+  };
+  monitor.draw();
+  assert.match(monitor.root.textContent, /Intentos · 4/);
+  [...monitor.root.querySelectorAll("button")]
+    .find((b) => b.textContent === "Reintentar objetivo vigente")
+    .click();
+  assert.deepEqual(calls[2], ["retry", "light.demo"]);
+  monitor.page = "lights";
+  monitor.savedConfig = JSON.stringify(sample.cfg);
+  monitor.draw();
+  const retries = [...monitor.root.querySelectorAll("label")]
+    .find((l) => l.textContent === "Reintentos")
+    .querySelector("input");
+  retries.value = "0";
+  retries.oninput();
+  assert.equal(sample.cfg.delivery.retries, 0);
+  assert(monitor.dirty);
+  retries.value = "3";
+  retries.oninput();
+  assert(!monitor.dirty);
   app.h.states["binary_sensor.test"] = {
     attributes: { friendly_name: "Sótano exterior" },
     state: "off",

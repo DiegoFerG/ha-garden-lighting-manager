@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.17.0
+
+This cumulative preview includes the following milestones.
+
+- 0.13 · Confirm HA brightness, bound retries with exponential backoff and report per-light outcomes.
+- 0.14 · Add admin actions for individual lights, zones, groups and explicit retry. Expose identifiers on the summary sensor.
+- 0.15 · Allow administrators to hide the sidebar entry while retaining direct links.
+- 0.16 · Consolidate persistent notifications by installation and clear resolved incidents.
+- 0.17 · Exercise restart, authority, connectivity, failed output and recovery paths in simulation. Document the single-light field trial. Physical validation remains pending.
+
 ## 0.12.4
 
 Show the unsaved changes notice with the bottom controls, above the buttons on mobile.

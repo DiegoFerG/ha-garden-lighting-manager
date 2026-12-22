@@ -71,10 +71,22 @@ def validate(cfg):
     """Reject malformed imports before any change to the running configuration."""
     check(
         isinstance(cfg, dict)
-        and set(cfg) - {"zones", "groups"} == {"lights", "profiles", "effects"},
+        and set(cfg) - {"zones", "groups", "delivery"}
+        == {"lights", "profiles", "effects"},
         "collections",
     )
+    policy = cfg.get("delivery", {})
+    check(
+        isinstance(policy, dict) and set(policy) <= {"retries", "delay", "alerts"},
+        "delivery",
+    )
+    for field, default, low, high in [("retries", 3, 0, 5), ("delay", 5, 2, 60)]:
+        n = policy.get(field, default)
+        check(type(n) is int and low <= n <= high, field)
+    check(type(policy.get("alerts", True)) is bool, "alerts")
     for group, items in cfg.items():
+        if group == "delivery":
+            continue
         check(isinstance(items, dict), group)
         check(
             not set(items).intersection({"__proto__", "constructor", "prototype"}),
@@ -768,3 +780,25 @@ def automate(cfg, state, lookup, now, due, edge=None, local=None, reports=None):
                 session(state, effects, key, False, now)
             else:
                 active["end"] = end
+
+
+def targets(cfg, selection):
+    """Resolve dashboard requests inside the serialized cycle."""
+    check(
+        bool(selection) and set(selection) <= {"light", "zone", "group"},
+        "Missing selection",
+    )
+    lights = cfg["lights"]
+    if "light" in selection:
+        check(
+            len(selection) == 1 and selection["light"] in lights,
+            "Choose one GLM light or collections",
+        )
+        return [selection["light"]]
+    result = list(lights)
+    for name, ident in selection.items():
+        collection = cfg.get(name + "s", {}).get(ident)
+        check(collection is not None, "Unknown " + name)
+        result = [k for k in result if k in collection["members"]]
+    check(bool(result), "No matching lights")
+    return result

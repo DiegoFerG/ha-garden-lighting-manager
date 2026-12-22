@@ -61,3 +61,67 @@ En otro panel añade el selector **GLM … Mode** y los sensores de la misma ins
 3. Retira esa luz de las escrituras de automatizaciones anteriores antes de habilitarla en GLM. Conserva los enclavamientos físicos y la supervisión de comunicaciones independientes. Cambiar de perfil no altera el respaldo.
 4. En Observación autoriza una única luz de prueba, guarda y revisa Diagnóstico. Activar Control puede enviar órdenes inmediatamente. Observa manual, Auto, cambio de escena, horario nocturno, llegada, cancelación, pérdida de autoridad y retorno. Un cambio directo desde la tarjeta nativa de la luz puede ser corregido en el siguiente recálculo. Usa los controles de GLM para anulaciones duraderas.
 5. Para volver atrás, selecciona Inhibido, termina las sesiones, revisa el estado físico, desmarca el control real y guarda antes de recuperar la automatización anterior. No retires la integración con una sesión activa. Un fallo del componente por sí solo no garantiza que otro controlador detecte la caída.
+
+## Control desde otro panel
+
+El sensor resumen GLM de la instalación publica `entry_id`, los mapas de identificadores `zones` y `groups`, el modo y las decisiones por luz en `decisions`. Sustituye los identificadores de ejemplo. Las acciones de GLM requieren permisos de administrador. Para los efectos usa los interruptores existentes o `set_effect`. El selector Mode permite cambiar el modo general.
+
+Ejemplo de botón para abrir la configuración desde Jardín.
+
+```yaml
+type: button
+name: Configurar iluminación
+icon: mdi:cog
+tap_action:
+  action: navigate
+  navigation_path: /garden-lighting
+```
+
+Para abrir una sección directamente, añade `?section=lights`, `collections`, `profiles`, `matrix`, `log`, `effects` o `backup` como valor de section. Por ejemplo, `/garden-lighting?section=log` abre Diagnóstico al cargar el panel. Comprueba el botón antes de ocultar el acceso lateral. Esta preferencia es global, persiste tras reiniciar y no modifica los permisos. Desde las herramientas de desarrollador usa la misma acción con `visible: true` para recuperarlo.
+
+```yaml
+action: garden_lighting_manager.set_panel_visible
+data:
+  visible: false
+```
+
+Ejemplo de botón para regular una luz mediante GLM. Respeta el modo general, el permiso de la luz y su autoridad externa.
+
+```yaml
+type: button
+name: Luz de paso
+icon: mdi:lightbulb
+tap_action:
+  action: perform-action
+  perform_action: garden_lighting_manager.set_light
+  data:
+    entry_id: REEMPLAZAR
+    light: light.example
+    brightness: 35
+```
+
+Usa un entero de 0 a 100. Cero apaga y omitir `brightness` equivale a Auto. Sin horario, Auto conserva la consigna retenida. Para varias luces sustituye `light` por `zone`, `group` o ambos. Si especificas ambos solo se incluyen los miembros comunes. Las selecciones vacías se rechazan.
+
+## Confirmación y avisos
+
+En **Luces → Confirmación y avisos** ajusta de 0 a 5 reintentos y una espera inicial de 2 a 60 segundos. Por defecto GLM envía una orden y admite tres reintentos. Tras cada transición solicitada al dispositivo espera 5, 10, 20 y 40 segundos respectivamente antes de volver a enviar o declarar el fallo. Si HA informa antes del brillo esperado, GLM lo confirma sin esperar al vencimiento. Un estado comunicado por HA puede ser optimista. No prueba por sí solo que la lámpara emita luz.
+
+Diagnóstico muestra la última orden, los intentos y la confirmación. Si una orden falla definitivamente, GLM deja de insistir con esa misma consigna. Puede recuperarse al recibir el valor esperado. Un cambio de objetivo, recuperar la conexión o el permiso, guardar la configuración o reiniciar pueden iniciar una serie nueva. El historial de intentos está en memoria. Para reintentar un fallo usa el botón de Diagnóstico o esta acción. GLM recalcula la consigna vigente.
+
+```yaml
+action: garden_lighting_manager.retry_light
+data:
+  entry_id: REEMPLAZAR
+  light: light.example
+```
+
+Por defecto se agrupan los avisos persistentes por instalación. Incluyen motor sin ciclo reciente, calendarios inaccesibles y, en Control, luces autorizadas no disponibles, errores de regulación, autoridad desconocida y órdenes sin confirmar. Ceder el control a una autoridad externa conocida es normal. El aviso se retira al desaparecer las incidencias. Si HA se detiene por completo, no puede generar avisos. Conserva la supervisión externa cuando exista.
+
+## Prueba de puesta en servicio 0.17
+
+1. Guarda una copia. Mantén Observación y compara el programa con la instalación. Comprueba el botón de Jardín y prueba una acción en simulación. Vuelve a Auto. Comprueba que ninguna luz física cambia por GLM.
+2. En una prueba presencial, elige una luz con una forma independiente de recuperar el control. Retira solo esa luz de la automatización anterior. No alteres el respaldo. Configura la autoridad si existe y verifica que permite a HA actuar.
+3. Autoriza solo esa luz en Observación. Cancela sesiones, comprueba los objetivos y revisa Diagnóstico. Activar Control puede enviar órdenes inmediatamente. Si falla alguna comprobación, detén la prueba.
+4. Prueba un brillo admitido, verifica físicamente la luz y compara objetivo, real e intentos. Prueba Auto. Comprueba que el resto de luces permanece bajo su control anterior.
+5. Con un dispositivo de prueba o en condiciones controladas, comprueba pérdida y retorno de disponibilidad y de autoridad. Verifica que GLM no envía durante el bloqueo y recupera la consigna actual. Comprueba también un reinicio supervisado. No provoques una caída del respaldo de la vivienda.
+6. Si hay discrepancias, selecciona Inhibido, comprueba la salida física, retira el permiso y guarda antes de recuperar el automatismo anterior. Una orden en curso puede terminar. Registra el resultado antes de ampliar el control a otras luces.

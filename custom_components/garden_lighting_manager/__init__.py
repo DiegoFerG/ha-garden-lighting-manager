@@ -1,16 +1,23 @@
 """Garden Lighting Manager."""
 
+import asyncio
 from datetime import timedelta
 from pathlib import Path
 
 import voluptuous as vol
-from homeassistant.components import panel_custom, websocket_api
+from homeassistant.components import (
+    frontend,
+    panel_custom,
+    persistent_notification,
+    websocket_api,
+)
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, Platform
 from homeassistant.core import CoreState
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.storage import Store
 
 from .runtime import DOMAIN, Manager
 
@@ -25,15 +32,57 @@ async def async_setup(hass, config):
     await hass.http.async_register_static_paths(
         [StaticPathConfig(url, str(Path(__file__).parent / "panel.js"), False)]
     )
-    await panel_custom.async_register_panel(
-        hass,
-        "garden-lighting",
-        "glm-panel",
-        sidebar_title="GLM",
-        sidebar_icon="mdi:outdoor-lamp",
-        module_url=url + "?v=0.12.4",
-        require_admin=True,
-    )
+    settings = Store(hass, 1, DOMAIN + ".sidebar")
+    sidebar_lock = asyncio.Lock()
+
+    async def register(visible):
+        await panel_custom.async_register_panel(
+            hass,
+            "garden-lighting",
+            "glm-panel",
+            sidebar_title="GLM" if visible else None,
+            sidebar_icon="mdi:outdoor-lamp",
+            module_url=url + "?v=0.17.0",
+            require_admin=True,
+        )
+
+    visible = (await settings.async_load() or {}).get("visible", True)
+    await register(visible)
+
+    async def visibility(call):
+        nonlocal visible
+        async with sidebar_lock:
+            new = call.data["visible"]
+            if new == visible:
+                return
+            frontend.async_remove_panel(hass, "garden-lighting")
+            try:
+                await register(new)
+                await settings.async_save({"visible": new})
+            except Exception:
+                frontend.async_remove_panel(
+                    hass, "garden-lighting", warn_if_unknown=False
+                )
+                await register(visible)
+                raise
+            visible = new
+
+    async def control(call):
+        manager = hass.data[DOMAIN].get(call.data["entry_id"])
+        if not manager:
+            raise HomeAssistantError("Unknown GLM entry")
+        try:
+            if call.service == "retry_light":
+                await manager.run("retry", call.data["light"])
+            else:
+                selection = {
+                    k: call.data[k]
+                    for k in ("light", "zone", "group")
+                    if k in call.data
+                }
+                await manager.run("targets", selection, call.data.get("brightness"))
+        except (ValueError, KeyError) as err:
+            raise HomeAssistantError(str(err)) from err
 
     async def activate(call):
         managers = hass.data[DOMAIN]
@@ -60,6 +109,37 @@ async def async_setup(hass, config):
             }
         ),
     )
+    async_register_admin_service(
+        hass,
+        DOMAIN,
+        "set_panel_visible",
+        visibility,
+        schema=vol.Schema({vol.Required("visible"): vol.Boolean()}),
+    )
+    async_register_admin_service(
+        hass,
+        DOMAIN,
+        "set_light",
+        control,
+        schema=vol.Schema(
+            {
+                vol.Required("entry_id"): str,
+                vol.Optional("light"): cv.entity_id,
+                vol.Optional("zone"): str,
+                vol.Optional("group"): str,
+                vol.Optional("brightness"): vol.All(int, vol.Range(min=0, max=100)),
+            }
+        ),
+    )
+    async_register_admin_service(
+        hass,
+        DOMAIN,
+        "retry_light",
+        control,
+        schema=vol.Schema(
+            {vol.Required("entry_id"): str, vol.Required("light"): cv.entity_id}
+        ),
+    )
     return True
 
 
@@ -68,7 +148,7 @@ async def async_setup(hass, config):
         vol.Required("type"): "garden_lighting_manager/control",
         vol.Optional("entry"): str,
         vol.Optional("op", default="read"): vol.In(
-            ["read", "preview", "save", "manual", "session", "mode"]
+            ["read", "preview", "save", "manual", "session", "mode", "retry"]
         ),
         vol.Optional("key"): vol.Any(str, int),
         vol.Optional("value"): vol.Any(dict, bool, int, float, None),
@@ -120,6 +200,27 @@ async def async_setup_entry(hass, entry):
     await manager.load()
     hass.data[DOMAIN][entry.entry_id] = manager
     try:
+        last = None
+
+        def alert():
+            nonlocal last
+            incidents = manager.incidents()
+            if incidents == last:
+                return
+            ident = DOMAIN + "_" + entry.entry_id
+            if incidents:
+                persistent_notification.async_create(
+                    hass,
+                    "\n\n".join(incidents)
+                    + "\n\n[Diagnóstico](/garden-lighting?section=log)",
+                    "GLM · " + entry.title,
+                    ident,
+                )
+            else:
+                persistent_notification.async_dismiss(hass, ident)
+            last = incidents
+
+        manager.listeners.add(alert)
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
         entry.async_on_unload(
             async_track_time_interval(hass, manager.watchdog, timedelta(seconds=10))
@@ -145,4 +246,5 @@ async def async_unload_entry(hass, entry):
 
 
 async def async_remove_entry(hass, entry):
+    persistent_notification.async_dismiss(hass, DOMAIN + "_" + entry.entry_id)
     await Manager(hass, entry).store.async_remove()

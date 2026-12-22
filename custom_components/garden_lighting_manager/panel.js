@@ -3,7 +3,18 @@ class GardenPanel extends HTMLElement {
   constructor() {
     super();
     this.root = this.attachShadow({ mode: "open" });
-    this.page = "summary";
+    const section = new URLSearchParams(location.search).get("section");
+    this.page = [
+      "lights",
+      "collections",
+      "profiles",
+      "matrix",
+      "log",
+      "effects",
+      "backup",
+    ].includes(section)
+      ? section
+      : "summary";
     this.drafts = new WeakSet();
     this.busy = false;
     this.dirty = false;
@@ -1154,6 +1165,13 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           local_sync: "Sincronización local",
           error: "Error",
           disabled: "Desactivada",
+          confirmed: "Objetivo alcanzado",
+          pending: "Pendiente de confirmación",
+          transition: "En transición",
+          retrying: "Reintentando",
+          failed: "Sin confirmación",
+          unconfirmed: "El brillo no coincide",
+          bridge_error: "Error del adaptador REST",
         }[name] || name,
         name,
       );
@@ -1825,6 +1843,13 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
               }) +
               (r.next_level == null ? "" : " · " + r.next_level + " %"),
           );
+        if (r.delivery && r.gate === "ready")
+          this.node(
+            box,
+            "small",
+            translate(r.phase),
+            r.phase === "failed" ? "warn" : "muted",
+          );
         const controls = this.node(box, "div", null, "controls");
         for (const [label, v] of [
           [t("Encender", "On"), cfg.lights[k].manual],
@@ -2063,7 +2088,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           head,
           "span",
           [
-            translate(r.gate),
+            translate(r.phase || r.gate),
             cfg.effects[r.source]?.name || translate(r.source),
           ]
             .filter(Boolean)
@@ -2087,6 +2112,46 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         row(t("Entidad", "Entity"), k);
         row(t("Estado", "State"), translate(r.gate));
         row(t("Autoridad", "Guard"), r.authority);
+        if (r.delivery) {
+          const d = r.delivery;
+          const stamp = (x) =>
+            x
+              ? new Date(x * 1000).toLocaleString(this.h.language, {
+                  timeZone: this.h.config?.time_zone,
+                })
+              : "—";
+          row(t("Seguimiento", "Delivery"), translate(d.phase));
+          if (d.sent) {
+            row(
+              t("Última orden", "Last command"),
+              d.target + " % · " + stamp(d.sent),
+            );
+            row(t("Intentos", "Attempts"), d.attempts);
+            row(t("Confirmación en HA", "HA confirmation"), stamp(d.confirmed));
+            if (d.next)
+              row(t("Próxima comprobación", "Next check"), stamp(d.next));
+            if (d.error)
+              row(t("Último error", "Last error"), translate(d.error));
+          }
+          if (d.phase === "failed" && !this.dirty)
+            this.button(
+              box,
+              t("Reintentar objetivo vigente", "Retry current target"),
+              () => {
+                if (
+                  confirm(
+                    t(
+                      "¿Recalcular y reintentar el control real de ",
+                      "Recalculate and retry live control for ",
+                    ) +
+                      friendly(k) +
+                      "?",
+                  )
+                )
+                  this.request("retry", k);
+              },
+            );
+        }
         row(
           t("Origen", "Source"),
           cfg.effects[r.source]?.name || translate(r.source),
@@ -2132,7 +2197,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
             " · " +
             (cfg.effects[event.source]?.name || translate(event.source)) +
             " · " +
-            translate(event.gate) +
+            translate(event.phase || event.gate) +
             " · " +
             (event.level ?? "—"),
         );
@@ -2289,6 +2354,47 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         remove(advanced, cfg.lights, k);
       }
       update();
+      const delivery = this.card(
+        main,
+        t("Confirmación y avisos", "Confirmation and alerts"),
+      );
+      const defaults = { retries: 3, delay: 5, alerts: true };
+      const policy = { ...defaults, ...cfg.delivery };
+      const original = cfg.delivery;
+      const sync = () => {
+        if (
+          !original &&
+          Object.keys(defaults).every((k) => defaults[k] === policy[k])
+        )
+          delete cfg.delivery;
+        else cfg.delivery = { ...policy };
+        this.updateDraft();
+      };
+      for (const [key, label, min, max] of [
+        ["retries", t("Reintentos", "Retries"), 0, 5],
+        ["delay", t("Espera inicial (s)", "Initial wait (s)"), 2, 60],
+      ]) {
+        const field = this.field(delivery, policy, key, label, null, sync);
+        field.min = min;
+        field.max = max;
+        field.step = 1;
+      }
+      this.field(
+        delivery,
+        policy,
+        "alerts",
+        t("Avisos persistentes", "Persistent alerts"),
+        null,
+        sync,
+      );
+      this.node(
+        delivery,
+        "p",
+        t(
+          "La espera comienza tras la transición y se duplica con cada reintento. Con 0 solo se envía la orden inicial.",
+          "The wait starts after the fade and doubles on each retry. Set 0 for one initial command only.",
+        ),
+      );
     }
     if (this.page === "profiles") {
       this.button(main, t("＋ Perfil", "＋ Profile"), () => {

@@ -72,6 +72,12 @@ class LightsOn(SensorEntity):
     def extra_state_attributes(self):
         status = self.manager.status
         return dict(
+            entry_id=self.manager.entry.entry_id,
+            mode=self.manager.mode,
+            zones={k: v["name"] for k, v in self.manager.cfg.get("zones", {}).items()},
+            groups={
+                k: v["name"] for k, v in self.manager.cfg.get("groups", {}).items()
+            },
             monitored=len(status),
             unknown_or_unavailable=[
                 k for k, v in status.items() if v["actual"] is None

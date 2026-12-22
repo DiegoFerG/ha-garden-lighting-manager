@@ -37,6 +37,7 @@ class Manager:
         self.agenda = Agenda()
         self.log = deque(maxlen=150)
         self.sent = {}
+        self.delivery = {}
         self.ack = {}
         self.unsubscribe = self.cancel = None
         self.stopped = False
@@ -100,6 +101,36 @@ class Manager:
             + len(self.agenda.failed)
             + int(not self.healthy)
         )
+
+    def incidents(self):
+        if not self.cfg.get("delivery", {}).get("alerts", True):
+            return []
+        issues = [] if self.healthy else ["Motor sin ciclo válido reciente"]
+        issues.extend(
+            "Calendario no disponible · " + k for k in sorted(self.agenda.failed)
+        )
+        if self.mode == "control":
+            for k, r in self.status.items():
+                if not self.cfg["lights"].get(k, {}).get("live"):
+                    continue
+                if r.get("phase") == "failed":
+                    issues.append(
+                        k
+                        + " · Sin confirmación tras "
+                        + str(r["delivery"]["attempts"])
+                        + " intentos"
+                    )
+                elif r.get("gate") in (
+                    "unavailable",
+                    "missing_bridge",
+                    "not_dimmable",
+                    "duplicate_owner",
+                ) or (
+                    r.get("gate") == "blocked"
+                    and r.get("authority") in (None, "unknown", "unavailable")
+                ):
+                    issues.append(k + " · " + r["gate"])
+        return issues
 
     def diagnostics(self):
         return dict(
@@ -227,7 +258,11 @@ class Manager:
             return None
         if s.state == "off":
             return 0
-        return max(1, round((s.attributes.get("brightness") or 255) * 100 / 255))
+        raw = s.attributes.get("brightness")
+        modes = set(s.attributes.get("supported_color_modes") or [])
+        if raw is None:
+            return 100 if not modes or modes == {"onoff"} else None
+        return max(1, round(raw * 100 / 255)) if engine.number(raw, 0, 255) else None
 
     @callback
     def changed(self, event):
@@ -429,15 +464,32 @@ class Manager:
                     )
                 except (TypeError, ValueError, OverflowError, OSError):
                     problems[k] = "local_sync"
-            if op == "manual":
-                l = cfg["lights"][key]
-                state.setdefault("ordered", {})[key] = ts
-                end = expiry(value, now, calendars.get(l["profile"], []), self.location)
-                if not l["enabled"] or not l["profile"]:
-                    if value is not None:
-                        hold[key] = value
-                    value = None
-                engine.manual(state, key, value, end)
+            if op == "retry":
+                engine.check(
+                    key in cfg["lights"]
+                    and self.mode == "control"
+                    and cfg["lights"][key]["live"]
+                    and self.delivery.get(key, {}).get("phase") == "failed",
+                    "No failed command",
+                )
+                self.sent.pop(key, None)
+            if op in ("manual", "targets"):
+                targets = [key] if op == "manual" else engine.targets(cfg, key)
+                engine.check(
+                    value is None or engine.number(value, 0, 100), "Invalid level"
+                )
+                for ident in targets:
+                    l = cfg["lights"][ident]
+                    state.setdefault("ordered", {})[ident] = ts
+                    end = expiry(
+                        value, now, calendars.get(l["profile"], []), self.location
+                    )
+                    manual = value
+                    if not l["enabled"] or not l["profile"]:
+                        if value is not None:
+                            hold[ident] = value
+                        manual = None
+                    engine.manual(state, ident, manual, end)
             if op == "save":
                 for k, l in cfg["lights"].items():
                     if l["live"] and not self.cfg["lights"].get(k, {}).get("live"):
@@ -508,6 +560,13 @@ class Manager:
             self.reports = reports
             for group in ("sessions", "manual"):
                 due.extend(s["end"] for s in state[group].values() if s["end"] > ts)
+            policy = cfg.get("delivery", {})
+            retries = policy.get("retries", 3)
+            delay = policy.get("delay", 5)
+            wake = []
+            for removed in self.delivery.keys() - cfg["lights"].keys():
+                self.delivery.pop(removed)
+                self.ack.pop(removed, None)
             previous = self.status
             self.status = {}
             self.faults.intersection_update(cfg["lights"])
@@ -545,11 +604,19 @@ class Manager:
                 ):
                     mode = "missing_bridge"
                 result["gate"] = mode
+                report = self.delivery[k] = self.delivery.get(
+                    k, dict(attempts=0)
+                ).copy()
+                result["delivery"] = report
                 if mode != "ready":
+                    report.update(phase=mode, next=None)
+                    self.faults.discard(k)
                     self.sent.pop(k, None)
                     self.ack.pop(k, None)
                     continue
                 target = result["level"]
+                if target is not None:
+                    target = max(1, round(target)) if target else 0
                 bridge = l.get("bridge")
                 deadline = result["arrival_end"]
                 signature = (
@@ -561,10 +628,40 @@ class Manager:
                     result["transition"],
                 )
                 arm = bridge and self.ack.get(k) != signature
-                if target is None or (actual == target and not arm):
-                    if target is not None and self.sent.get(k, (None,))[0] != signature:
-                        self.sent.pop(k, None)
+                prior = self.sent.get(k)
+                reversing = prior and prior[0][0] != target and ts < prior[1]
+                if target is None or (actual == target and not arm and not reversing):
+                    last = self.sent.pop(k, None)
+                    if last and last[0] == signature and target is not None:
+                        report.update(confirmed=ts, error=None)
+                    report.update(
+                        phase="confirmed" if target is not None else "no_target",
+                        next=None,
+                    )
                     continue
+                last, until = self.sent.get(k, (None, 0))
+                if last == signature:
+                    if ts < until:
+                        report["phase"] = (
+                            "pending"
+                            if report.get("error")
+                            else "transition"
+                            if ts < report["fade_end"]
+                            else "pending"
+                        )
+                        wake.append(until)
+                        if ts < report["fade_end"]:
+                            wake.append(report["fade_end"])
+                        continue
+                    report["error"] = report.get("error") or "unconfirmed"
+                    if report["attempts"] > retries:
+                        report.update(phase="failed", next=None)
+                        self.faults.add(k)
+                        continue
+                else:
+                    report.update(attempts=0, error=None)
+                    self.faults.discard(k)
+                report.update(phase="recalculating", next=None)
                 if self.stopped:
                     return
                 if min(due) <= dt_util.now().timestamp():
@@ -573,20 +670,39 @@ class Manager:
                 if not self.hass.is_running:
                     result["gate"] = "starting"
                     continue
-                last, until = self.sent.get(k, (None, 0))
-                if last == signature and ts < until:
-                    continue
                 params = {"entity_id": k}
                 entity = self.hass.states.get(k)
                 colors = entity.attributes.get("supported_color_modes", [])
                 if target and target < 100 and set(colors or []) == {"onoff"}:
+                    report.update(phase="not_dimmable", next=None)
                     result["gate"] = "not_dimmable"
                     continue
                 if target and set(colors or []) != {"onoff"}:
                     params["brightness_pct"] = round(target)
                 if entity.attributes.get("supported_features", 0) & 32:
                     params["transition"] = result["transition"]
-                self.sent[k] = (signature, ts + max(5, result["transition"] + 2))
+                sent = dt_util.now().timestamp()
+                fade_end = sent + (
+                    result["transition"] if bridge or "transition" in params else 0
+                )
+                until = fade_end + delay * 2 ** report["attempts"]
+                report.update(
+                    attempts=report["attempts"] + 1,
+                    sent=sent,
+                    target=target,
+                    fade_end=fade_end,
+                    confirmed=None,
+                    error=None,
+                    next=until,
+                    phase="retrying"
+                    if last == signature
+                    else ("transition" if fade_end > sent else "pending"),
+                )
+                self.ack.pop(k, None)
+                self.sent[k] = (signature, until)
+                wake.append(until)
+                if sent < fade_end:
+                    wake.append(fade_end)
                 try:
                     async with asyncio.timeout(10):
                         if bridge:
@@ -606,6 +722,7 @@ class Manager:
                                 return_response=True,
                             )
                             if not reply or reply.get("status") != 200:
+                                report.update(error="bridge_error", phase="pending")
                                 result["gate"] = "local_sync"
                                 self.faults.add(k)
                                 self.ack.pop(k, None)
@@ -620,7 +737,8 @@ class Manager:
                             blocking=True,
                         )
                         self.faults.discard(k)
-                except Exception:
+                except Exception as err:
+                    report.update(error=type(err).__name__, phase="pending")
                     self.faults.add(k)
                     result["gate"] = "error"
                     _LOGGER.exception("Unable to set %s", k)
@@ -629,10 +747,11 @@ class Manager:
             if self.cancel:
                 self.cancel()
             self.cancel = async_track_point_in_utc_time(
-                self.hass, self.tick, dt_util.utc_from_timestamp(min(due))
+                self.hass, self.tick, dt_util.utc_from_timestamp(min(due + wake))
             )
             for k, r in self.status.items():
-                fields = ("source", "gate", "level")
+                r["phase"] = r["delivery"].get("phase", r["gate"])
+                fields = ("source", "gate", "level", "phase")
                 if any(r[x] != previous.get(k, {}).get(x) for x in fields):
                     self.log.append(dict(at=ts, light=k, **{x: r[x] for x in fields}))
             for k, r in self.status.items():

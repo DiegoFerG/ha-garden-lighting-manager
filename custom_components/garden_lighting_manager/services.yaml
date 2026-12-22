@@ -17,3 +17,57 @@ set_effect:
       required: true
       selector:
         boolean:
+
+set_light:
+  name: Control GLM lights
+  description: Choose a light or a zone and/or group. Omit brightness to resume automatic control.
+  fields:
+    entry_id:
+      name: GLM entry ID
+      required: true
+      selector:
+        text:
+    light:
+      name: Light
+      selector:
+        entity:
+          domain: light
+    zone:
+      name: GLM zone ID
+      selector:
+        text:
+    group:
+      name: GLM group ID
+      selector:
+        text:
+    brightness:
+      name: Brightness
+      selector:
+        number:
+          min: 0
+          max: 100
+          unit_of_measurement: "%"
+retry_light:
+  name: Retry a failed GLM light
+  description: Recalculate the current target and check permissions before starting a new attempt.
+  fields:
+    entry_id:
+      name: GLM entry ID
+      required: true
+      selector:
+        text:
+    light:
+      name: Light
+      required: true
+      selector:
+        entity:
+          domain: light
+set_panel_visible:
+  name: Show or hide GLM
+  description: Change sidebar visibility for all GLM installations. The admin URL stays available.
+  fields:
+    visible:
+      name: Visible
+      required: true
+      selector:
+        boolean:
