@@ -107,6 +107,19 @@ async function test() {
   assert.equal(overviewViewport.contains(title), false);
   assert(overviewViewport.querySelector(".page-content"));
   viewport().scrollTop = 310;
+  app.narrow = true;
+  const menu = root.querySelector("header .sidebar-toggle");
+  assert.match(menu.getAttribute("aria-label"), /Home Assistant/);
+  let toggles = 0;
+  win.document.addEventListener("hass-toggle-menu", (ev) => {
+    assert(ev.composed);
+    toggles++;
+  });
+  menu.click();
+  assert.equal(toggles, 1);
+  assert.equal(viewport().scrollTop, 310);
+  assert.equal(app.dirty, false);
+  app.narrow = false;
   root.querySelector(".actions button").click();
   await wait();
   assert.equal(messages.at(-1).op, "session");
@@ -121,6 +134,7 @@ async function test() {
   assert.equal(root.querySelector("header h2"), title);
   assert.equal(root.querySelector("header nav"), nav);
   assert.equal(nav.scrollLeft, 75);
+  assert.equal(root.querySelector(".sidebar-toggle"), menu);
   assert.equal(viewport(), overviewViewport);
   assert.equal(viewport().scrollTop, 310);
   click("Diagnóstico");

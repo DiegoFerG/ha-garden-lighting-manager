@@ -8,7 +8,22 @@ class GardenPanel extends HTMLElement {
     this.busy = false;
     this.dirty = false;
   }
+  set narrow(value) {
+    this.toggleAttribute("narrow", Boolean(value));
+  }
+  get narrow() {
+    return this.hasAttribute("narrow");
+  }
   set hass(value) {
+    this.toggleAttribute(
+      "sidebar-hidden",
+      value.dockedSidebar === "always_hidden",
+    );
+    this.toggleAttribute(
+      "no-menu",
+      value.kioskMode === true ||
+        value.config?.auth?.external?.config?.hasSidebar === true,
+    );
     // Native controls (date pickers and menus) also follow the HA mode.
     const dark = value.themes?.darkMode;
     const scheme = dark == null ? "" : dark ? "dark" : "light";
@@ -738,7 +753,14 @@ td:first-child{position:sticky;left:0;background:var(--glm-card);z-index:1;max-w
  :host{container-type:inline-size;}
 header{margin-bottom:0}
 .page-content{padding-top:12px}
-header h2{flex:1 1 100%;margin:0;font-size:clamp(20px,3cqw,26px)}
+.panel-title{display:flex;align-items:center;flex:1 1 100%;min-width:0}
+.sidebar-toggle{display:none;align-items:center;justify-content:center;flex:none;width:48px;height:48px;margin:0 6px 0 -6px;padding:0;border:0;border-radius:50%;background:transparent}
+.sidebar-toggle:hover{background:var(--glm-soft)}
+.sidebar-toggle::before{content:"";width:20px;height:2px;background:currentColor;box-shadow:0 -6px currentColor,0 6px currentColor}
+:host([narrow]) .sidebar-toggle,:host([sidebar-hidden]) .sidebar-toggle{display:inline-flex}
+@media(max-width:870px){.sidebar-toggle{display:inline-flex}}
+:host([no-menu]) .sidebar-toggle{display:none}
+header h2{flex:1;min-width:0;margin:0;font-size:clamp(20px,3cqw,26px)}
 
 .page-content{overflow-anchor:none}
 main{overflow-wrap:anywhere}
@@ -793,7 +815,26 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
     );
     const main = this.node(this.root, "main");
     const header = this.node(main, "header");
-    this.node(header, "h2", "Garden Lighting Manager");
+    const titleBar = this.node(header, "div", null, "panel-title");
+    const menu = this.button(
+      titleBar,
+      null,
+      () => {
+        this.dispatchEvent(
+          new CustomEvent("hass-toggle-menu", {
+            bubbles: true,
+            composed: true,
+          }),
+        );
+      },
+      "sidebar-toggle",
+    );
+    menu.type = "button";
+    menu.setAttribute(
+      "aria-label",
+      t("Abrir menú de Home Assistant", "Open Home Assistant menu"),
+    );
+    this.node(titleBar, "h2", "Garden Lighting Manager");
     const viewport = this.node(main, "div", null, "viewport");
     const content = this.node(viewport, "div", null, "page-content");
     if (!cfg) {

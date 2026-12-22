@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.5
+
+Open the Home Assistant sidebar from the fixed GLM header on mobile and when the sidebar is hidden.
+
 ## 0.11.4
 
 Use Home Assistant theme colors for panel navigation, actions, brightness bars, inputs, toggles, warning banners and backups. Follow light and dark mode for native controls.
