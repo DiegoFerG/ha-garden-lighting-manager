@@ -100,8 +100,10 @@ async function test() {
     assert.equal(root.querySelector("header h2"), title);
   }
   assert.equal(title.textContent, "Garden Lighting Manager");
-  const nav = root.querySelector("header nav");
+  const nav = root.querySelector("nav");
   assert.equal(app.page, "summary");
+  assert.equal(nav.querySelectorAll("ha-icon").length, 7);
+  assert(root.querySelector("footer").hidden);
   assert.equal(nav.firstElementChild.textContent, "Luces");
   assert(!nav.textContent.includes("Estado"));
   const more = root.querySelector(".more-button");
@@ -148,19 +150,23 @@ async function test() {
   poll();
   await wait();
   assert.equal(root.querySelector("header h2"), title);
-  assert.equal(root.querySelector("header nav"), nav);
+  assert.equal(root.querySelector("nav"), nav);
   assert.equal(nav.scrollLeft, 75);
   assert.equal(root.querySelector(".sidebar-toggle"), menu);
   assert.equal(viewport(), overviewViewport);
   assert.equal(viewport().scrollTop, 310);
+  root.querySelector(".back-button")?.click();
   click("Diagnóstico");
   assert.equal(viewport().scrollTop, 0);
   assert.equal(root.querySelector("header h2").textContent, "Diagnóstico");
   assert(!root.querySelector(".sidebar-toggle"));
+  assert(!root.querySelector("nav, .more-button"));
+  assert(root.querySelector("footer").hidden);
   root.querySelector(".back-button").click();
   assert.equal(app.page, "summary");
   assert.equal(viewport().scrollTop, 310);
   assert(root.querySelector(".more-button"));
+  root.querySelector(".back-button")?.click();
   click("Diagnóstico");
   const diagnosticHeader = root.querySelector("header");
   assert.match(root.textContent, /Observación/);
@@ -200,6 +206,7 @@ async function test() {
   poll();
   assert.equal(app.busy, false);
   app.dirty = false;
+  root.querySelector(".back-button")?.click();
   click("Asignaciones");
   assert(root.querySelector(".matrix th"));
   assert(root.querySelector("table"));
@@ -214,6 +221,7 @@ async function test() {
     choice.dispatchEvent(new win.Event("input"));
     assert.equal(app.data.cfg.effects.arrival.targets["light.demo"], expected);
   }
+  root.querySelector(".back-button")?.click();
   click("Perfiles");
   assert.equal(root.querySelector("svg"), null);
   click("＋ Escena");
@@ -224,6 +232,7 @@ async function test() {
   const active = () => root.querySelector(".schedule[open]");
   assert.equal(active().querySelector(".plan-name"), root.activeElement);
   assert.notEqual(variant.rules[0].overrides, profile.rules[0].overrides);
+  assert(!root.querySelector("footer").hidden);
   click("Guardar");
   assert.equal(app.page, "profiles");
   for (const day of ["Viernes", "Sábado"])
@@ -286,6 +295,7 @@ async function test() {
   click("Eliminar programación");
   click("Eliminar programación");
   assert.equal(profile.variants.length, 0);
+  root.querySelector(".back-button")?.click();
   click("Acciones");
   click("+ Nueva acción");
   root.querySelector(".actions button").click();
@@ -345,6 +355,7 @@ async function test() {
     root.querySelector(".effect[open] summary").textContent,
     /Cinema \(2\)/,
   );
+  root.querySelector(".back-button")?.click();
   click("Zonas y grupos");
   const cfg = app.data.cfg;
   for (const [button, name] of [
@@ -366,6 +377,7 @@ async function test() {
   profileSelect.dispatchEvent(new win.Event("input"));
   click("Aplicar perfil");
   assert.equal(cfg.lights["light.demo"].profile, "demo");
+  root.querySelector(".back-button")?.click();
   click("Acciones");
   const mode = root.querySelector('option[value="scope"]').parentElement;
   mode.value = "scope";
@@ -378,9 +390,12 @@ async function test() {
       (e) => e.scope?.zones.length === 1 && e.scope.groups.length === 1,
     ),
   );
+  root.querySelector(".back-button")?.click();
   click("Zonas y grupos");
   assert.match(root.textContent, /desvincula/);
+  root.querySelector(".back-button")?.click();
   click("Luces");
+  assert(!root.querySelector("footer").hidden);
   click("Guardar");
   await wait();
   assert.equal(messages.at(-1).op, "save");
@@ -388,7 +403,16 @@ async function test() {
   app.data.cfg.lights["light.other"] = structuredClone(
     app.data.cfg.lights["light.demo"],
   );
+  root.querySelector(".back-button")?.click();
   click("Luces");
+  app.savedConfig = JSON.stringify(app.data.cfg); // Include the second fixture light.
+  const toggle = root.querySelector(".fold input[type=checkbox]");
+  const footer = root.querySelector("footer");
+  assert(footer.hidden);
+  toggle.click();
+  assert(!footer.hidden);
+  toggle.click();
+  assert(footer.hidden);
   const lightSearch = root.querySelector(".filters input");
   const shown = () => root.querySelectorAll(".fold:not([hidden])").length;
   assert.equal(shown(), 2);
@@ -400,6 +424,7 @@ async function test() {
   click("Ver todas");
   assert.equal(shown(), 2);
   assert.equal(app.dirty, false);
+  root.querySelector(".back-button")?.click();
   click("Diagnóstico");
   assert.equal(root.querySelectorAll(".fold").length, 3);
   root.querySelector(".back-button").click();
@@ -409,6 +434,7 @@ async function test() {
   click("Ver todas");
   assert.equal(root.querySelectorAll(".grid section:not([hidden])").length, 2);
   assert.equal(app.dirty, false);
+  root.querySelector(".back-button")?.click();
   click("Copias");
   const area = root.querySelector("textarea");
   const backup = JSON.parse(area.value);

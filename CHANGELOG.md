@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.3
+
+Center section shortcuts with icons on Overview only. Show Save and Discard in a persistent bottom bar only while edits are pending.
+
 ## 0.12.2
 
 Remove Overview from tabs and the overflow menu. Keep it as the initial view and return destination for the back arrow.

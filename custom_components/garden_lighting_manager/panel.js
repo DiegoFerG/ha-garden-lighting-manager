@@ -319,7 +319,6 @@ class GardenPanel extends HTMLElement {
       if (seq !== this.requestSeq) return;
       if (
         op === "read" &&
-        this.page !== "summary" &&
         this.dirty &&
         this.entry === this.data?.entry &&
         !this.discarding
@@ -336,6 +335,7 @@ class GardenPanel extends HTMLElement {
         this.data?.entry === data.entry &&
         JSON.stringify(this.data.entries) === JSON.stringify(data.entries);
       this.data = data;
+      this.savedConfig = JSON.stringify(data.cfg);
       this.entry = data.entry;
       this.dirty = false;
       if (refresh) this.refreshContent(current);
@@ -346,7 +346,17 @@ class GardenPanel extends HTMLElement {
       this.busy = --this.inflight > 0;
     }
   }
+  updateDraft() {
+    this.dirty = JSON.stringify(this.data.cfg) !== this.savedConfig;
+    const footer = this.root.querySelector("footer");
+    if (footer) footer.hidden = !this.dirty;
+  }
   notice(text) {
+    if (
+      !this.dirty &&
+      text === this.t("Cambios sin guardar", "Unsaved changes")
+    )
+      text = "";
     const target =
       this.root.querySelector("output") || this.node(this.root, "output");
     target.textContent = text;
@@ -397,7 +407,7 @@ class GardenPanel extends HTMLElement {
           : input.type === "number"
             ? input.valueAsNumber
             : input.value;
-      this.dirty = true;
+      this.updateDraft();
       this.notice(this.t("Cambios sin guardar", "Unsaved changes"));
       change?.(obj[key]);
     };
@@ -409,7 +419,7 @@ class GardenPanel extends HTMLElement {
     return box;
   }
   redraw() {
-    this.dirty = true;
+    this.updateDraft();
     this.draw();
   }
   uid() {
@@ -476,7 +486,7 @@ class GardenPanel extends HTMLElement {
       update();
     };
     const edit = () => {
-      this.dirty = true;
+      this.updateDraft();
       this.notice(t("Cambios sin guardar", "Unsaved changes"));
       render();
     };
@@ -635,7 +645,7 @@ class GardenPanel extends HTMLElement {
       "style",
       `
       :host{display:block;height:100%;min-height:0;overflow:clip;background:var(--primary-background-color);color:var(--primary-text-color);font:15px/1.5 system-ui}
-      main{display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr);height:calc(100vh - var(--glm-offset,0px));height:calc(100dvh - var(--glm-offset,0px));max-height:100%}
+      main{display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);height:calc(100vh - var(--glm-offset,0px));height:calc(100dvh - var(--glm-offset,0px));max-height:100%}
 .viewport{overflow:auto;overscroll-behavior:contain;min-height:0}
 .page-content{width:100%;max-width:1160px;margin-inline:auto;padding-inline:16px}
 .page-content{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
@@ -679,9 +689,15 @@ h2{font-size:clamp(21px,4vw,30px);letter-spacing:-.8px;line-height:1.2}
 h3{letter-spacing:-.25px}
 header{display:flex;align-items:center;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--glm-line);margin-bottom:20px}
 nav,.actions,.row,.controls{display:flex;align-items:center;gap:8px}
-nav{overflow-x:auto;flex:1 1 100%;scrollbar-width:thin;gap:3px}
-nav button{white-space:nowrap;background:transparent;border-color:transparent;flex:none}
-nav .active{background:var(--glm-soft);color:var(--glm-ink);box-shadow:inset 0 -3px var(--glm-primary)}
+nav{justify-content:center;flex-wrap:wrap;width:100%;max-width:1160px;margin:0 auto;padding:16px 16px 4px;gap:8px}
+nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;flex:1 1 112px;min-height:84px;max-width:155px;margin:0;padding:10px 4px;border-radius:16px;background:var(--glm-card);font-size:14px;line-height:1.2}
+nav ha-icon{color:var(--glm-primary);--mdc-icon-size:26px}
+nav button:hover,nav button:focus-visible{background:var(--glm-soft)}
+footer{display:flex;justify-content:flex-end;gap:10px;padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--glm-line);background:var(--glm-card)}
+footer button{margin:0;min-width:120px;min-height:46px}
+@container(max-width:890px){nav button{flex:0 0 calc(25% - 6px);max-width:180px}}
+@container(max-width:650px){nav{padding:10px 8px 0;gap:6px}nav button{flex-basis:calc(25% - 5px);min-height:76px;font-size:12px;min-width:0}footer{padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))}footer button{flex:1;min-width:0}}
+@container(max-width:360px){nav button{flex-basis:calc(33.33% - 5px)}}
 button{border-radius:11px;min-height:44px;font-weight:550;padding:10px 14px;transition:background .15s}
 button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--glm-primary);outline-offset:-2px}
 section{padding:20px;border-radius:20px;box-shadow:var(--ha-card-box-shadow,none)}
@@ -724,7 +740,7 @@ time{font-variant-numeric:tabular-nums;font-weight:600}
 .controls button{margin:0;flex:1;padding:6px 2px;font-size:14px;border:1px solid transparent;background:transparent}
 .controls button:hover{border-color:var(--glm-ink)}
 .controls button[aria-pressed=true]{background:var(--glm-card);box-shadow:0 1px 4px #0002;color:var(--glm-ink)}
-@container(max-width:650px){section{padding:15px}label{width:100%;margin:5px 0;max-width:100%}input:not([type=checkbox]),select{width:100%}nav button{padding:8px;margin:1px}.actions button{max-width:none}header label{width:auto}header button{margin:0}output{font-size:12px}nav{scroll-snap-type:x proximity}nav button{scroll-snap-align:start}}
+@container(max-width:650px){section{padding:15px}label{width:100%;margin:5px 0;max-width:100%}input:not([type=checkbox]),select{width:100%}nav button{padding:6px 2px;margin:0}.actions button{max-width:none}header label{width:auto}header button{margin:0}output{font-size:12px}nav{scroll-snap-type:x proximity}nav button{scroll-snap-align:start}}
 
 [hidden]{display:none!important}
 .rule{margin:0;padding:0}
@@ -776,7 +792,7 @@ ha-icon-button{flex:none}
 .section-menu button{display:block;width:100%;margin:0;text-align:start;border:0;background:transparent}
 .section-menu button:is(:hover,[aria-current]){background:var(--glm-soft);color:var(--glm-ink)}
 @container(max-width:870px){
-header nav{display:none}
+
 header{padding-bottom:0}
 }
 
@@ -900,7 +916,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
     );
     heading.slot = "title";
     heading.tabIndex = -1;
-    if (cfg) {
+    if (cfg && home) {
       const label = t("Más opciones", "More options");
       const more = icon(
         "actionItems",
@@ -962,14 +978,26 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           this.request();
         },
       );
-    const nav = this.node(header, "nav");
-    for (const [p, label] of Object.entries(sections)) {
-      this.button(nav, label, () => go(p), this.page === p ? "active" : "");
-    }
-    const selected = nav.querySelector(".active");
-    if (selected) {
-      selected.setAttribute("aria-current", "page");
-      nav.scrollLeft = Math.max(0, selected.offsetLeft - nav.clientWidth / 2);
+    if (home) {
+      const icons = {
+        lights: "lightbulb-outline",
+        collections: "select-group",
+        profiles: "calendar-clock-outline",
+        matrix: "table-check",
+        log: "pulse",
+        effects: "lightning-bolt-outline",
+        backup: "backup-restore",
+      };
+      const nav = this.node(viewport, "nav");
+      nav.setAttribute("aria-label", t("Secciones", "Sections"));
+      viewport.prepend(nav);
+      for (const [id, label] of Object.entries(sections)) {
+        const button = this.button(nav, null, () => go(id));
+        const icon = this.node(button, "ha-icon");
+        icon.setAttribute("icon", "mdi:" + icons[id]);
+        icon.setAttribute("aria-hidden", "true");
+        this.node(button, "span", label);
+      }
     }
     this.drawContent(content, header);
   }
@@ -978,118 +1006,114 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       data = this.data,
       cfg = data.cfg;
     if (header) {
-      if (!["summary", "log", "backup"].includes(this.page) || this.dirty) {
-        this.button(
-          header,
-          t("Guardar", "Save"),
-          () => {
-            for (const axis of ["zones", "groups"]) {
-              const names = Object.values(cfg[axis] || {}).map((x) =>
-                x.name.trim().toLowerCase(),
+      const footer = this.node(header.parentElement, "footer");
+      footer.hidden = !this.dirty;
+      this.button(footer, t("Descartar", "Discard"), () => {
+        this.discarding = true;
+        this.request();
+      });
+      this.button(
+        footer,
+        t("Guardar", "Save"),
+        () => {
+          for (const axis of ["zones", "groups"]) {
+            const names = Object.values(cfg[axis] || {}).map((x) =>
+              x.name.trim().toLowerCase(),
+            );
+            if (names.includes("") || new Set(names).size !== names.length)
+              return this.notice(
+                t(
+                  "Revisa los nombres vacíos o repetidos en Zonas y grupos.",
+                  "Check empty or duplicate names in Zones and groups.",
+                ),
               );
-              if (names.includes("") || new Set(names).size !== names.length)
-                return this.notice(
+          }
+          for (const e of Object.values(cfg.effects))
+            if (e.scope && !hasScope(e.scope))
+              return this.notice(
+                e.name +
                   t(
-                    "Revisa los nombres vacíos o repetidos en Zonas y grupos.",
-                    "Check empty or duplicate names in Zones and groups.",
+                    " · Elige al menos una zona o grupo.",
+                    " · Choose at least one zone or group.",
                   ),
-                );
-            }
-            for (const e of Object.values(cfg.effects))
-              if (e.scope && !hasScope(e.scope))
-                return this.notice(
-                  e.name +
+              );
+          for (const profile of Object.values(cfg.profiles)) {
+            const used = new Set();
+            for (const plan of profile.variants || []) {
+              if (
+                plan.mode === "combined" &&
+                !this.validCriteria(plan.criteria)
+              ) {
+                this.page = "profiles";
+                this.openPlan = plan;
+                this.draw();
+                this.notice(
+                  plan.name +
                     t(
-                      " · Elige al menos una zona o grupo.",
-                      " · Choose at least one zone or group.",
+                      " · Revisa los grupos, días, fechas y calendarios.",
+                      " · Check groups, weekdays, dates and calendars.",
                     ),
                 );
-            for (const profile of Object.values(cfg.profiles)) {
-              const used = new Set();
-              for (const plan of profile.variants || []) {
-                if (
-                  plan.mode === "combined" &&
-                  !this.validCriteria(plan.criteria)
-                ) {
-                  this.page = "profiles";
-                  this.openPlan = plan;
-                  this.draw();
-                  this.notice(
-                    plan.name +
-                      t(
-                        " · Revisa los grupos, días, fechas y calendarios.",
-                        " · Check groups, weekdays, dates and calendars.",
-                      ),
-                  );
-                  this.root
-                    .querySelector(".schedule[open] .criteria")
-                    ?.scrollIntoView?.({ block: "center" });
-                  return;
-                }
-                if (!plan.enabled) continue;
-                if (
-                  ((plan.mode || "weekly") === "weekly" &&
-                    (!plan.days.length ||
-                      plan.days.some((day) => used.has(day)))) ||
-                  (plan.mode === "calendar" && !plan.calendar) ||
-                  (plan.mode === "date" &&
-                    (!plan.start ||
-                      (!plan.annual &&
-                        plan.until &&
-                        plan.until < plan.start))) ||
-                  !plan.rules.some((r) => r.enabled !== false) ||
-                  !plan.name.trim()
-                ) {
-                  this.page = "profiles";
-                  this.openPlan = plan;
-                  this.draw();
-                  this.notice(
-                    t(
-                      "Revisa nombre, fechas, calendario y escenas de ",
-                      "Check name, dates, calendar and scenes for ",
-                    ) +
-                      profile.name +
-                      " · " +
-                      plan.name,
-                  );
-                  this.root
-                    .querySelector(".schedule[open] .plan-name")
-                    ?.focus();
-                  return;
-                }
-                if ((plan.mode || "weekly") === "weekly")
-                  plan.days.forEach((day) => used.add(day));
+                this.root
+                  .querySelector(".schedule[open] .criteria")
+                  ?.scrollIntoView?.({ block: "center" });
+                return;
               }
+              if (!plan.enabled) continue;
+              if (
+                ((plan.mode || "weekly") === "weekly" &&
+                  (!plan.days.length ||
+                    plan.days.some((day) => used.has(day)))) ||
+                (plan.mode === "calendar" && !plan.calendar) ||
+                (plan.mode === "date" &&
+                  (!plan.start ||
+                    (!plan.annual && plan.until && plan.until < plan.start))) ||
+                !plan.rules.some((r) => r.enabled !== false) ||
+                !plan.name.trim()
+              ) {
+                this.page = "profiles";
+                this.openPlan = plan;
+                this.draw();
+                this.notice(
+                  t(
+                    "Revisa nombre, fechas, calendario y escenas de ",
+                    "Check name, dates, calendar and scenes for ",
+                  ) +
+                    profile.name +
+                    " · " +
+                    plan.name,
+                );
+                this.root.querySelector(".schedule[open] .plan-name")?.focus();
+                return;
+              }
+              if ((plan.mode || "weekly") === "weekly")
+                plan.days.forEach((day) => used.add(day));
             }
-            const live = Object.keys(cfg.lights).filter(
-              (k) => cfg.lights[k].live,
-            );
-            if (
-              live.length &&
-              !confirm(
-                t(
-                  "Confirma que has revisado las automatizaciones externas. Luces autorizadas: ",
-                  "Confirm external automations have been reviewed. Authorized lights: ",
-                ) +
-                  live.join(", ") +
-                  (data.mode === "control"
-                    ? t(
-                        ". Guardar puede actuar inmediatamente.",
-                        ". Saving may act immediately.",
-                      )
-                    : ""),
-              )
+          }
+          const live = Object.keys(cfg.lights).filter(
+            (k) => cfg.lights[k].live,
+          );
+          if (
+            live.length &&
+            !confirm(
+              t(
+                "Confirma que has revisado las automatizaciones externas. Luces autorizadas: ",
+                "Confirm external automations have been reviewed. Authorized lights: ",
+              ) +
+                live.join(", ") +
+                (data.mode === "control"
+                  ? t(
+                      ". Guardar puede actuar inmediatamente.",
+                      ". Saving may act immediately.",
+                    )
+                  : ""),
             )
-              return;
-            this.request("save", data.revision, cfg);
-          },
-          "active",
-        );
-        this.button(header, t("Descartar", "Discard"), () => {
-          this.discarding = true;
-          this.request();
-        });
-      }
+          )
+            return;
+          this.request("save", data.revision, cfg);
+        },
+        "active",
+      );
       this.node(
         header,
         "output",
@@ -1485,10 +1509,10 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           base,
         );
         box.oninput = () => {
-          this.dirty = true;
-          this.notice(t("Cambios sin guardar", "Unsaved changes"));
           if (box.value === "") delete map[id];
           else map[id] = box.valueAsNumber;
+          this.updateDraft();
+          this.notice(t("Cambios sin guardar", "Unsaved changes"));
         };
       }
     };
@@ -2702,10 +2726,10 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
               input.step = "any";
               input.placeholder = placeholder;
               input.oninput = () => {
-                this.dirty = true;
-                this.notice(t("Cambios sin guardar", "Unsaved changes"));
                 if (input.value === "") delete map[key];
                 else map[key] = input.valueAsNumber;
+                this.updateDraft();
+                this.notice(t("Cambios sin guardar", "Unsaved changes"));
               };
               return input;
             };
@@ -3047,7 +3071,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           );
           e.conditions ??= { op: "and", items: [] };
           const redraw = () => {
-            this.dirty = true;
+            this.updateDraft();
             this.notice(t("Cambios sin guardar", "Unsaved changes"));
             filters.replaceChildren();
             group(filters, e.conditions);
@@ -3155,7 +3179,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
             ),
           );
           scopePicker(selector, e.scope, () => {
-            this.dirty = true;
+            this.updateDraft();
             this.notice(t("Cambios sin guardar", "Unsaved changes"));
             renderMembers();
             refresh();
@@ -3190,7 +3214,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         const list = this.node(rules, "div");
         const picker = this.node(rules, "div");
         const mark = () => {
-          this.dirty = true;
+          this.updateDraft();
           this.notice(t("Cambios sin guardar", "Unsaved changes"));
         };
         const keys = () =>

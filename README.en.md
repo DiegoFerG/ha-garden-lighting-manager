@@ -2,7 +2,7 @@
 
 [Español](README.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
-**0.12.2 preview.** A custom Home Assistant integration for time and solar profiles, temporary effects and individual light decisions. Local checks use simulated devices. Zones and groups were tested in HA in observation mode in 0.6.0. The new panel and physical controls still need field testing.
+**0.12.3 preview.** A custom Home Assistant integration for time and solar profiles, temporary effects and individual light decisions. Local checks use simulated devices. Zones and groups were tested in HA in observation mode in 0.6.0. The new panel and physical controls still need field testing.
 Overview and Diagnostics offer Observation, Control and Inhibited. New installations start in observation. Existing live installations keep control. Authorize lights individually before activating control, which can send commands immediately. External authority is optional. Dashboards can use the Mode selector (observe, control, inhibited), Healthy, Ready, Last cycle, Cycle duration and Errors.
 
 
