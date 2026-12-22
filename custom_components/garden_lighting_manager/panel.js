@@ -10,6 +10,8 @@ class GardenPanel extends HTMLElement {
   }
   set narrow(value) {
     this.toggleAttribute("narrow", Boolean(value));
+    const bar = this.root.querySelector("ha-top-app-bar-fixed");
+    if (bar) bar.toggleAttribute("narrow", this.narrow);
   }
   get narrow() {
     return this.hasAttribute("narrow");
@@ -19,6 +21,10 @@ class GardenPanel extends HTMLElement {
       "no-menu",
       value.kioskMode === true ||
         value.config?.auth?.external?.config?.hasSidebar === true,
+    );
+    this.toggleAttribute(
+      "hidden-sidebar",
+      value.dockedSidebar === "always_hidden",
     );
     // Native controls (date pickers and menus) also follow the HA mode.
     const dark = value.themes?.darkMode;
@@ -631,7 +637,7 @@ class GardenPanel extends HTMLElement {
       :host{display:block;height:100%;min-height:0;overflow:clip;background:var(--primary-background-color);color:var(--primary-text-color);font:15px/1.5 system-ui}
       main{display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr);height:calc(100vh - var(--glm-offset,0px));height:calc(100dvh - var(--glm-offset,0px));max-height:100%}
 .viewport{overflow:auto;overscroll-behavior:contain;min-height:0}
-header,.page-content{width:100%;max-width:1160px;margin-inline:auto;padding-inline:16px}
+.page-content{width:100%;max-width:1160px;margin-inline:auto;padding-inline:16px}
 .page-content{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 dialog{background:var(--glm-card);color:inherit;border:1px solid var(--glm-line);border-radius:16px;width:min(520px,85vw);max-height:70vh}
 dialog::backdrop{background:#0008}
@@ -756,27 +762,22 @@ td:first-child{position:sticky;left:0;background:var(--glm-card);z-index:1;max-w
 .blocks button:disabled{opacity:.55;cursor:default}
 .blocks [hidden]{display:none!important}
  :host{container-type:inline-size;}
-header{margin-bottom:0}
+header{margin:0;width:100%;padding:0 12px 4px}
 .page-content{padding-top:12px}
-.panel-title{display:flex;align-items:center;flex:1 1 100%;min-width:0}
-.sidebar-toggle::before{content:"";width:20px;height:2px;background:currentColor;box-shadow:0 -6px currentColor,0 6px currentColor}
-:host([no-menu]) .sidebar-toggle{display:none}
-header .panel-title{min-height:56px;background:var(--app-header-background-color,var(--primary-background-color));color:var(--app-header-text-color,var(--primary-text-color));gap:4px}
-header h2{flex:1;min-width:0;margin:0;letter-spacing:normal;font-size:clamp(17px,5cqw,20px);font-weight:500;line-height:1.2}
+header ha-top-app-bar-fixed{display:block;flex:0 0 calc(100% + 24px);margin-inline:-12px;min-width:0;height:calc(var(--header-height,56px) + var(--safe-area-inset-top,0px));color:var(--app-header-text-color,var(--primary-text-color))}
+header h2{flex:1;min-width:0;margin:0;letter-spacing:normal;font-size:clamp(16px,5cqw,20px);font-weight:500;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 header h2:focus{outline:none}
-.panel-title button{display:inline-flex;align-items:center;justify-content:center;flex:none;width:48px;height:48px;padding:0;margin:0;border:0;border-radius:50%;background:transparent}
-.panel-title button:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
-.more-button::before{content:"";width:4px;height:4px;border-radius:50%;background:currentColor;box-shadow:0 -7px currentColor,0 7px currentColor}
-.back-button{position:relative}
-.back-button::before{content:"";width:17px;height:2px;background:currentColor}
-.back-button::after{content:"";position:absolute;width:10px;height:10px;border-left:2px solid;border-bottom:2px solid;transform:translateX(-2px) rotate(45deg)}
+/* HA loads some frontend elements lazily on direct navigation. */
+header ha-top-app-bar-fixed:not(:defined){display:flex;align-items:center;padding:var(--safe-area-inset-top,0px) 4px 0;background:var(--app-header-background-color,var(--primary-background-color))}
+ha-top-app-bar-fixed:not(:defined) h2{padding-inline-start:12px}
+ha-menu-button:defined + .sidebar-toggle,:host(:not([narrow]):not([hidden-sidebar])) .sidebar-toggle,:host([no-menu]) .sidebar-toggle{display:none}
+ha-icon-button{flex:none}
 .section-menu{position:fixed;inset:auto;margin:0;padding:6px;width:min(260px,90vw);max-height:calc(100dvh - 90px);overflow:auto;box-shadow:0 6px 20px #0004}
 .section-menu button{display:block;width:100%;margin:0;text-align:start;border:0;background:transparent}
 .section-menu button:is(:hover,[aria-current]){background:var(--glm-soft);color:var(--glm-ink)}
 @container(max-width:870px){
 header nav{display:none}
-header .panel-title{margin-inline:-10px;padding-inline:4px;flex-basis:calc(100% + 20px)}
-header:has(.panel-title){padding:0 10px}
+header{padding-bottom:0}
 }
 
 .page-content{overflow-anchor:none}
@@ -806,8 +807,7 @@ label:has(.origin){min-width:135px}
 input.inherited[type=number]{border-style:dashed;border-color:var(--glm-muted);background:var(--glm-soft)}
 input.inherited::placeholder{color:var(--glm-ink);opacity:1}
 @container(max-width:650px){
-header,.page-content{padding-inline:10px}
-header{padding-block:4px;gap:4px}
+.page-content{padding-inline:10px}
 h2{font-size:21px;margin-bottom:4px}
 section,.editor{padding:10px}
 section{border-radius:14px}
@@ -832,7 +832,8 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
     );
     const main = this.node(this.root, "main");
     const header = this.node(main, "header");
-    const titleBar = this.node(header, "div", null, "panel-title");
+    const titleBar = this.node(header, "ha-top-app-bar-fixed");
+    titleBar.toggleAttribute("narrow", this.narrow);
     const sections = {
       summary: t("Estado", "Overview"),
       lights: t("Luces", "Lights"),
@@ -857,39 +858,56 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           this.overviewScroll ?? 0;
       this.root.querySelector("header h2").focus({ preventScroll: true });
     };
-    const leading = this.button(
-      titleBar,
-      null,
-      () => {
-        if (home)
-          this.dispatchEvent(
-            new CustomEvent("hass-toggle-menu", {
-              bubbles: true,
-              composed: true,
-            }),
-          );
-        else go("summary");
-      },
-      home ? "sidebar-toggle" : "back-button",
-    );
-    leading.type = "button";
-    leading.setAttribute(
-      "aria-label",
-      home
-        ? t("Abrir menú de Home Assistant", "Open Home Assistant menu")
-        : t("Volver a Estado", "Back to overview"),
-    );
+    const icon = (slot, cls, label, path, click) => {
+      const el = this.node(titleBar, "ha-icon-button", null, cls);
+      el.slot = slot;
+      el.label = label;
+      el.setAttribute("aria-label", label);
+      el.path = path;
+      el.onclick = click;
+      return el;
+    };
+    if (home) {
+      const menu = this.node(titleBar, "ha-menu-button");
+      menu.slot = "navigationIcon";
+      menu.hass = this.h;
+      if (!customElements.get("ha-menu-button"))
+        icon(
+          "navigationIcon",
+          "sidebar-toggle",
+          t("Abrir menú de Home Assistant", "Open Home Assistant menu"),
+          "M3 6H21V8H3V6M3 11H21V13H3V11M3 16H21V18H3V16",
+          () =>
+            this.dispatchEvent(
+              new CustomEvent("hass-toggle-menu", {
+                bubbles: true,
+                composed: true,
+              }),
+            ),
+        );
+    } else {
+      icon(
+        "navigationIcon",
+        "back-button",
+        t("Volver a Estado", "Back to overview"),
+        "M20 12V13H7.83L13.42 18.59L12 20L4 12L12 4L13.42 5.41L7.83 11H20V12Z",
+        () => go("summary"),
+      );
+    }
     const heading = this.node(
       titleBar,
       "h2",
       home ? "Garden Lighting Manager" : sections[this.page],
     );
+    heading.slot = "title";
     heading.tabIndex = -1;
     if (cfg) {
       const label = t("Más opciones", "More options");
-      const more = this.button(
-        titleBar,
-        null,
+      const more = icon(
+        "actionItems",
+        "more-button",
+        label,
+        "M12 16a2 2 0 1 0 0 4a2 2 0 1 0 0-4M12 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4M12 4a2 2 0 1 0 0 4a2 2 0 1 0 0-4",
         () => {
           const dialog = this.node(this.root, "dialog", null, "section-menu");
           dialog.setAttribute("aria-label", label);
@@ -914,13 +932,13 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           more.setAttribute("aria-expanded", "true");
           dialog.showModal();
         },
-        "more-button",
       );
       more.setAttribute("aria-haspopup", "dialog");
       more.setAttribute("aria-label", label);
       more.setAttribute("aria-expanded", "false");
     }
     const viewport = this.node(main, "div", null, "viewport");
+    titleBar.scrollTarget = viewport;
     const content = this.node(viewport, "div", null, "page-content");
     if (!cfg) {
       this.node(

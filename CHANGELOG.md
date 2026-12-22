@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.1
+
+Use the full-width Home Assistant top app bar and sidebar menu component. Keep section navigation and scroll restoration. Fall back to a compact layout when HA has not loaded its toolbar yet.
+
 ## 0.12.0
 
 Add persistent per-installation modes, per-light readiness checks, engine monitoring and Home Assistant entities for external dashboards. Preserve existing live installations. Inhibition stops new commands while calculations continue.

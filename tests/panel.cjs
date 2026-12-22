@@ -108,6 +108,12 @@ async function test() {
   assert(overviewViewport.querySelector(".page-content"));
   viewport().scrollTop = 310;
   app.narrow = true;
+  const bar = root.querySelector("ha-top-app-bar-fixed");
+  assert(bar.hasAttribute("narrow"));
+  assert.equal(bar.scrollTarget, viewport());
+  assert.equal(bar.querySelector("ha-menu-button").slot, "navigationIcon");
+  assert.equal(title.slot, "title");
+  assert.equal(bar.querySelector(".more-button").slot, "actionItems");
   const menu = root.querySelector("header .sidebar-toggle");
   assert.match(menu.getAttribute("aria-label"), /Home Assistant/);
   let toggles = 0;
@@ -120,6 +126,7 @@ async function test() {
   assert.equal(viewport().scrollTop, 310);
   assert.equal(app.dirty, false);
   app.narrow = false;
+  assert(!bar.hasAttribute("narrow"));
   root.querySelector(".actions button").click();
   await wait();
   assert.equal(messages.at(-1).op, "session");
