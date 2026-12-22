@@ -101,6 +101,15 @@ async function test() {
   }
   assert.equal(title.textContent, "Garden Lighting Manager");
   const nav = root.querySelector("header nav");
+  assert.equal(app.page, "summary");
+  assert.equal(nav.firstElementChild.textContent, "Luces");
+  assert(!nav.textContent.includes("Estado"));
+  const more = root.querySelector(".more-button");
+  win.HTMLDialogElement.prototype.showModal = function () {};
+  more.click();
+  const sections = root.querySelector(".section-menu");
+  assert.equal(sections.textContent, nav.textContent);
+  sections.onclose();
   nav.scrollLeft = 75;
   const viewport = () => root.querySelector("main > .viewport");
   const overviewViewport = viewport();
@@ -393,7 +402,7 @@ async function test() {
   assert.equal(app.dirty, false);
   click("Diagnóstico");
   assert.equal(root.querySelectorAll(".fold").length, 3);
-  click("Estado");
+  root.querySelector(".back-button").click();
   click("Piscina");
   click("Grupo 2");
   assert.equal(root.querySelectorAll(".grid section:not([hidden])").length, 1);

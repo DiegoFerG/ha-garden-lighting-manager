@@ -835,7 +835,6 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
     const titleBar = this.node(header, "ha-top-app-bar-fixed");
     titleBar.toggleAttribute("narrow", this.narrow);
     const sections = {
-      summary: t("Estado", "Overview"),
       lights: t("Luces", "Lights"),
       collections: t("Zonas y grupos", "Zones and groups"),
       profiles: t("Perfiles", "Profiles"),
