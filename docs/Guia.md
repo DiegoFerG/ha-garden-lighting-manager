@@ -40,10 +40,24 @@ Usa `active: false` para cancelar. Un ON repetido no reinicia la cuenta atrás. 
 
 Descarga la configuración antes de editar. La copia contiene asignaciones e identificadores privados, sin las sesiones operativas. Pega el JSON en Copias y previsualiza para cargar un borrador con todos los controles reales desmarcados. Revisa y guarda. Para borrar un perfil en uso, reasigna primero las luces. Si otra pestaña guardó antes, descarta el borrador y vuelve a leer los datos. La configuración y el estado operativo se guardan mediante Store de HA. Eliminar la entrada elimina sus datos guardados.
 
+## Modo general y paneles externos
+
+Cada instalación guarda su modo al reiniciar. Las nuevas empiezan en Observación. Al actualizar desde una versión sin selector, si alguna luz ya tenía permiso real se conserva Control. El respaldo externo es opcional.
+
+- **Observación** (`observe`) calcula objetivos y simula acciones.
+- **Control** (`control`) permite enviar órdenes solo a luces autorizadas. Para añadir permisos pasa antes a Observación o Inhibido. Al activar Control se vuelven a comprobar las luces y se eliminan las anulaciones simuladas sin contacto físico.
+- **Inhibido** (`inhibited`) suspende nuevas órdenes y mantiene los cálculos y temporizadores. Una orden ya enviada puede terminar. Inhibir no apaga las luces ni transfiere el control al respaldo.
+
+En otro panel añade el selector **GLM … Mode** y los sensores de la misma instalación mediante el selector de entidades de Home Assistant. Usa los identificadores asignados en tu instalación. El selector puede activar Control sin la confirmación visual de GLM. Limita el acceso a usuarios de confianza.
+
+**Healthy** indica que el último ciclo terminó correctamente hace menos de 90 segundos. La supervisión comprueba el motor cada 10 segundos mientras HA funciona. No sustituye a una supervisión independiente si cae HA. **Last cycle** y **Cycle duration** muestran la hora y duración en milisegundos. **Errors** suma luces con incidencias, calendarios fallidos y un punto si el motor no está sano.
+
+**Ready** indica si se cumplen las condiciones para entrar en Control. Requiere un motor sano, al menos una luz autorizada, todas las autorizadas preparadas y ninguna sesión activa. Es normal que esté apagado durante una acción. Comprueba en Diagnóstico los motivos por luz y revisa manualmente las automatizaciones externas. GLM no puede garantizar que otro sistema no escriba sobre la misma luz.
+
 ## Control real y reversión
 
 1. Prueba en observación y compara el programa con la instalación existente. Los botones simulan cambios de objetivo sin modificar la intensidad real. Cancela todas las sesiones antes de habilitar una luz.
 2. Si el dispositivo tiene controlador externo, configura la entidad de autoridad y el estado exacto que indica permiso para HA. Sin entidad configurada no se aplica bloqueo externo. Desconocido, no disponible o discrepancia respecto al estado exigido bloquean las órdenes. No uses un sensor de autoridad que indique HA mientras falte información de respaldo.
 3. Retira esa luz de las escrituras de automatizaciones anteriores antes de habilitarla en GLM. Conserva los enclavamientos físicos y la supervisión de comunicaciones independientes. Cambiar de perfil no altera el respaldo.
-4. Habilita solo una luz de prueba. Guardar puede actuar inmediatamente. Observa manual, Auto, cambio de escena, horario nocturno, llegada, cancelación, pérdida de autoridad y retorno. Un cambio directo desde la tarjeta nativa de la luz puede ser corregido en el siguiente recálculo. Usa los controles de GLM para anulaciones duraderas.
-5. Para volver atrás, termina las sesiones, revisa el estado físico, desmarca el control real y guarda antes de recuperar la automatización anterior. No retires la integración con una sesión activa. Un fallo del componente por sí solo no garantiza que otro controlador detecte la caída.
+4. En Observación autoriza una única luz de prueba, guarda y revisa Diagnóstico. Activar Control puede enviar órdenes inmediatamente. Observa manual, Auto, cambio de escena, horario nocturno, llegada, cancelación, pérdida de autoridad y retorno. Un cambio directo desde la tarjeta nativa de la luz puede ser corregido en el siguiente recálculo. Usa los controles de GLM para anulaciones duraderas.
+5. Para volver atrás, selecciona Inhibido, termina las sesiones, revisa el estado físico, desmarca el control real y guarda antes de recuperar la automatización anterior. No retires la integración con una sesión activa. Un fallo del componente por sí solo no garantiza que otro controlador detecte la caída.

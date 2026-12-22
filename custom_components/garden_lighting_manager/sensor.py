@@ -1,13 +1,47 @@
 """Public summary and per-light decisions."""
 
-from homeassistant.components.sensor import SensorEntity
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.core import callback
 
+from .manager_entity import ManagerEntity
 from .runtime import DOMAIN
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities([LightsOn(hass.data[DOMAIN][entry.entry_id])])
+    m = hass.data[DOMAIN][entry.entry_id]
+    async_add_entities(
+        [
+            LightsOn(m),
+            LastCycle(m, "last_cycle", "Last cycle"),
+            Duration(m, "cycle_duration", "Cycle duration"),
+            Errors(m, "errors", "Errors"),
+        ]
+    )
+
+
+class LastCycle(ManagerEntity, SensorEntity):
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    @property
+    def native_value(self):
+        return self.manager.last_cycle
+
+
+class Duration(ManagerEntity, SensorEntity):
+    _attr_native_unit_of_measurement = "ms"
+    _attr_icon = "mdi:timer-outline"
+
+    @property
+    def native_value(self):
+        return self.manager.duration
+
+
+class Errors(ManagerEntity, SensorEntity):
+    _attr_icon = "mdi:alert-circle-outline"
+
+    @property
+    def native_value(self):
+        return self.manager.errors
 
 
 class LightsOn(SensorEntity):

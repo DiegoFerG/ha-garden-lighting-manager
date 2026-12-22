@@ -402,6 +402,42 @@ async function test() {
   assert.equal(app.data.cfg.lights["light.demo"].live, false);
   assert.equal(Object.values(app.data.cfg.zones)[0].name, "Piscina");
   assert.equal(messages.length, 6);
+  const monitor = win.document.createElement("glm-panel");
+  const sample = structuredClone(data);
+  sample.mode = "observe";
+  sample.health = { healthy: true, ready: false, errors: 0, duration: 3 };
+  sample.status["light.demo"].checks = {
+    ready: true,
+    reasons: [],
+    limits: [1, 100],
+    permitted: false,
+    scheduled: true,
+    dimmable: true,
+    guard: false,
+  };
+  monitor.data = sample;
+  monitor.h = { language: "es", states: app.h.states };
+  monitor.entry = sample.entry;
+  monitor.draw();
+  const calls = [];
+  monitor.request = (...args) => calls.push(args);
+  const control = () => monitor.root.querySelector("[data-mode=control]");
+  assert(control().disabled);
+  sample.health.ready = true;
+  sample.cfg.lights["light.demo"].live = true;
+  monitor.draw();
+  win.confirm = () => false;
+  control().click();
+  assert.equal(calls.length, 0);
+  win.confirm = () => true;
+  control().click();
+  assert.deepEqual(calls[0], ["mode", "control", sample.revision]);
+  monitor.page = "log";
+  sample.mode = "control";
+  monitor.draw();
+  assert.match(monitor.root.textContent, /Preparación para control real/);
+  monitor.root.querySelector("[data-mode=inhibited]").click();
+  assert.equal(calls[1][1], "inhibited");
   app.h.states["binary_sensor.test"] = {
     attributes: { friendly_name: "Sótano exterior" },
     state: "off",

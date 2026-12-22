@@ -1,5 +1,6 @@
 """Garden Lighting Manager."""
 
+from datetime import timedelta
 from pathlib import Path
 
 import voluptuous as vol
@@ -9,10 +10,11 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, Platform
 from homeassistant.core import CoreState
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.event import async_track_time_interval
 
 from .runtime import DOMAIN, Manager
 
-PLATFORMS = [Platform.SENSOR, Platform.SWITCH]
+PLATFORMS = [Platform.SENSOR, Platform.SWITCH, Platform.SELECT, Platform.BINARY_SENSOR]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
@@ -29,7 +31,7 @@ async def async_setup(hass, config):
         "glm-panel",
         sidebar_title="GLM",
         sidebar_icon="mdi:outdoor-lamp",
-        module_url=url + "?v=0.11.6",
+        module_url=url + "?v=0.12.0",
         require_admin=True,
     )
 
@@ -66,7 +68,7 @@ async def async_setup(hass, config):
         vol.Required("type"): "garden_lighting_manager/control",
         vol.Optional("entry"): str,
         vol.Optional("op", default="read"): vol.In(
-            ["read", "preview", "save", "manual", "session"]
+            ["read", "preview", "save", "manual", "session", "mode"]
         ),
         vol.Optional("key"): vol.Any(str, int),
         vol.Optional("value"): vol.Any(dict, bool, int, float, None),
@@ -95,6 +97,7 @@ async def ws(hass, connection, msg):
                 entries=entries,
                 entry=m.entry.entry_id,
                 reports=m.reports,
+                health=m.diagnostics(),
                 calendar_errors=sorted(m.agenda.failed),
                 status=m.status,
                 log=list(m.log),
@@ -118,6 +121,9 @@ async def async_setup_entry(hass, entry):
     hass.data[DOMAIN][entry.entry_id] = manager
     try:
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        entry.async_on_unload(
+            async_track_time_interval(hass, manager.watchdog, timedelta(seconds=10))
+        )
         if hass.state == CoreState.running:
             await manager.run()
         else:

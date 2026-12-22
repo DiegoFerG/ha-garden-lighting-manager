@@ -35,12 +35,14 @@ class ManagerTests(IsolatedAsyncioTestCase):
         )
         with patch.dict(sys.modules, modules):
             from glm.runtime import DOMAIN, Manager
+
+            self.runtime_module = sys.modules["glm.runtime"]
         self.hass = NS(
             data={DOMAIN: {}},
             config=NS(latitude=40, longitude=-3, elevation=0),
             states={LIGHT: NS(state="off", attributes={"supported_features": 32})},
             is_running=True,
-            services=NS(async_call=AsyncMock()),
+            services=NS(async_call=AsyncMock(), has_service=lambda *args: True),
         )
         self.m = Manager(self.hass, NS(entry_id="test", data={"lights": [LIGHT]}))
         self.hass.data[DOMAIN]["test"] = self.m
@@ -60,8 +62,10 @@ class ManagerTests(IsolatedAsyncioTestCase):
         await self.m.run("session", "arrival", False)
         await self.m.run("save", 0, cfg)
         self.call.assert_not_called()
+        with self.assertRaisesRegex(ValueError, "blocked"):
+            await self.m.run("mode", "control")
         self.hass.states["sensor.gate"] = NS(state="HA")
-        await self.m.run()
+        await self.m.run("mode", "control")
         self.call.assert_awaited_once()
         self.assertEqual(self.call.await_args.args[2]["brightness_pct"], 50)
         self.hass.states["sensor.gate"].state = "PLC"
@@ -79,6 +83,7 @@ class ManagerTests(IsolatedAsyncioTestCase):
         self.call.assert_not_called()
         self.hass.states["sensor.action"] = NS(state=f"1:{int(self.now.timestamp())}:0")
         await self.m.run()
+        await self.m.run("mode", "control")
         self.assertEqual(self.m.status[LIGHT]["level"], 0)
         self.call.assert_not_called()
         await self.m.run("session", "arrival", True)
@@ -117,6 +122,8 @@ class ManagerTests(IsolatedAsyncioTestCase):
         self.hass.states["sensor.action"] = NS(state="0:0:0")
         self.call.return_value = {"status": 200}
         await self.m.run("save", 0, cfg)
+        self.call.assert_not_called()
+        await self.m.run("mode", "control")
         self.assertEqual(self.call.await_args.args[:2], ("rest_command", "glm_test"))
         await self.m.run(
             "trigger",

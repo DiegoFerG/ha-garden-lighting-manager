@@ -4,6 +4,7 @@ import asyncio
 import logging
 from collections import deque
 from copy import deepcopy
+from time import monotonic
 
 from homeassistant.core import callback
 from homeassistant.helpers.event import (
@@ -19,6 +20,8 @@ from .exceptions import calendars as calendar_ids
 from .schedule import build, expiry
 
 DOMAIN = "garden_lighting_manager"
+MODES = ("observe", "control", "inhibited")
+STALE_SECONDS = 90
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -38,6 +41,13 @@ class Manager:
         self.unsubscribe = self.cancel = None
         self.stopped = False
         self.pending = False
+        self.last_cycle = None
+        self.duration = None
+        self.last_success = None
+        self.cycle_failed = False
+        self.pausing = 0
+        self.faults = set()
+        self.recovering = False
 
     async def load(self):
         data = await self.store.async_load()
@@ -47,7 +57,121 @@ class Manager:
             )
         self.data = data
         engine.validate(self.cfg)
+        # Legacy entries already controlling a light must keep operating.
+        data.setdefault(
+            "mode",
+            "control"
+            if any(l["live"] for l in self.cfg["lights"].values())
+            else "observe",
+        )
+        if data["mode"] not in MODES:
+            data["mode"] = "inhibited"
         self.watch()
+
+    @property
+    def mode(self):
+        return self.data["mode"]
+
+    @property
+    def healthy(self):
+        return bool(
+            not self.stopped
+            and not self.cycle_failed
+            and self.last_success is not None
+            and monotonic() - self.last_success < STALE_SECONDS
+        )
+
+    @property
+    def ready(self):
+        selected = [k for k, l in self.cfg["lights"].items() if l["live"]]
+        return bool(
+            self.healthy
+            and selected
+            and not self.data["state"].get("sessions")
+            and all(
+                self.status.get(k, {}).get("checks", {}).get("ready") for k in selected
+            )
+        )
+
+    @property
+    def errors(self):
+        return (
+            sum(bool(r.get("checks", {}).get("reasons")) for r in self.status.values())
+            + len(self.agenda.failed)
+            + int(not self.healthy)
+        )
+
+    def diagnostics(self):
+        return dict(
+            healthy=self.healthy,
+            ready=self.ready,
+            errors=self.errors,
+            last_cycle=self.last_cycle.isoformat() if self.last_cycle else None,
+            duration=self.duration,
+        )
+
+    def notify(self):
+        for listener in tuple(self.listeners):
+            listener()
+
+    async def watchdog(self, _):
+        # Runs independently of the normal scheduling path. Never queue
+        # overlapping retries behind a stalled controller.
+        if self.stopped or not self.hass.is_running or self.healthy:
+            return
+        self.notify()
+        if self.recovering or self.lock.locked() or self.agenda.lock.locked():
+            return
+        self.recovering = True
+        try:
+            await self.run()
+        finally:
+            self.recovering = False
+
+    def checks(self, k, light, result, problem):
+        state = self.hass.states.get(k)
+        colors = (
+            set(state.attributes.get("supported_color_modes") or []) if state else set()
+        )
+        actual = self.brightness(k)
+        authority = self.read(light["guard"])
+        scheduled = bool(light["enabled"] and light["profile"])
+        target = result["level"]
+        reasons = []
+        if actual is None:
+            reasons.append("unavailable")
+        if scheduled and result["scheduled"] is None:
+            reasons.append("no_scene")
+        if target is None:
+            reasons.append("no_target")
+        if colors == {"onoff"} and target not in (0, 100, None):
+            reasons.append("not_dimmable")
+        if light["guard"] and (
+            authority in (None, "unknown", "unavailable")
+            or authority != light["required"]
+        ):
+            reasons.append("blocked")
+        if problem:
+            reasons.append(problem)
+        if light.get("bridge") and not self.hass.services.has_service(
+            "rest_command", light["bridge"]
+        ):
+            reasons.append("missing_bridge")
+        if any(
+            other is not self and other.cfg["lights"].get(k, {}).get("live")
+            for other in self.hass.data[DOMAIN].values()
+        ):
+            reasons.append("duplicate_owner")
+
+        return dict(
+            ready=not reasons,
+            reasons=reasons,
+            scheduled=scheduled,
+            dimmable=None if not colors else colors != {"onoff"},
+            guard=bool(light["guard"]),
+            limits=[light["minimum"], light["maximum"]],
+            permitted=light["live"],
+        )
 
     @property
     def cfg(self):
@@ -140,6 +264,37 @@ class Manager:
     async def run(self, op="tick", key=None, value=None):
         if self.stopped:
             return
+        pause = op == "mode" and key in ("observe", "inhibited")
+        if pause:
+            self.pausing += 1
+        try:
+            await self._cycle(op, key, value)
+        except Exception:
+            if op == "tick" or pause:
+                self.cycle_failed = True
+                self.pending = False
+                self.notify()
+            raise
+        finally:
+            if pause:
+                self.pausing -= 1
+
+    async def _cycle(self, op, key, value):
+        started = monotonic()
+        if op == "mode":
+            engine.check(key in MODES, "Invalid mode")
+            if key != "control":
+                # Disarm before computing schedules, even if a calculation fails.
+                async with self.lock:
+                    if self.stopped:
+                        return
+                    if self.mode != key:
+                        self.data["mode"] = key
+                        self.data["revision"] += 1
+                        self.sent.clear()
+                        self.ack.clear()
+                        await self.store.async_save(self.data)
+                        self.notify()
         if op in ("save", "tick") and self.hass.is_running:
             config = engine.validate(value) if op == "save" else self.cfg
             ids = calendar_ids(config)
@@ -287,6 +442,10 @@ class Manager:
                 for k, l in cfg["lights"].items():
                     if l["live"] and not self.cfg["lights"].get(k, {}).get("live"):
                         engine.check(
+                            self.mode != "control",
+                            "Switch to observation or inhibited before adding permissions",
+                        )
+                        engine.check(
                             not state["sessions"],
                             "Stop sessions before enabling control",
                         )
@@ -296,6 +455,46 @@ class Manager:
                             current = self.brightness(k)
                             engine.check(current is not None, "unknown current output")
                             hold[k] = current
+            if (
+                op == "save"
+                and self.mode == "control"
+                and not any(l["live"] for l in cfg["lights"].values())
+            ):
+                candidate["mode"] = "observe"
+            if op == "mode" and key == "control" and self.mode != "control":
+                engine.check(
+                    value is None or value == candidate["revision"],
+                    "configuration changed",
+                )
+                engine.check(
+                    not self.pausing and self.healthy and self.hass.is_running,
+                    "Engine not ready",
+                )
+                engine.check(
+                    not state["sessions"], "Stop sessions before enabling control"
+                )
+                engine.check(
+                    any(l["live"] for l in cfg["lights"].values()),
+                    "No authorized lights",
+                )
+                for k, l in cfg["lights"].items():
+                    if not l["live"]:
+                        continue
+                    if not l["enabled"] or not l["profile"]:
+                        hold[k] = self.brightness(k)
+                    if not l["contact"]:
+                        state["manual"].pop(k, None)
+                    result = engine.resolve(
+                        cfg, state, k, calendars.get(l["profile"], []), ts
+                    )
+                    checks = self.checks(k, l, result, problems.get(k))
+                    engine.check(
+                        checks["ready"], k + ": " + ", ".join(checks["reasons"])
+                    )
+                candidate["mode"] = "control"
+                candidate["revision"] += 1
+                self.sent.clear()
+                self.ack.clear()
             if candidate != self.data:
                 await self.store.async_save(candidate)
                 self.data = candidate
@@ -311,6 +510,7 @@ class Manager:
                 due.extend(s["end"] for s in state[group].values() if s["end"] > ts)
             previous = self.status
             self.status = {}
+            self.faults.intersection_update(cfg["lights"])
             for k, l in cfg["lights"].items():
                 events = calendars.get(l["profile"], [])
                 result = engine.resolve(cfg, state, k, events, ts)
@@ -319,6 +519,9 @@ class Manager:
                     due.append(result["upcoming"][0])
                 actual = self.brightness(k)
                 authority = self.read(l["guard"])
+                if not l["live"] or result["level"] == actual or self.mode != "control":
+                    self.faults.discard(k)
+                result["checks"] = self.checks(k, l, result, problems.get(k))
                 mode = engine.gate(l, actual, authority)
                 if k in problems and l["live"]:
                     mode = problems[k]
@@ -335,6 +538,13 @@ class Manager:
                 ):
                     mode = "duplicate_owner"
                     result["gate"] = mode
+                if self.mode != "control" or self.pausing:
+                    mode = "observe" if self.mode == "observe" else "inhibited"
+                elif (
+                    mode == "ready" and "missing_bridge" in result["checks"]["reasons"]
+                ):
+                    mode = "missing_bridge"
+                result["gate"] = mode
                 if mode != "ready":
                     self.sent.pop(k, None)
                     self.ack.pop(k, None)
@@ -397,8 +607,10 @@ class Manager:
                             )
                             if not reply or reply.get("status") != 200:
                                 result["gate"] = "local_sync"
+                                self.faults.add(k)
                                 self.ack.pop(k, None)
                             else:
+                                self.faults.discard(k)
                                 self.ack[k] = signature
                             continue
                         await self.hass.services.async_call(
@@ -407,7 +619,9 @@ class Manager:
                             params,
                             blocking=True,
                         )
+                        self.faults.discard(k)
                 except Exception:
+                    self.faults.add(k)
                     result["gate"] = "error"
                     _LOGGER.exception("Unable to set %s", k)
             if self.stopped:
@@ -421,5 +635,13 @@ class Manager:
                 fields = ("source", "gate", "level")
                 if any(r[x] != previous.get(k, {}).get(x) for x in fields):
                     self.log.append(dict(at=ts, light=k, **{x: r[x] for x in fields}))
-            for listener in tuple(self.listeners):
-                listener()
+            for k, r in self.status.items():
+                issues = r["checks"]["reasons"]
+                if k in self.faults:
+                    issues.append("error")
+                r["checks"]["ready"] = not issues
+            self.last_cycle = dt_util.now()
+            self.last_success = monotonic()
+            self.duration = round((self.last_success - started) * 1000, 1)
+            self.cycle_failed = False
+            self.notify()

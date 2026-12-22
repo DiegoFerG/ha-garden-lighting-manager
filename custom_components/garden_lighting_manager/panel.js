@@ -297,8 +297,11 @@ class GardenPanel extends HTMLElement {
     return this.h.language?.startsWith("es") ? es : en;
   }
   async request(op = "read", key, value) {
-    if (this.busy) return;
+    if (this.busy && !(op === "mode" && ["observe", "inhibited"].includes(key)))
+      return;
+    this.inflight = (this.inflight || 0) + 1;
     this.busy = true;
+    const seq = (this.requestSeq = (this.requestSeq || 0) + 1);
     try {
       const data = await this.h.callWS({
         type: "garden_lighting_manager/control",
@@ -307,6 +310,7 @@ class GardenPanel extends HTMLElement {
         key,
         value,
       });
+      if (seq !== this.requestSeq) return;
       if (
         op === "read" &&
         this.page !== "summary" &&
@@ -333,7 +337,7 @@ class GardenPanel extends HTMLElement {
     } catch (error) {
       this.notice(error.message || String(error));
     } finally {
-      this.busy = false;
+      this.busy = --this.inflight > 0;
     }
   }
   notice(text) {
@@ -686,6 +690,11 @@ details{border-top:1px solid var(--glm-line);padding-top:8px}
 summary{padding:10px 2px}
 .row{justify-content:space-between;flex-wrap:wrap}
 .banner{background:var(--glm-soft);border-radius:15px;padding:14px 18px;margin:12px 0 24px;color:var(--glm-ink)}
+.master{margin:4px 0 16px;padding:12px 14px}
+.mode-buttons{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 3px}
+.mode-buttons button{flex:1;min-width:0;padding:6px;margin:0;font-size:14px;overflow-wrap:anywhere}
+.mode-buttons button:disabled{opacity:.6;cursor:default}
+.mode-buttons button[aria-pressed=true]{background:var(--glm-primary);color:var(--glm-on-primary);opacity:1}
 .banner.live{background:color-mix(in srgb,var(--warning-color,var(--glm-primary)) 15%,var(--glm-card));color:inherit}
 .actions{flex-wrap:wrap;margin:0 0 26px}
 .actions button{display:flex;align-items:center;gap:12px;text-align:left;margin:0;padding:14px 18px;flex:1 1 235px;max-width:370px;background:var(--glm-card)}
@@ -1041,8 +1050,17 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
             if (
               live.length &&
               !confirm(
-                t("Se podrán enviar órdenes a ", "Commands may be sent to ") +
-                  live.join(", "),
+                t(
+                  "Confirma que has revisado las automatizaciones externas. Luces autorizadas: ",
+                  "Confirm external automations have been reviewed. Authorized lights: ",
+                ) +
+                  live.join(", ") +
+                  (data.mode === "control"
+                    ? t(
+                        ". Guardar puede actuar inmediatamente.",
+                        ". Saving may act immediately.",
+                      )
+                    : ""),
               )
             )
               return;
@@ -1082,6 +1100,12 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           profile: "Perfil",
           manual: "Manual",
           observe: "Observación",
+          inhibited: "Inhibido",
+          no_scene: "Sin escena vigente",
+          no_target: "Sin objetivo",
+          missing_bridge: "Adaptador REST no disponible",
+          duplicate_owner: "Otra instalación tiene permiso",
+
           ready: "Control real",
           blocked: "Bloqueada",
           unavailable: "No disponible",
@@ -1505,6 +1529,92 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         items[this.uid()] = copy;
         this.redraw();
       });
+    const master = () => {
+      const modes = {
+        observe: t("Observación", "Observation"),
+        control: t("Control", "Control"),
+        inhibited: t("Inhibido", "Inhibited"),
+      };
+      const current = data.mode || "observe",
+        health = data.health;
+      const permitted = lights.filter((k) => cfg.lights[k].live);
+      const banner = this.node(
+        main,
+        "div",
+        null,
+        "banner master" + (current === "control" ? " live" : ""),
+      );
+      const bar = this.node(banner, "div", null, "row");
+      this.node(
+        bar,
+        "strong",
+        data.entries[this.entry] +
+          " · " +
+          lights.length +
+          t(" luces", " lights"),
+      );
+      this.node(bar, "strong", modes[current]);
+      if (!health) return;
+      const info =
+        current === "control"
+          ? permitted.length + t(" luces autorizadas", " authorized lights")
+          : current === "observe"
+            ? t(
+                "Se simulan las acciones sin enviar órdenes.",
+                "Actions are simulated without sending commands.",
+              )
+            : t(
+                "Envío suspendido. Los objetivos siguen calculándose.",
+                "Output paused. Targets still update.",
+              );
+      this.node(banner, "small", info);
+      if (this.dirty) {
+        this.node(
+          banner,
+          "small",
+          t(
+            "Datos guardados. Guarda o descarta para cambiar de modo.",
+            "Saved data. Save or discard before changing mode.",
+          ),
+        );
+        return;
+      }
+      const buttons = this.node(banner, "div", null, "mode-buttons");
+      for (const [id, label] of Object.entries(modes)) {
+        const button = this.button(buttons, label, () => {
+          if (
+            id === "control" &&
+            !confirm(
+              t(
+                "Activar control real puede enviar órdenes inmediatamente. Revisa las automatizaciones externas y la autoridad de estas luces: ",
+                "Live control may send commands immediately. Check external automations and authority for: ",
+              ) + permitted.map(friendly).join(", "),
+            )
+          )
+            return;
+          this.request("mode", id, data.revision);
+        });
+        button.dataset.mode = id;
+        button.disabled = current === id || (id === "control" && !health.ready);
+        button.setAttribute("aria-pressed", String(id === current));
+      }
+      if (!health.healthy)
+        this.node(
+          banner,
+          "strong",
+          t("Motor sin ciclo válido reciente", "No recent successful cycle"),
+          "warn",
+        );
+      if (current !== "control" && !health.ready)
+        this.node(
+          banner,
+          "small",
+          t(
+            "Control no disponible. Consulta Diagnóstico.",
+            "Control unavailable. See Diagnostics.",
+          ),
+        );
+    };
     if (this.page === "summary") {
       if (this.dirty) {
         this.node(
@@ -1518,31 +1628,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         return;
       }
       const effects = Object.entries(cfg.effects).filter(([, e]) => e.enabled);
-      const live = lights.filter((k) => cfg.lights[k].live).length;
-      const banner = this.node(
-        main,
-        "div",
-        null,
-        "row banner" + (live ? " live" : ""),
-      );
-      this.node(
-        banner,
-        "strong",
-        data.entries[this.entry] +
-          " · " +
-          lights.length +
-          t(" luces", " lights"),
-      );
-      this.node(
-        banner,
-        "span",
-        live
-          ? live + t(" con control real", " under live control")
-          : t(
-              "Observación · Las acciones solo se simulan",
-              "Observation · Actions are simulated only",
-            ),
-      );
+      master();
       const heading = this.node(main, "div", null, "row");
       this.node(heading, "h3", t("Acciones", "Actions"));
       this.button(heading, t("Editar", "Edit"), () => {
@@ -1757,6 +1843,109 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       }
     }
     if (this.page === "log") {
+      if (data.health) {
+        master();
+        const h = data.health;
+        const card = this.card(
+          main,
+          t("Preparación para control real", "Live control readiness"),
+        );
+        this.node(
+          card,
+          "strong",
+          h.ready
+            ? t("Preparado para activar", "Ready to enable")
+            : t("Revisión pendiente", "Review needed"),
+        );
+        this.node(
+          card,
+          "div",
+          t("Último ciclo · ", "Last cycle · ") +
+            (h.last_cycle ? new Date(h.last_cycle).toLocaleString() : "—") +
+            " · " +
+            (h.duration ?? "—") +
+            " ms",
+        );
+        this.node(card, "div", t("Incidencias · ", "Issues · ") + h.errors);
+        if (!lights.some((k) => cfg.lights[k].live))
+          this.node(
+            card,
+            "small",
+            t(
+              "Autoriza al menos una luz en Luces y guarda.",
+              "Authorize at least one light in Lights and save.",
+            ),
+          );
+        if (Object.keys(data.state.sessions || {}).length)
+          this.node(
+            card,
+            "small",
+            t(
+              "Cancela las sesiones antes de activar el control.",
+              "Stop sessions before enabling control.",
+            ),
+          );
+        this.node(
+          card,
+          "small",
+          t(
+            "Revisa las automatizaciones externas. La autoridad de respaldo es opcional. Inhibir no apaga las luces ni cancela órdenes ya enviadas.",
+            "Review external automations. External authority is optional. Inhibiting does not turn off lights or cancel issued commands.",
+          ),
+        );
+        for (const k of lights) {
+          const c = data.status[k]?.checks;
+          if (!c) continue;
+          const line = this.node(card, "details");
+          line.dataset.key = "check:" + k;
+          this.node(
+            line,
+            "summary",
+            friendly(k) +
+              " · " +
+              (c.permitted
+                ? t("Autorizada", "Authorized")
+                : t("Sin permiso", "Not authorized")) +
+              " · " +
+              (c.ready
+                ? t("Comprobaciones correctas", "Checks passed")
+                : c.reasons.map(translate).join(", ")),
+          );
+          this.node(
+            line,
+            "div",
+            (c.scheduled
+              ? t("Perfil · ", "Profile · ") +
+                (cfg.profiles[cfg.lights[k].profile]?.name || "—")
+              : t("Manual", "Manual")) +
+              " · " +
+              c.limits.join("–") +
+              " %",
+          );
+          this.node(
+            line,
+            "div",
+            t("Regulación · ", "Dimming · ") +
+              (c.dimmable == null
+                ? t("Sin datos", "Unknown")
+                : c.dimmable
+                  ? t("Sí", "Yes")
+                  : t("Solo encendido y apagado", "On/off only")),
+          );
+          this.node(
+            line,
+            "div",
+            t("Autoridad · ", "Authority · ") +
+              (c.guard
+                ? cfg.lights[k].guard +
+                  " = " +
+                  cfg.lights[k].required +
+                  " · " +
+                  (data.status[k].authority ?? "—")
+                : t("Sin respaldo externo", "No external guard")),
+          );
+        }
+      }
       const history = this.card(
         main,
         t(
@@ -1991,7 +2180,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
             ? translate(cfg.profiles[l.profile]?.name || "Manual")
             : t("Sin horario", "Unscheduled");
           mode.textContent = l.live
-            ? t("Control real", "Live control")
+            ? t("Autorizada", "Authorized")
             : t("Observación", "Observation");
         };
         summarize();
@@ -2013,12 +2202,23 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           ),
         });
         this.field(box, l, "enabled", t("Horario", "Schedule"));
-        this.field(
+        const permission = this.field(
           box,
           l,
           "live",
-          t("Enviar órdenes reales", "Send real commands"),
+          t("Permitir control real", "Allow live control"),
         );
+        if (data.mode === "control" && !l.live) {
+          permission.disabled = true;
+          this.node(
+            box,
+            "small",
+            t(
+              "Pasa a Observación o Inhibido para autorizar otra luz.",
+              "Switch to Observation or Inhibited to authorize another light.",
+            ),
+          );
+        }
         const advanced = this.node(box, "details");
         this.node(
           advanced,

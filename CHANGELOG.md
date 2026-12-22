@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.0
+
+Add persistent per-installation modes, per-light readiness checks, engine monitoring and Home Assistant entities for external dashboards. Preserve existing live installations. Inhibition stops new commands while calculations continue.
+
 ## 0.11.6
 
 Use a fixed Home Assistant-style toolbar with a section title, sidebar toggle on Overview, back arrow on subpages and a three-dot navigation menu. Keep the tab bar on wide screens.

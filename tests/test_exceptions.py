@@ -125,10 +125,11 @@ class Exceptions(IsolatedAsyncioTestCase):
         rule.update(transition=12, transitions={LIGHT: 0})
         cfg["lights"][LIGHT]["live"] = True
         await self.m.run("save", 0, cfg)
+        await self.m.run("mode", "control")
         self.assertEqual(self.call.await_args.args[2]["transition"], 0)
         cfg = deepcopy(self.m.cfg)
         cfg["profiles"]["access"]["rules"][2]["transitions"].clear()
-        await self.m.run("save", 1, cfg)
+        await self.m.run("save", 2, cfg)
         self.assertEqual(self.call.await_args.args[2]["transition"], 12)
         await self.m.run("session", "arrival", True)
         self.assertEqual(self.m.status[LIGHT]["transition"], 3)
