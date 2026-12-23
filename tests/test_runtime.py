@@ -167,3 +167,30 @@ class ManagerTests(IsolatedAsyncioTestCase):
         await self.m.run("save", 1, cfg)
         self.assertEqual(self.m.status[LIGHT]["level"], 50)
         self.call.assert_not_called()
+
+    async def test_dashboard_metadata(self):
+        modules = {
+            "homeassistant.core": NS(callback=lambda fn: fn),
+            "homeassistant.components.sensor": NS(
+                SensorDeviceClass=NS(TIMESTAMP="timestamp"), SensorEntity=object
+            ),
+            "glm.runtime": self.runtime_module,
+        }
+        with patch.dict(sys.modules, modules):
+            from glm.sensor import LightsOn
+
+        self.m.entry.title = "Jardín"
+        self.m.cfg["zones"] = {"pool": {"name": "Piscina", "members": [LIGHT]}}
+        await self.m.run("session", "arrival", True)
+        sensor = LightsOn(self.m)
+        attrs = sensor.extra_state_attributes
+        self.assertEqual(attrs["collections"]["zones"]["pool"], [LIGHT])
+        self.assertEqual(attrs["active_actions"]["arrival"]["members"], [LIGHT])
+        self.assertEqual(
+            attrs["light_details"][LIGHT]["manual"],
+            self.m.cfg["lights"][LIGHT]["manual"],
+        )
+        self.assertTrue(attrs["healthy"])
+        await self.m.run("session", "arrival", False)
+        self.assertFalse(sensor.extra_state_attributes["active_actions"])
+        self.call.assert_not_called()

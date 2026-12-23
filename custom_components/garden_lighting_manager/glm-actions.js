@@ -354,3 +354,600 @@ if (!window.customCards.some((card) => card.type === "glm-actions"))
   });
 if (!customElements.get("glm-actions"))
   customElements.define("glm-actions", GLMActions);
+// Dashboard cards share the existing Lovelace resource and public sensor.
+const views = {
+  summary: ["Resumen", "Summary"],
+  "next-change": ["Próximo cambio", "Next change"],
+  lights: ["Luces", "Lights"],
+  diagnostics: ["Diagnóstico", "Diagnostics"],
+};
+function element(parent, tag, text) {
+  const node = document.createElement(tag);
+  if (text != null) node.textContent = text;
+  parent.append(node);
+  return node;
+}
+function snapshot(h, id) {
+  return Object.entries(h?.states || {}).find(
+    ([key, s]) =>
+      key.startsWith("sensor.") &&
+      id &&
+      s.attributes?.entry_id === id &&
+      s.attributes.decisions,
+  )?.[1];
+}
+function locale(h) {
+  return (es, en) => (h?.language?.startsWith("es") ? es : en);
+}
+function lightName(h, k) {
+  return h.states[k]?.attributes?.friendly_name || k;
+}
+function selected(a, c) {
+  return Object.keys(a.decisions).filter(
+    (k) =>
+      (!c.zone || a.collections?.zones?.[c.zone]?.includes(k)) &&
+      (!c.group || a.collections?.groups?.[c.group]?.includes(k)) &&
+      (!c.lights?.length || c.lights.includes(k)),
+  );
+}
+class DashboardEditor extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+  }
+  setConfig(c) {
+    this.cfg = { ...c };
+    this.draw();
+  }
+  set hass(h) {
+    this.h = h;
+    this.draw();
+  }
+  draw() {
+    const h = this.h,
+      c = this.cfg;
+    if (!h || !c) return;
+    const t = locale(h),
+      a = snapshot(h, c.entry_id)?.attributes,
+      ids = instances(h);
+    const lights = Object.keys(a?.decisions || {}).map((k) => [
+      k,
+      lightName(h, k),
+    ]);
+    const sig = JSON.stringify([
+      h.language,
+      ids,
+      c,
+      a?.zones,
+      a?.groups,
+      lights,
+    ]);
+    if (sig === this.sig) return;
+    this.sig = sig;
+    const root = this.shadowRoot;
+    root.replaceChildren();
+    element(
+      root,
+      "style",
+      "label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0}select,input,button{font:inherit;color:var(--primary-text-color);background:var(--card-background-color);padding:7px;max-width:60%;border:1px solid var(--divider-color)}",
+    );
+    const emit = () => {
+      this.sig = null;
+      this.draw();
+      this.dispatchEvent(
+        new CustomEvent("config-changed", {
+          detail: { config: { ...this.cfg } },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    };
+    const field = (key, label, options, def, kind = "checkbox") => {
+      const wrap = element(root, "label", label),
+        el = element(wrap, options ? "select" : "input");
+      if (options) {
+        el.multiple = key === "lights";
+        for (const [id, name] of options) {
+          const o = element(el, "option", name);
+          o.value = id;
+          o.selected = el.multiple
+            ? !!c.lights?.includes(id)
+            : id === String(c[key] ?? def ?? "");
+        }
+      } else {
+        el.type = kind;
+        if (kind === "checkbox") el.checked = c[key] ?? def;
+        else el.value = c[key] ?? def;
+      }
+      el.onchange = () => {
+        const val = el.multiple
+          ? Array.from(el.selectedOptions, (o) => o.value)
+          : el.type === "checkbox"
+            ? el.checked
+            : el.value;
+        if (key === "entry_id") {
+          for (const k of ["zone", "group", "lights"]) delete c[k];
+        }
+        if (val === "" || val.length === 0) delete c[key];
+        else c[key] = val;
+        emit();
+      };
+    };
+    field("entry_id", t("Instalación", "Installation"), [
+      ["", "—"],
+      ...ids.map(([id, n]) => [
+        id,
+        ids.filter((x) => x[1] === n).length > 1 ? n + " · " + id : n,
+      ]),
+    ]);
+    for (const [key, label] of [
+      ["zone", t("Zona", "Zone")],
+      ["group", t("Grupo", "Group")],
+    ]) {
+      const opts = Object.entries(a?.[key + "s"] || {});
+      if (c[key] && !opts.some(([id]) => id === c[key]))
+        opts.push([c[key], c[key] + " (?)"]);
+      field(key, label, [["", t("Todas", "All")], ...opts]);
+    }
+    if (lights.length) {
+      field(
+        "lights",
+        t("Luces (vacío = todas)", "Lights (empty = all)"),
+        lights,
+      );
+      if (c.lights?.length)
+        element(root, "button", t("Todas las luces", "All lights")).onclick =
+          () => {
+            delete c.lights;
+            emit();
+          };
+    }
+    field("title", t("Título", "Title"), null, "", "text");
+    field(
+      "size",
+      t("Texto", "Text"),
+      ["12", "14", "16", "18", "20", "24"].map((x) => [x, x + " px"]),
+      "14",
+    );
+    field("color", t("Color", "Color"), null, "#03a9f4", "color");
+    field("details", t("Mostrar detalles", "Show details"), null, true);
+    if (this.kind === "lights")
+      field("controls", t("Mostrar controles", "Show controls"), null, true);
+    if (this.kind === "diagnostics")
+      field(
+        "hide_ok",
+        t("Ocultar sin incidencias", "Hide when healthy"),
+        null,
+        false,
+      );
+    element(root, "button", t("Restablecer diseño", "Reset design")).onclick =
+      () => {
+        for (const k of [
+          "title",
+          "color",
+          "size",
+          "details",
+          "controls",
+          "hide_ok",
+        ])
+          delete c[k];
+        emit();
+      };
+  }
+}
+// Use a single unambiguous power sensor on the same device, or an explicit mapping.
+function powerReadings(h, c, keys) {
+  const result = {},
+    byDevice = new Map();
+  for (const [id, entity] of Object.entries(h.entities || {})) {
+    if (
+      !entity.device_id ||
+      !id.startsWith("sensor.") ||
+      h.states[id]?.attributes?.unit_of_measurement !== "W"
+    )
+      continue;
+    byDevice.set(entity.device_id, byDevice.has(entity.device_id) ? null : id);
+  }
+  for (const k of keys) {
+    const sensor =
+      c.power_entities?.[k] || byDevice.get(h.entities?.[k]?.device_id);
+    const s = h.states[sensor];
+    if (
+      s?.attributes?.unit_of_measurement === "W" &&
+      Number.isFinite(Number(s.state))
+    )
+      result[k] = s.state;
+  }
+  return result;
+}
+const dashboardCSS = `
+:host{display:block;min-width:0}
+ha-card{display:block;padding:16px;overflow-wrap:anywhere;line-height:1.45;color:var(--primary-text-color)}
+header{font-weight:bold;font-size:1.15em;color:var(--accent)}
+section{padding:10px 0;border-bottom:1px solid var(--divider-color)}
+section:last-child{border:0;padding-bottom:0}
+small{display:block;color:var(--secondary-text-color);font-size:.92em}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+button{color:var(--primary-text-color);background:var(--secondary-background-color);border:1px solid var(--divider-color);border-radius:10px;flex:auto;min-height:44px;font:inherit;cursor:pointer}
+button:disabled{opacity:.55;cursor:default}
+ha-icon{display:inline-block;width:1.3em;height:1.3em;--mdc-icon-size:1.3em;vertical-align:middle;margin-right:.4em}
+[role=alert]{color:var(--error-color)}
+`;
+function reason(key, t) {
+  return (
+    {
+      observe: t("Observación", "Observation"),
+      inhibited: t("Inhibido", "Inhibited"),
+      control: "Control",
+      unavailable: t("No disponible", "Unavailable"),
+      blocked: t("Control externo o bloqueado", "External or blocked"),
+      failed: t("Objetivo sin confirmar", "Target unconfirmed"),
+      error: t("Error de comunicación", "Communication error"),
+      no_scene: t("Sin escena", "No scene"),
+      no_target: t("Sin objetivo", "No target"),
+      not_dimmable: t("Luz no regulable", "Not dimmable"),
+      duplicate_owner: t("Control duplicado", "Duplicate owner"),
+      missing_bridge: t("Falta el puente", "Missing bridge"),
+      local_sync: t("Sincronización pendiente", "Sync pending"),
+      transition: t("En transición", "Transitioning"),
+      pending: t("Pendiente", "Pending"),
+      retrying: t("Reintentando", "Retrying"),
+      confirmed: t("Confirmado", "Confirmed"),
+      profile: t("Automático", "Automatic"),
+      manual: "Manual",
+      hold: t("Retenido", "Held"),
+    }[key] ||
+    key ||
+    "—"
+  );
+}
+function issues(r) {
+  const reasons = new Set(r.checks?.reasons || []);
+  if (!r.checks || !r.phase || (r.checks.ready === false && !reasons.size))
+    reasons.add("?");
+  if (r.actual == null) reasons.add("unavailable");
+  if (["failed", "not_dimmable"].includes(r.phase)) reasons.add(r.phase);
+  if (r.gate && !["ready", "observe", "inhibited"].includes(r.gate))
+    reasons.add(r.gate);
+  if (r.delivery?.error && r.phase !== "confirmed") reasons.add("error");
+  return [...reasons];
+}
+const pct = (n) => (n == null ? "—" : n + " %");
+class DashboardCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+  }
+  static getStubConfig(h) {
+    const ids = instances(h);
+    return ids.length === 1 ? { entry_id: ids[0][0] } : {};
+  }
+  setConfig(c) {
+    this.cfg = { ...c };
+    this.sig = null;
+    this.draw();
+  }
+  set hass(h) {
+    this.h = h;
+    this.draw();
+  }
+  connectedCallback() {
+    this.scheduleClock();
+  }
+  disconnectedCallback() {
+    clearInterval(this.clock);
+  }
+  scheduleClock() {
+    clearInterval(this.clock);
+    const times = this.shadowRoot.querySelectorAll("time");
+    if (!this.isConnected || !times.length) return;
+    const tick = () => {
+      for (const el of times) {
+        const n = Math.max(0, Math.ceil(+el.dataset.end - Date.now() / 1000));
+        el.textContent =
+          " · " +
+          [Math.floor(n / 3600), Math.floor(n / 60) % 60, n % 60]
+            .map((x) => String(x).padStart(2, "0"))
+            .join(":");
+      }
+    };
+    tick();
+    this.clock = setInterval(tick, 1000);
+  }
+  draw() {
+    const c = this.cfg,
+      h = this.h;
+    if (!c || !h) return;
+    const t = locale(h),
+      sensor = snapshot(h, c.entry_id),
+      a = sensor?.attributes;
+    const keys = a ? selected(a, c) : [],
+      zone = h.config?.time_zone;
+    this.watts = this.kind === "lights" ? powerReadings(h, c, keys) : {};
+    const sig = JSON.stringify([
+      this.watts,
+      sensor,
+      h.language,
+      zone,
+      h.user?.is_admin,
+      keys.map((k) => h.states[k]),
+      this.busy,
+      this.failure,
+    ]);
+    if (this.sig === sig) return;
+    this.sig = sig;
+    const root = this.shadowRoot;
+    root.replaceChildren();
+    clearInterval(this.clock);
+    this.style.removeProperty("display");
+    element(root, "style", dashboardCSS);
+    const card = element(root, "ha-card");
+    card.style.fontSize =
+      Math.min(24, Math.max(12, Number(c.size) || 14)) + "px";
+    card.style.setProperty(
+      "--accent",
+      /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : "var(--primary-color)",
+    );
+    element(card, "header", c.title || t(...views[this.kind]));
+    const line = (s) => element(card, "div", s);
+    if (!c.entry_id)
+      return line(t("Selecciona una instalación", "Select an installation"));
+    if (!a || sensor.state === "unavailable")
+      return line(t("GLM no disponible", "GLM unavailable"));
+    const detail = c.details !== false,
+      warnings = [];
+    if (a.healthy !== true)
+      warnings.push(
+        a.healthy === false
+          ? t("Motor sin ciclo válido", "Engine unhealthy")
+          : t("Diagnóstico desconocido", "Diagnostics unknown"),
+      );
+    if (a.calendar_errors)
+      warnings.push(
+        t("Calendarios no disponibles", "Unavailable calendars") +
+          " · " +
+          a.calendar_errors,
+      );
+    if (!keys.length)
+      warnings.push(t("Sin luces en la selección", "No matching lights"));
+    for (const k of keys) {
+      const r = a.decisions[k],
+        errors = issues(r);
+      if (errors.length)
+        warnings.push(
+          lightName(h, k) +
+            " · " +
+            errors
+              .map((x) =>
+                x === "?"
+                  ? t("Datos incompletos", "Incomplete data")
+                  : reason(x, t),
+              )
+              .join(", ") +
+            (r.phase === "failed"
+              ? " · " + pct(r.actual) + " → " + pct(r.level)
+              : ""),
+        );
+    }
+    if (this.kind === "diagnostics") {
+      if (!warnings.length && c.hide_ok === true) {
+        this.style.display = "none";
+        root.replaceChildren();
+        return;
+      }
+      if (!warnings.length) line(t("Sin incidencias", "No issues"));
+      else if (detail) warnings.forEach(line);
+      else line(t("Avisos", "Warnings") + " · " + warnings.length);
+      return;
+    }
+    const next = keys
+      .filter((k) => a.decisions[k].upcoming?.[0] > 0)
+      .sort((x, y) => a.decisions[x].upcoming[0] - a.decisions[y].upcoming[0]);
+    if (this.kind === "summary") {
+      const rows = keys.map((k) => a.decisions[k]);
+      line(
+        reason(a.mode, t) +
+          " · " +
+          rows.filter((r) => r.actual > 0).length +
+          "/" +
+          keys.length +
+          " " +
+          t("encendidas", "on"),
+      );
+      if (a.ready === false && a.mode !== "control")
+        line(
+          t(
+            "GLM no preparado para activar control",
+            "GLM not ready to enable control",
+          ),
+        );
+      if (warnings.length) line("⚠ " + warnings.length + " · " + warnings[0]);
+      const current = [
+        ...new Set(
+          keys.map((k) =>
+            [
+              a.light_details?.[k]?.profile,
+              a.decisions[k].program,
+              a.decisions[k].scene || "—",
+            ]
+              .filter(Boolean)
+              .join(" · "),
+          ),
+        ),
+      ];
+      line(t("Ahora", "Now") + " · " + (current.join(" / ") || "—"));
+      if (detail) {
+        const active = Object.values(a.active_actions || {}).filter(
+          (x) =>
+            !(c.zone || c.group || c.lights?.length) ||
+            x.members.some((k) => keys.includes(k)),
+        );
+        const block = element(card, "section");
+        element(
+          block,
+          "strong",
+          t("Acciones activas", "Active actions") +
+            " · " +
+            (a.active_actions ? active.length : "—"),
+        );
+        for (const action of active) {
+          const row = element(block, "div", action.name);
+          if (action.end > 0) element(row, "time").dataset.end = action.end;
+        }
+        this.scheduleClock();
+      }
+    }
+    if (this.kind !== "lights") {
+      if (!next.length)
+        return line(
+          t("Sin próximo cambio disponible", "No upcoming change available"),
+        );
+      const first = a.decisions[next[0]].upcoming[0];
+      const date = new Date(first * 1000).toLocaleString(h.language, {
+        timeZone: zone,
+        dateStyle: "short",
+        timeStyle: "short",
+      });
+      const block = element(card, "section");
+      element(block, "strong", t("Después", "Next") + " · " + date);
+      const changes = new Map();
+      for (const k of next) {
+        const r = a.decisions[k];
+        if (r.upcoming[0] !== first) break;
+        const label = [
+          a.light_details?.[k]?.profile,
+          r.upcoming[1] || "—",
+          pct(r.next_level),
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        if (!changes.has(label)) changes.set(label, []);
+        changes.get(label).push(lightName(h, k));
+      }
+      for (const [label, names] of changes) {
+        element(block, "div", label);
+        if (detail && this.kind === "next-change")
+          element(block, "small", names.join(", "));
+      }
+      if (next.length < keys.length)
+        element(
+          block,
+          "small",
+          t("Sin previsión", "No forecast") +
+            " · " +
+            (keys.length - next.length),
+        );
+      return;
+    }
+    if (this.failure) line(this.failure).setAttribute("role", "alert");
+    for (const k of keys) this.light(card, k, a, t);
+  }
+  light(card, k, a, t) {
+    const h = this.h,
+      r = a.decisions[k],
+      info = a.light_details?.[k],
+      attr = h.states[k]?.attributes || {};
+    const box = element(card, "section");
+    element(box, "ha-icon").icon = attr.icon || "mdi:lightbulb";
+    element(box, "strong", lightName(h, k));
+    element(
+      box,
+      "div",
+      t("Real", "Actual") +
+        " " +
+        pct(r.actual) +
+        " · " +
+        t("Objetivo", "Target") +
+        " " +
+        pct(r.level),
+    );
+    const external =
+      r.gate === "blocked" || r.checks?.reasons?.includes("blocked");
+    const source = a.active_actions?.[r.source]?.name || reason(r.source, t);
+    element(
+      box,
+      "small",
+      [external ? reason("blocked", t) : source, r.scene, reason(r.phase, t)]
+        .filter(Boolean)
+        .join(" · "),
+    );
+    if (this.cfg.details !== false) {
+      const watts = this.watts[k] ?? attr.power_w ?? attr.current_power_w;
+      if (watts != null) element(box, "small", watts + " W");
+      const errors = issues(r);
+      if (errors.length)
+        element(box, "small", errors.map((x) => reason(x, t)).join(", "));
+    }
+    if (this.cfg.controls === false) return;
+    const denied = !h.user?.is_admin
+      ? t("Requiere administrador", "Admin required")
+      : a.mode !== "control"
+        ? reason(a.mode, t)
+        : !a.healthy
+          ? t("Motor no disponible", "Engine unavailable")
+          : !r.checks?.permitted
+            ? t("Sin autorización", "Not authorized")
+            : r.gate !== "ready"
+              ? reason(r.gate, t)
+              : external || r.actual == null || !Number.isFinite(info?.manual)
+                ? t("Control bloqueado", "Control blocked")
+                : null;
+    if (denied) element(box, "small", denied);
+    const nav = element(box, "nav");
+    for (const [label, value] of [
+      [t("Encender", "On"), info?.manual],
+      [t("Apagar", "Off"), 0],
+      ["Auto", null],
+    ]) {
+      const b = element(nav, "button", label);
+      b.disabled = !!(denied || this.busy);
+      b.setAttribute("aria-label", label + " · " + lightName(h, k));
+      b.onclick = async () => {
+        if (denied || this.busy) return;
+        this.busy = true;
+        this.failure = null;
+        this.draw();
+        try {
+          const data = { entry_id: a.entry_id, light: k };
+          if (value != null) data.brightness = Math.round(value);
+          await h.callService("garden_lighting_manager", "set_light", data);
+        } catch (e) {
+          this.failure = e.message || t("Orden rechazada", "Command failed");
+        } finally {
+          this.busy = false;
+          this.draw();
+        }
+      };
+    }
+  }
+}
+for (const [kind, [es, en]] of Object.entries(views)) {
+  const tag = "glm-" + kind;
+  if (!customElements.get(tag + "-editor"))
+    customElements.define(
+      tag + "-editor",
+      class extends DashboardEditor {
+        get kind() {
+          return kind;
+        }
+      },
+    );
+  if (!customElements.get(tag))
+    customElements.define(
+      tag,
+      class extends DashboardCard {
+        get kind() {
+          return kind;
+        }
+        static getConfigElement() {
+          return document.createElement(tag + "-editor");
+        }
+      },
+    );
+  if (!window.customCards.some((card) => card.type === tag))
+    window.customCards.push({
+      type: tag,
+      name: "GLM · " + es + " / " + en,
+      preview: true,
+    });
+}

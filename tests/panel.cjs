@@ -871,6 +871,125 @@ async function test() {
     editor.remove();
   }
   card.remove();
+  // #8: shared sensor, independent cards and GLM service calls.
+  {
+    const calls = [];
+    const decision = {
+      phase: "transition",
+      checks: { ready: true, permitted: true, reasons: [] },
+      gate: "ready",
+      actual: 0,
+      level: 25,
+      source: "profile",
+      scene: "Día",
+      upcoming: [1800000000, "Noche"],
+      next_level: 5,
+    };
+    const attrs = {
+      entry_id: "garden",
+      glm_entry_name: "Jardín",
+      mode: "control",
+      healthy: true,
+      ready: true,
+      zones: { pool: "Piscina" },
+      groups: { one: "Uno" },
+      collections: {
+        zones: { pool: ["light.a"] },
+        groups: { one: ["light.b"] },
+      },
+      light_details: { "light.a": { profile: "Diario", manual: 65 } },
+      decisions: {
+        "light.a": decision,
+        "light.b": { ...decision, actual: 40, upcoming: [1799999999, "Tarde"] },
+      },
+      active_actions: {
+        movie: {
+          name: "Cine",
+          members: ["light.a"],
+          end: Date.now() / 1000 + 120,
+        },
+      },
+    };
+    const h = {
+      user: { is_admin: true },
+      language: "es",
+      config: { time_zone: "Europe/Madrid" },
+      states: {
+        "sensor.garden": { state: "1", attributes: attrs },
+        "light.a": { attributes: { friendly_name: "Farol A", power_w: 4 } },
+      },
+      callService: async (...args) => calls.push(args),
+    };
+    function mount(kind, opts = {}) {
+      const el = win.document.createElement("glm-" + kind);
+      el.setConfig({ entry_id: "garden", zone: "pool", ...opts });
+      el.layout = "grid";
+      el.hass = h;
+      win.document.body.append(el);
+      return el;
+    }
+    const summary = mount("summary"),
+      next = mount("next-change"),
+      diag = mount("diagnostics", { hide_ok: true }),
+      lights = mount("lights");
+    const content = (el) => el.shadowRoot.querySelector("ha-card").textContent;
+    assert.match(content(summary), /0\/1.*Cine.*Noche/);
+    assert.ok(summary.shadowRoot.querySelector("time").textContent);
+    assert.match(content(next), /Diario.*Noche.*5 %/);
+    assert.doesNotMatch(content(next), /Tarde/);
+    assert.match(
+      content(mount("next-change", { zone: "", group: "one" })),
+      /Tarde/,
+    );
+    assert.match(content(lights), /Farol A.*4 W/);
+    assert.equal(diag.style.display, "none");
+    for (const n of [0, 1, 2]) {
+      lights.shadowRoot.querySelectorAll("button")[n].click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    assert.equal(calls.length, 3);
+    assert.equal(calls[0][0], "garden_lighting_manager");
+    assert.equal(calls[0][1], "set_light");
+    assert.equal(calls[0][2].brightness, 65);
+    assert.equal(calls[1][2].brightness, 0);
+    assert.ok(!("brightness" in calls[2][2]));
+    assert.equal(calls[2][2].light, "light.a");
+    decision.phase = "failed";
+    diag.hass = h;
+    assert.match(content(diag), /sin confirmar/);
+    decision.phase = "confirmed";
+    diag.hass = h;
+    assert.equal(diag.style.display, "none");
+    for (const mode of ["observe", "inhibited"]) {
+      attrs.mode = mode;
+      lights.hass = h;
+      assert.ok(lights.shadowRoot.querySelector("button").disabled);
+    }
+    attrs.mode = "control";
+    h.user.is_admin = false;
+    lights.hass = h;
+    assert.ok(lights.shadowRoot.querySelector("button").disabled);
+    h.user.is_admin = true;
+    decision.gate = "blocked";
+    lights.hass = h;
+    assert.ok(lights.shadowRoot.querySelector("button").disabled);
+    const editor = lights.constructor.getConfigElement();
+    editor.hass = h;
+    editor.setConfig({ entry_id: "garden" });
+    let updated;
+    editor.addEventListener(
+      "config-changed",
+      (e) => (updated = e.detail.config),
+    );
+    const select = editor.shadowRoot.querySelectorAll("select")[1];
+    select.value = "pool";
+    select.dispatchEvent(new win.Event("change"));
+    assert.equal(updated.zone, "pool");
+    attrs.collections.zones.pool.push("light.b");
+    summary.hass = h;
+    assert.match(content(summary), /1\/2/);
+    summary.remove();
+  }
   win.close();
   console.log("Panel DOM checks passed");
 }

@@ -3,6 +3,7 @@
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.core import callback
 
+from .engine import action_level
 from .manager_entity import ManagerEntity
 from .runtime import DOMAIN
 
@@ -71,6 +72,8 @@ class LightsOn(SensorEntity):
     @property
     def extra_state_attributes(self):
         status = self.manager.status
+        cfg = self.manager.cfg
+        sessions = self.manager.data["state"].get("sessions", {})
         return dict(
             entry_id=self.manager.entry.entry_id,
             glm_entry_name=self.manager.entry.title,
@@ -80,6 +83,34 @@ class LightsOn(SensorEntity):
                 k: v["name"] for k, v in self.manager.cfg.get("groups", {}).items()
             },
             monitored=len(status),
+            healthy=self.manager.healthy,
+            ready=self.manager.ready,
+            calendar_errors=len(self.manager.agenda.failed),
+            collections={
+                axis: {k: v["members"] for k, v in cfg.get(axis, {}).items()}
+                for axis in ("zones", "groups")
+            },
+            light_details={
+                k: {
+                    "profile": cfg["profiles"].get(light["profile"], {}).get("name"),
+                    "manual": light["manual"],
+                }
+                for k, light in cfg["lights"].items()
+            },
+            active_actions={
+                key: {
+                    "name": cfg["effects"][key]["name"],
+                    "end": session["end"],
+                    "members": [
+                        k
+                        for k in status
+                        if action_level(cfg, cfg["effects"][key], k) >= 0
+                        and k not in session.get("skip", [])
+                    ],
+                }
+                for key, session in sessions.items()
+                if key in cfg["effects"]
+            },
             unknown_or_unavailable=[
                 k for k, v in status.items() if v["actual"] is None
             ],
