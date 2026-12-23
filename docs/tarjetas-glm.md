@@ -41,3 +41,25 @@ power_entities:
 ## Validación
 
 Comprueba en móvil y escritorio que la vista previa coincide con el panel guardado después de navegar a otra vista y volver. Compara los horarios con el panel GLM. Prueba los filtros con dos tarjetas independientes y confirma que la tarjeta de acciones conserva su diseño. Con una luz simulada, comprueba los avisos al perder y recuperar la disponibilidad.
+
+## Presentación de las luces desde la beta 8
+
+En el editor de Luces, elige Lista, Cuadrícula o Compacto. Las tarjetas anteriores conservan la lista. En Compacto, despliega Control para acceder a las órdenes. En Cuadrícula, el anillo representa el brillo real y el objetivo se muestra aparte. El número de columnas es un máximo que se adapta al espacio disponible.
+
+En Nombres e iconos por luz puedes escribir un alias y un icono MDI para cada entidad. Dejar un campo vacío recupera el valor de Home Assistant. Los cambios solo afectan a esa tarjeta.
+
+```yaml
+type: custom:glm-lights
+entry_id: "ID_DE_INSTALACION"
+view: grid
+columns: 3
+size: 14
+on_color: "#ffb300"
+controls: false
+light_names:
+  light.farol: "Farol 001"
+light_icons:
+  light.farol: mdi:outdoor-lamp
+```
+
+El resumen añade una etiqueta de modo, iconos de escenas y acciones, y la cuenta atrás de la siguiente transición. La potencia se calcula en W para la selección. Cuando faltan lecturas se indica la cobertura parcial. Un mismo sensor compartido se suma una sola vez. Si el medidor incluye otras cargas, su lectura corresponde al circuito completo. Sin mediciones se muestra un guion.

@@ -935,7 +935,7 @@ async function test() {
     const content = (el) => el.shadowRoot.querySelector("ha-card").textContent;
     assert.match(content(summary), /0\/1.*Cine.*Noche/);
     assert.ok(summary.shadowRoot.querySelector("time").textContent);
-    assert.match(content(next), /Diario.*Noche.*5 %/);
+    assert.match(content(next), /Diario.*Noche.*5\s%/);
     assert.doesNotMatch(content(next), /Tarde/);
     assert.match(
       content(mount("next-change", { zone: "", group: "one" })),
@@ -988,6 +988,54 @@ async function test() {
     attrs.collections.zones.pool.push("light.b");
     summary.hass = h;
     assert.match(content(summary), /1\/2/);
+    assert.match(content(summary), /4 W · parcial/);
+    assert.equal(summary.shadowRoot.querySelectorAll("time").length, 2);
+    const grid = mount("lights", {
+      view: "grid",
+      columns: 3,
+      controls: false,
+      light_names: { "light.a": "O01" },
+      light_icons: { "light.a": "mdi:lamp" },
+    });
+    grid.layout = "horizontal";
+    assert.equal(
+      grid.shadowRoot.querySelector(".grid").style.getPropertyValue("--cols"),
+      "3",
+    );
+    assert.equal(
+      grid.shadowRoot.querySelector(".dial ha-icon").icon,
+      "mdi:lamp",
+    );
+    assert.equal(
+      grid.shadowRoot.querySelector(".dial").style.getPropertyValue("--fill"),
+      "0%",
+    );
+    assert.match(content(grid), /O01/);
+    assert.equal(grid.shadowRoot.querySelector("button"), null);
+    assert.equal(
+      mount("lights", { view: "compact" }).shadowRoot.querySelectorAll(
+        ".compact details",
+      ).length,
+      2,
+    );
+    assert.ok(lights.shadowRoot.querySelector(".list"));
+    h.states["sensor.meter"] = {
+      state: "7",
+      attributes: { unit_of_measurement: "W" },
+    };
+    summary.setConfig({
+      entry_id: "garden",
+      power_entities: { "light.a": "sensor.meter", "light.b": "sensor.meter" },
+    });
+    assert.match(content(summary), /7 W · parcial/);
+    attrs.active_actions.movie.icon = "mdi:movie";
+    summary.hass = h;
+    assert.ok(
+      [...summary.shadowRoot.querySelectorAll("ha-icon")].some(
+        (g) => g.icon === "mdi:movie",
+      ),
+    );
+
     summary.remove();
   }
   win.close();

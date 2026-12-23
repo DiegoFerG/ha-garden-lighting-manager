@@ -466,7 +466,15 @@ class DashboardEditor extends HTMLElement {
             ? el.checked
             : el.value;
         if (key === "entry_id") {
-          for (const k of ["zone", "group", "lights"]) delete c[k];
+          for (const k of [
+            "zone",
+            "group",
+            "lights",
+            "light_names",
+            "light_icons",
+            "power_entities",
+          ])
+            delete c[k];
         }
         if (val === "" || val.length === 0) delete c[key];
         else c[key] = val;
@@ -511,6 +519,64 @@ class DashboardEditor extends HTMLElement {
     );
     field("color", t("Color", "Color"), null, "#03a9f4", "color");
     field("details", t("Mostrar detalles", "Show details"), null, true);
+    if (this.kind === "lights") {
+      field(
+        "view",
+        t("Presentación", "View"),
+        [
+          ["list", t("Lista", "List")],
+          ["grid", t("Cuadrícula", "Grid")],
+          ["compact", t("Compacto", "Compact")],
+        ],
+        "list",
+      );
+      if (c.view === "grid")
+        field(
+          "columns",
+          t("Columnas máximas", "Maximum columns"),
+          [1, 2, 3, 4, 5, 6].map((n) => [String(n), String(n)]),
+          "3",
+        );
+      field(
+        "on_color",
+        t("Luz encendida", "Light on"),
+        null,
+        "#ffb300",
+        "color",
+      );
+      if (lights.length) {
+        const panel = element(root, "details");
+        panel.open = !!this.editing;
+        panel.ontoggle = () => {
+          if (panel.isConnected) this.editing = panel.open;
+        };
+        element(
+          panel,
+          "summary",
+          t("Nombres e iconos por luz", "Names and icons per light"),
+        );
+        for (const [id, name] of lights) {
+          element(panel, "strong", name);
+          for (const [key, label, hint] of [
+            ["light_names", t("Nombre corto", "Short name"), name],
+            ["light_icons", t("Icono MDI", "MDI icon"), "mdi:lightbulb"],
+          ]) {
+            const input = element(element(panel, "label", label), "input");
+            input.placeholder = hint;
+            input.value = c[key]?.[id] || "";
+            input.onchange = () => {
+              const values = { ...c[key] };
+              if (input.value.trim()) values[id] = input.value.trim();
+              else delete values[id];
+              if (Object.keys(values).length) c[key] = values;
+              else delete c[key];
+              this.editing = true;
+              emit();
+            };
+          }
+        }
+      }
+    }
     if (this.kind === "lights")
       field("controls", t("Mostrar controles", "Show controls"), null, true);
     if (this.kind === "diagnostics")
@@ -529,6 +595,11 @@ class DashboardEditor extends HTMLElement {
           "details",
           "controls",
           "hide_ok",
+          "view",
+          "columns",
+          "on_color",
+          "light_names",
+          "light_icons",
         ])
           delete c[k];
         emit();
@@ -536,8 +607,9 @@ class DashboardEditor extends HTMLElement {
   }
 }
 // Use a single unambiguous power sensor on the same device, or an explicit mapping.
-function powerReadings(h, c, keys) {
+function powerReadings(h, c, keys, aggregate) {
   const result = {},
+    sources = new Set(),
     byDevice = new Map();
   for (const [id, entity] of Object.entries(h.entities || {})) {
     if (
@@ -555,10 +627,32 @@ function powerReadings(h, c, keys) {
     if (
       s?.attributes?.unit_of_measurement === "W" &&
       Number.isFinite(Number(s.state))
+    ) {
+      if (aggregate && sources.has(sensor)) continue;
+      sources.add(sensor);
+      result[k] = Number(s.state);
+    }
+    const attr = h.states[k]?.attributes;
+    const fallback = attr?.power_w ?? attr?.current_power_w;
+    if (
+      result[k] == null &&
+      fallback != null &&
+      Number.isFinite(Number(fallback))
     )
-      result[k] = s.state;
+      result[k] = Number(fallback);
   }
   return result;
+}
+function glyph(parent, icon, color) {
+  const g = element(parent, "ha-icon");
+  g.icon = icon || "mdi:lightbulb";
+  if (color) g.style.color = color;
+  return g;
+}
+function wattsLabel(value, h) {
+  return value == null
+    ? "— W"
+    : value.toLocaleString(h.language, { maximumFractionDigits: 2 }) + " W";
 }
 const dashboardCSS = `
 :host{display:block;min-width:0}
@@ -571,6 +665,25 @@ nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 button{color:var(--primary-text-color);background:var(--secondary-background-color);border:1px solid var(--divider-color);border-radius:10px;flex:auto;min-height:44px;font:inherit;cursor:pointer}
 button:disabled{opacity:.55;cursor:default}
 ha-icon{display:inline-block;width:1.3em;height:1.3em;--mdc-icon-size:1.3em;vertical-align:middle;margin-right:.4em}
+.stats{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
+.stats strong{margin-inline-start:auto}
+.mode{border-radius:1em;font-size:.85em;font-weight:600;padding:3px 10px;color:white;background:#46566b}
+.control{background:#116347}.observe{background:#16599c}.inhibited{background:#913427}
+time{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--secondary-text-color)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(86px,calc((100% - (var(--cols) - 1)*6px)/var(--cols)))),1fr));gap:6px;margin-top:12px}
+.grid section{min-width:0;padding:10px 4px;box-sizing:border-box;border:1px solid var(--divider-color);border-radius:14px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:.9em}
+.grid section>*{max-width:100%}.grid .target{font-size:.9em}.grid nav{width:100%;margin-top:auto;padding-top:6px;flex-direction:column}
+.grid button{padding:2px;min-width:0}
+.dial{width:min(100%,82px);aspect-ratio:1;border-radius:50%;box-sizing:border-box;padding:5px;background:conic-gradient(var(--lit) var(--fill),var(--divider-color,#8884) 0)}
+.dial span{display:flex;flex-direction:column;justify-content:center;align-items:center;background:var(--ha-card-background,var(--card-background-color,#212121));border-radius:50%;height:100%;font-size:min(1em,15px);font-weight:bold;line-height:1.2}
+.dial ha-icon{margin:0;width:24px;height:24px;--mdc-icon-size:24px}
+.list section>span,.list section>strong{display:block}.target{font-weight:600;color:var(--accent)}
+.power{font-size:1.12em;font-weight:bold}
+.compact section{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:8px 0}
+.compact strong{flex:1;min-width:4em}
+.compact nav{flex-basis:100%;margin:0}
+.compact small{font-size:.82em}
+.compact summary{cursor:pointer;padding:8px 0}.compact details[open]{flex-basis:100%}.compact .power{font-size:.9em}
 [role=alert]{color:var(--error-color)}
 `;
 function reason(key, t) {
@@ -612,7 +725,7 @@ function issues(r) {
   if (r.delivery?.error && r.phase !== "confirmed") reasons.add("error");
   return [...reasons];
 }
-const pct = (n) => (n == null ? "—" : n + " %");
+const pct = (n) => (n == null ? "—" : n + "\u00a0%");
 class DashboardCard extends HTMLElement {
   constructor() {
     super();
@@ -663,7 +776,9 @@ class DashboardCard extends HTMLElement {
       a = sensor?.attributes;
     const keys = a ? selected(a, c) : [],
       zone = h.config?.time_zone;
-    this.watts = this.kind === "lights" ? powerReadings(h, c, keys) : {};
+    this.watts = ["lights", "summary"].includes(this.kind)
+      ? powerReadings(h, c, keys, this.kind === "summary")
+      : {};
     const sig = JSON.stringify([
       this.watts,
       sensor,
@@ -745,15 +860,33 @@ class DashboardCard extends HTMLElement {
       .sort((x, y) => a.decisions[x].upcoming[0] - a.decisions[y].upcoming[0]);
     if (this.kind === "summary") {
       const rows = keys.map((k) => a.decisions[k]);
-      line(
-        reason(a.mode, t) +
-          " · " +
-          rows.filter((r) => r.actual > 0).length +
+      const stats = element(card, "div");
+      stats.className = "stats";
+      element(stats, "span", reason(a.mode, t)).className = "mode " + a.mode;
+      element(
+        stats,
+        "span",
+        rows.filter((r) => r.actual > 0).length +
           "/" +
           keys.length +
           " " +
           t("encendidas", "on"),
       );
+      const measured = Object.values(this.watts);
+      const total = measured.length
+        ? measured.reduce((sum, w) => sum + w, 0)
+        : null;
+      const power = element(stats, "strong", wattsLabel(total, h));
+      if (measured.length && measured.length < keys.length)
+        power.append(
+          " · " +
+            t("parcial", "partial") +
+            " (" +
+            measured.length +
+            "/" +
+            keys.length +
+            ")",
+        );
       if (a.ready === false && a.mode !== "control")
         line(
           t(
@@ -762,20 +895,18 @@ class DashboardCard extends HTMLElement {
           ),
         );
       if (warnings.length) line("⚠ " + warnings.length + " · " + warnings[0]);
-      const current = [
-        ...new Set(
-          keys.map((k) =>
-            [
-              a.light_details?.[k]?.profile,
-              a.decisions[k].program,
-              a.decisions[k].scene || "—",
-            ]
-              .filter(Boolean)
-              .join(" · "),
-          ),
-        ),
-      ];
-      line(t("Ahora", "Now") + " · " + (current.join(" / ") || "—"));
+      const current = new Set();
+      for (const k of keys) {
+        const r = a.decisions[k],
+          label = [a.light_details?.[k]?.profile, r.program, r.scene || "—"]
+            .filter(Boolean)
+            .join(" · ");
+        if (current.has(label)) continue;
+        current.add(label);
+        const row = line("");
+        glyph(row, r.scene_icon || "mdi:calendar-clock", r.scene_icon_color);
+        row.append(t("Ahora", "Now") + " · " + label);
+      }
       if (detail) {
         const active = Object.values(a.active_actions || {}).filter(
           (x) =>
@@ -791,7 +922,9 @@ class DashboardCard extends HTMLElement {
             (a.active_actions ? active.length : "—"),
         );
         for (const action of active) {
-          const row = element(block, "div", action.name);
+          const row = element(block, "div");
+          glyph(row, action.icon || "mdi:flash", action.icon_color);
+          row.append(action.name);
           if (action.end > 0) element(row, "time").dataset.end = action.end;
         }
         this.scheduleClock();
@@ -810,6 +943,10 @@ class DashboardCard extends HTMLElement {
       });
       const block = element(card, "section");
       element(block, "strong", t("Después", "Next") + " · " + date);
+      if (this.kind === "summary") {
+        element(block, "time").dataset.end = first;
+        this.scheduleClock();
+      }
       const changes = new Map();
       for (const k of next) {
         const r = a.decisions[k];
@@ -821,11 +958,13 @@ class DashboardCard extends HTMLElement {
         ]
           .filter(Boolean)
           .join(" · ");
-        if (!changes.has(label)) changes.set(label, []);
-        changes.get(label).push(lightName(h, k));
+        if (!changes.has(label)) changes.set(label, { names: [], r });
+        changes.get(label).names.push(lightName(h, k));
       }
-      for (const [label, names] of changes) {
-        element(block, "div", label);
+      for (const [label, { names, r }] of changes) {
+        const row = element(block, "div");
+        glyph(row, r.next_icon || "mdi:clock-outline", r.next_icon_color);
+        row.append(label);
         if (detail && this.kind === "next-change")
           element(block, "small", names.join(", "));
       }
@@ -840,7 +979,17 @@ class DashboardCard extends HTMLElement {
       return;
     }
     if (this.failure) line(this.failure).setAttribute("role", "alert");
-    for (const k of keys) this.light(card, k, a, t);
+    const list = element(card, "div");
+    list.className = ["grid", "compact"].includes(c.view) ? c.view : "list";
+    list.style.setProperty(
+      "--cols",
+      String(Math.max(1, Math.min(6, Math.round(Number(c.columns) || 3)))),
+    );
+    list.style.setProperty(
+      "--lit",
+      /^#[0-9a-f]{6}$/i.test(c.on_color) ? c.on_color : "#ffb300",
+    );
+    for (const k of keys) this.light(list, k, a, t);
   }
   light(card, k, a, t) {
     const h = this.h,
@@ -848,36 +997,72 @@ class DashboardCard extends HTMLElement {
       info = a.light_details?.[k],
       attr = h.states[k]?.attributes || {};
     const box = element(card, "section");
-    element(box, "ha-icon").icon = attr.icon || "mdi:lightbulb";
-    element(box, "strong", lightName(h, k));
+    const c = this.cfg,
+      grid = c.view === "grid",
+      compact = c.view === "compact";
+    const name = c.light_names?.[k] || lightName(h, k);
+    const icon = c.light_icons?.[k] || attr.icon || "mdi:lightbulb";
+    const color = r.actual > 0 ? "var(--lit)" : "var(--secondary-text-color)";
+    if (!grid) glyph(box, icon, color);
+    element(box, "strong", name).title = lightName(h, k);
+    if (grid) {
+      const dial = element(box, "div");
+      dial.className = "dial";
+      dial.style.setProperty(
+        "--fill",
+        Math.max(0, Math.min(100, r.actual ?? 0)) + "%",
+      );
+      const center = element(dial, "span");
+      glyph(center, icon, color);
+      center.append(pct(r.actual));
+      dial.setAttribute(
+        "aria-label",
+        t("Real", "Actual") + " " + pct(r.actual),
+      );
+    } else
+      element(
+        box,
+        "span",
+        (compact ? "" : t("Real", "Actual") + " ") + pct(r.actual),
+      );
     element(
       box,
-      "div",
-      t("Real", "Actual") +
-        " " +
-        pct(r.actual) +
-        " · " +
-        t("Objetivo", "Target") +
-        " " +
-        pct(r.level),
-    );
+      "span",
+      (compact ? "→ " : t("Objetivo", "Target") + " ") + pct(r.level),
+    ).className = "target";
     const external =
       r.gate === "blocked" || r.checks?.reasons?.includes("blocked");
-    const source = a.active_actions?.[r.source]?.name || reason(r.source, t);
-    element(
-      box,
-      "small",
-      [external ? reason("blocked", t) : source, r.scene, reason(r.phase, t)]
-        .filter(Boolean)
-        .join(" · "),
-    );
-    if (this.cfg.details !== false) {
-      const watts = this.watts[k] ?? attr.power_w ?? attr.current_power_w;
-      if (watts != null) element(box, "small", watts + " W");
-      const errors = issues(r);
-      if (errors.length)
-        element(box, "small", errors.map((x) => reason(x, t)).join(", "));
+    const action = a.active_actions?.[r.source];
+    const origin = external
+      ? t("Externo / bloqueado", "External / blocked")
+      : r.source === "manual"
+        ? "Manual"
+        : r.source === "hold"
+          ? reason("hold", t)
+          : t("Automático", "Automatic");
+    if (c.details !== false)
+      element(box, "span", wattsLabel(this.watts[k], h)).className = "power";
+    if (!compact || external || r.source === "manual" || r.source === "hold")
+      element(box, "small", origin);
+    if (!compact && c.details !== false) {
+      const scene = element(box, "small");
+      glyph(
+        scene,
+        action?.icon ||
+          (action ? "mdi:flash" : r.scene_icon || "mdi:calendar-clock"),
+        action ? action.icon_color : r.scene_icon_color,
+      );
+      scene.append(action?.name || r.scene || "—");
     }
+    if (!compact || r.phase !== "confirmed")
+      element(box, "small", reason(r.phase, t));
+    const errors = issues(r);
+    if (errors.length)
+      element(
+        box,
+        "small",
+        errors.map((x) => reason(x, t)).join(", "),
+      ).setAttribute("role", "alert");
     if (this.cfg.controls === false) return;
     const denied = !h.user?.is_admin
       ? t("Requiere administrador", "Admin required")
@@ -893,7 +1078,11 @@ class DashboardCard extends HTMLElement {
                 ? t("Control bloqueado", "Control blocked")
                 : null;
     if (denied) element(box, "small", denied);
-    const nav = element(box, "nav");
+    const controls = compact ? element(box, "details") : box;
+    if (compact) {
+      element(controls, "summary", t("Control", "Control"));
+    }
+    const nav = element(controls, "nav");
     for (const [label, value] of [
       [t("Encender", "On"), info?.manual],
       [t("Apagar", "Off"), 0],

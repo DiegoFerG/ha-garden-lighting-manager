@@ -100,6 +100,8 @@ class LightsOn(SensorEntity):
             active_actions={
                 key: {
                     "name": cfg["effects"][key]["name"],
+                    "icon": cfg["effects"][key].get("icon"),
+                    "icon_color": cfg["effects"][key].get("icon_color"),
                     "end": session["end"],
                     "members": [
                         k

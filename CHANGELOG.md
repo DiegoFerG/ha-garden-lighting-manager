@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.0-beta.8
+
+- #8: Add grid and compact light views, per-light names and icons, brightness gauges, summary power coverage, scene and action icons and countdowns. Existing cards keep list view. Refresh the existing resource with `?v=0.18.0-beta.8`.
+
 ## 0.18.0-beta.7
 
 - #8: Add summary, next change, lights and diagnostics cards, visual editors and area filters. Restart HA and refresh the existing glm-actions.js resource with `?v=0.18.0-beta.7-1`.
