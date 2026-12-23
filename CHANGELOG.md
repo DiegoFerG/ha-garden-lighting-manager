@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.0-beta.3
+
+- Show configured icons and colors in collapsed action and scene headers. Preview changes immediately, including clearing the icon and restoring theme colors. No changes to lighting control.
+
 ## 0.18.0-beta.2
 
 - #1: Action icons, optional colors, visibility and display order. Stable switch IDs and optional dynamic Lovelace card scoped by entry.
