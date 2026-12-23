@@ -6,7 +6,7 @@
 
 Integración personalizada para Home Assistant con perfiles solares y horarios, ambientes y acciones temporales. Las luces se gestionan individualmente mediante entidades `light`. No exige una marca concreta ni un servidor adicional.
 
-**0.18.0-beta.1 · Versión preliminar.** Empieza en observación. En ese modo el panel muestra objetivos y permite simular sesiones sin enviar órdenes. Las pruebas locales usan dispositivos simulados. En HA se han probado las zonas y los diagnósticos en observación. Queda validar el cambio de fin de semana, las excepciones, las transiciones y el control físico.
+**0.18.0-beta.2 · Versión preliminar.** Empieza en observación. En ese modo el panel muestra objetivos y permite simular sesiones sin enviar órdenes. Las pruebas locales usan dispositivos simulados. En HA se han probado las zonas y los diagnósticos en observación. Queda validar el cambio de fin de semana, las excepciones, las transiciones y el control físico.
 En **Luces → Confirmación y avisos** configura la espera, los reintentos y las notificaciones. Consulta la [guía de paneles externos y pruebas](docs/Guia.md#control-desde-otro-panel) antes de activar Control.
 
 En **Estado** y **Diagnóstico** elige Observación, Control o Inhibido. Control requiere permisos individuales y puede actuar de inmediato. Al actualizar, las instalaciones con luces ya autorizadas conservan el control. El respaldo es opcional. Para integrar otro panel, consulta el selector de modo y los sensores en la [guía](docs/Guia.md).
@@ -90,3 +90,22 @@ Las horas fijas usan la zona horaria de Home Assistant. **Automático por orden*
 - Panel, sensor de diagnóstico, interruptores por efecto, control condicionado por entidad de autoridad y [adaptador opcional para un regulador Shelly independiente](extras/shelly/README.md).
 
 El panel GLM es administrativo. Se pueden usar los interruptores de efecto desde otros paneles de HA, según los permisos de cada usuario. No publiques exportaciones de tu instalación ni secretos.
+
+## Acciones rápidas dinámicas y escenas
+
+Desde 0.18.0-beta.2, en **Acciones → Editar** puedes cambiar el nombre, icono MDI, color, orden visual (0–9999, menor primero) y visibilidad. A igualdad de orden se mantiene la secuencia de configuración. Ocultar conserva el interruptor, las sesiones y los disparadores. La prioridad sigue siendo independiente. En **Perfiles**, cada escena admite su propio icono y color. **Usar tema** quita el color personalizado.
+
+Para probar la tarjeta en paralelo, conserva las tarjetas anteriores. Tras actualizar y reiniciar Home Assistant, registra una vez el recurso de tipo **Módulo JavaScript** en los recursos de los paneles.
+
+`/garden_lighting_manager/glm-actions.js?v=0.18.0-beta.2`
+
+En Herramientas de desarrollador → Estados, copia el atributo `entry_id` de un interruptor de GLM. Añade una tarjeta manual por instalación.
+
+```yaml
+type: custom:glm-actions
+entry_id: "SUSTITUIR_POR_EL_ENTRY_ID"
+```
+
+La tarjeta descubre los interruptores con `glm_action` y muestra los habilitados, disponibles y visibles de esa instalación. Usa `action_name`, `icon`, `icon_color`, `display_order`, `display_index`, `quick_visible`, `action_kind` y `end` (segundos Unix). Pulsar ejecuta o cancela la acción, incluidos los ensayos de 30 s de acciones por evento. En Control puede actuar sobre luces reales.
+
+El atributo `decisions` del sensor incluye por luz `scene_icon`, `scene_icon_color`, `next_icon` y `next_icon_color`. Los valores vacíos o nulos indican el aspecto predeterminado. Se conserva el formato de `upcoming`.

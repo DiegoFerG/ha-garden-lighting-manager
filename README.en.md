@@ -2,7 +2,7 @@
 
 [Español](README.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
-**0.18.0-beta.1 preview.** A custom Home Assistant integration for time and solar profiles, temporary effects and individual light decisions. Local checks use simulated devices. Zones and groups were tested in HA in observation mode in 0.6.0. The new panel and physical controls still need field testing.
+**0.18.0-beta.2 preview.** A custom Home Assistant integration for time and solar profiles, temporary effects and individual light decisions. Local checks use simulated devices. Zones and groups were tested in HA in observation mode in 0.6.0. The new panel and physical controls still need field testing.
 Configure retries, initial delay and persistent alerts under Lights. Diagnostics tracks HA brightness confirmation. Administrators can use garden_lighting_manager.set_light, retry_light and set_panel_visible. Direct panel access at /garden-lighting remains available when hidden. The [guide](docs/Guia.md) includes dashboard examples and a commissioning checklist.
 
 Overview and Diagnostics offer Observation, Control and Inhibited. New installations start in observation. Existing live installations keep control. Authorize lights individually before activating control, which can send commands immediately. External authority is optional. Dashboards can use the Mode selector (observe, control, inhibited), Healthy, Ready, Last cycle, Cycle duration and Errors.
@@ -44,3 +44,14 @@ Create overlapping location zones and functional groups under **Zones and groups
 Bulk profile assignment affects current members once. Each light keeps one profile and its existing schedule and live permissions. Export settings before upgrading and restore the matching configuration when downgrading.
 
 In **Actions**, use **Find** to search by entity name or ID. The open editor checks draft conditions every second without starting a session. Temporary actions require a new matching transition. **Diagnostics** refreshes every five seconds unless there are unsaved changes. It shows the last recorded automatic outcome per action in memory until reload or action edits. Individual lights can still be inhibited.
+
+## Dynamic action card and scene icons
+
+In Actions choose an MDI icon, optional color, display order (0–9999 ascending) and visibility. Hiding an action preserves its switch and triggers. Display order is independent of priority. Profiles support per-scene icons and colors. Use theme removes the override. Sensor decisions expose scene_icon, scene_icon_color, next_icon and next_icon_color per light.
+
+After restarting HA add `/garden_lighting_manager/glm-actions.js?v=0.18.0-beta.2` as a JavaScript module dashboard resource. Copy the entry_id attribute from a GLM switch. Add one manual card per instance. Tapping starts or cancels an action and can control real lights.
+
+```yaml
+type: custom:glm-actions
+entry_id: "YOUR_ENTRY_ID"
+```

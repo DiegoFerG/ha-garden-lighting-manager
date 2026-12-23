@@ -30,7 +30,14 @@ async def async_setup(hass, config):
     websocket_api.async_register_command(hass, ws)
     url = "/garden_lighting_manager/panel.js"
     await hass.http.async_register_static_paths(
-        [StaticPathConfig(url, str(Path(__file__).parent / "panel.js"), False)]
+        [
+            StaticPathConfig(
+                "/garden_lighting_manager/" + name,
+                str(Path(__file__).parent / name),
+                False,
+            )
+            for name in ("panel.js", "glm-actions.js")
+        ]
     )
     settings = Store(hass, 1, DOMAIN + ".sidebar")
     sidebar_lock = asyncio.Lock()
@@ -42,7 +49,7 @@ async def async_setup(hass, config):
             "glm-panel",
             sidebar_title="GLM" if visible else None,
             sidebar_icon="mdi:outdoor-lamp",
-            module_url=url + "?v=0.18.0-beta.1",
+            module_url=url + "?v=0.18.0-beta.2",
             require_admin=True,
         )
 

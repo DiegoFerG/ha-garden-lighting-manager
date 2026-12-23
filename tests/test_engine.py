@@ -39,6 +39,77 @@ class Regression(unittest.TestCase):
         self.c = e.validate(e.initial([LIGHT]))
         self.s = {}
 
+    def test_existing_action_switch(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        modules = {
+            "homeassistant.components.switch": SimpleNamespace(SwitchEntity=object),
+            "homeassistant.core": SimpleNamespace(callback=lambda fn: fn),
+            "glm.runtime": SimpleNamespace(DOMAIN="glm"),
+        }
+        with patch.dict(sys.modules, modules):
+            from glm.switch import Effect
+
+        manager = SimpleNamespace(
+            cfg=self.c,
+            entry=SimpleNamespace(entry_id="home", title="Garden"),
+            data={"state": self.s},
+        )
+        switch = Effect(manager, "arrival")
+        self.assertEqual(switch._attr_unique_id, "home_effect_arrival")
+        self.assertTrue(switch.extra_state_attributes["quick_visible"])
+        effect = self.c["effects"]["arrival"]
+        effect.update(name="Welcome", icon="mdi:home", quick_visible=False)
+        e.session(self.s, self.c["effects"], "arrival", True, 2)
+        self.assertTrue(switch.is_on)
+        self.assertTrue(switch.available)
+        self.assertEqual(switch.name, "GLM Garden Welcome")
+        self.assertEqual(switch.icon, "mdi:home")
+        self.assertEqual(switch.extra_state_attributes["entry_id"], "home")
+        self.assertFalse(switch.extra_state_attributes["quick_visible"])
+        self.assertEqual(
+            Effect(manager, "arrival")._attr_unique_id, switch._attr_unique_id
+        )
+        del self.c["effects"]["arrival"]
+        self.assertFalse(switch.available)
+        self.assertFalse(switch.extra_state_attributes["quick_visible"])
+
+    def test_presentation_is_independent(self):
+        rules = self.c["profiles"]["access"]["rules"]
+        other = deepcopy(self.c["profiles"]["access"])
+        self.c["profiles"]["second"] = other
+        other["rules"][0].update(icon="mdi:star")
+        events = [(1, rules[0]), (5, rules[1])]
+        before = e.resolve(self.c, self.s, LIGHT, events, 3)
+        rules[0].update(icon="mdi:weather-sunny", icon_color="#ffcc00")
+        rules[1].update(icon="mdi:moon", icon_color="#112233")
+        effect = self.c["effects"]["arrival"]
+        effect.update(icon="mdi:home", quick_visible=False, display_order=100)
+        e.validate(self.c)
+        after = e.resolve(self.c, self.s, LIGHT, events, 3)
+        for key in ("level", "transition", "upcoming", "next_level", "scheduled"):
+            self.assertEqual(before[key], after[key])
+        self.assertEqual(after["scene_icon"], "mdi:weather-sunny")
+        self.assertEqual(after["next_icon_color"], "#112233")
+        self.c["lights"][LIGHT]["profile"] = "second"
+        other_events = [(1, other["rules"][0])]
+        second = e.resolve(self.c, self.s, LIGHT, other_events, 3)
+        self.assertEqual(second["scene_icon"], "mdi:star")
+        self.assertIsNone(second["next_icon"])
+        e.session(self.s, self.c["effects"], "arrival", True, 2)
+        self.assertEqual(e.resolve(self.c, self.s, LIGHT, events, 3)["level"], 75)
+        for key, value in (
+            ("display_order", -1),
+            ("quick_visible", 1),
+            ("icon", "html"),
+            ("icon_color", "url(x)"),
+        ):
+            invalid = deepcopy(self.c)
+            invalid["effects"]["arrival"][key] = value
+            with self.assertRaises(ValueError):
+                e.validate(invalid)
+
     def test_solar_24(self):
         for rise, setting, dark, rows in [
             (

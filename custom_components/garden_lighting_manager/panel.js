@@ -307,9 +307,7 @@ class GardenPanel extends HTMLElement {
       );
       const parts = [Math.floor(n / 60) % 60, n % 60];
       if (n >= 3600) parts.unshift(Math.floor(n / 3600));
-      el.textContent = parts
-        .map((v) => String(v).padStart(2, "0"))
-        .join(":");
+      el.textContent = parts.map((v) => String(v).padStart(2, "0")).join(":");
     }
   }
   t(es, en) {
@@ -420,6 +418,80 @@ class GardenPanel extends HTMLElement {
       change?.(obj[key]);
     };
     return input;
+  }
+  appearance(parent, item) {
+    const t = this.t.bind(this);
+    const group = this.node(parent, "div", null, "appearance");
+    const fallback = this.field(
+      group,
+      item,
+      "icon",
+      t("Icono MDI", "MDI icon"),
+    );
+    fallback.placeholder = "mdi:lightbulb";
+    const mount = () => {
+      const native = customElements.get("ha-icon-picker");
+      if (!native && !customElements.get("ha-form")) return;
+      const picker = this.node(group, native ? "ha-icon-picker" : "ha-form");
+      group.prepend(picker);
+      picker.hass = this.h;
+      if (native) {
+        picker.label = t("Icono", "Icon");
+        picker.value = item.icon || "";
+      } else {
+        picker.schema = [{ name: "icon", selector: { icon: {} } }];
+        picker.data = { icon: item.icon || "" };
+        picker.computeLabel = () => t("Icono", "Icon");
+      }
+      fallback.parentElement.hidden = true;
+      picker.addEventListener("value-changed", (event) => {
+        item.icon =
+          (native ? event.detail.value : event.detail.value?.icon) || "";
+        if (!native) picker.data = { icon: item.icon };
+        this.updateDraft();
+      });
+    };
+    if (customElements.get("ha-icon-picker") || customElements.get("ha-form"))
+      mount();
+    else if (window.loadCardHelpers) {
+      this.iconLoader ??= window
+        .loadCardHelpers()
+        .then(async (helpers) => {
+          const card = helpers.createCardElement({
+            type: "button",
+            entity: "sun.sun",
+          });
+          await card.constructor.getConfigElement?.();
+        })
+        .catch(() => {});
+      this.iconLoader.then(mount);
+    }
+    const label = this.node(group, "label", t("Color del icono", "Icon color"));
+    const color = this.node(label, "input");
+    color.type = "color";
+    color.value = item.icon_color || "#03a9f4";
+    const reset = this.button(group, t("Usar tema", "Use theme"), () => {
+      delete item.icon_color;
+      reset.disabled = true;
+      this.updateDraft();
+    });
+    reset.disabled = !item.icon_color;
+    color.oninput = () => {
+      item.icon_color = color.value;
+      reset.disabled = false;
+      this.updateDraft();
+    };
+  }
+  sceneLine(parent, icon, color, text) {
+    const line = this.node(parent, "small");
+    if (icon || color) {
+      const glyph = this.node(line, "ha-icon");
+      glyph.setAttribute("icon", icon || "mdi:palette-outline");
+      glyph.style.color = color || "var(--state-icon-color, currentColor)";
+      glyph.style.setProperty("--mdc-icon-size", "18px");
+      line.append(" ");
+    }
+    line.append(text);
   }
   card(parent, title) {
     const box = this.node(parent, "section");
@@ -651,6 +723,10 @@ class GardenPanel extends HTMLElement {
       this.root,
       "style",
       `
+      .appearance{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0;grid-column:1/-1}
+      .appearance [hidden]{display:none}
+      .appearance ha-icon-picker{max-width:100%}
+      .appearance input[type=color]{width:64px;padding:2px}
       :host{display:block;height:100%;min-height:0;overflow:clip;background:var(--primary-background-color);color:var(--primary-text-color);font:15px/1.5 system-ui}
       main{display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);height:calc(100vh - var(--glm-offset,0px));height:calc(100dvh - var(--glm-offset,0px));max-height:100%}
 .viewport{overflow:auto;overscroll-behavior:contain;min-height:0}
@@ -1685,7 +1761,11 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         );
         return;
       }
-      const effects = Object.entries(cfg.effects).filter(([, e]) => e.enabled);
+      const effects = Object.entries(cfg.effects)
+        .filter(([, e]) => e.enabled && e.quick_visible !== false)
+        .sort(
+          ([, a], [, b]) => (a.display_order ?? 0) - (b.display_order ?? 0),
+        );
       master();
       const heading = this.node(main, "div", null, "row");
       this.node(heading, "h3", t("Acciones", "Actions"));
@@ -1722,6 +1802,8 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
               ? "mdi:timer-outline"
               : "mdi:play-circle-outline",
         );
+        if (e.icon) icon.setAttribute("icon", e.icon);
+        if (e.icon_color) icon.style.color = e.icon_color;
         const text = this.node(b, "span", e.name);
         this.node(
           text,
@@ -1808,9 +1890,10 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           "strong",
           cfg.effects[r.source]?.name || translate(r.source || "—"),
         );
-        this.node(
+        this.sceneLine(
           info,
-          "small",
+          r.scene_icon,
+          r.scene_icon_color,
           t("Escena base · ", "Base scene · ") + translate(r.scene || "—"),
         );
         const profile = cfg.profiles[cfg.lights[k].profile];
@@ -1831,9 +1914,10 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
               cfg.effects[by]?.name,
           );
         if (r.upcoming)
-          this.node(
+          this.sceneLine(
             info,
-            "small",
+            r.next_icon,
+            r.next_icon_color,
             t("Después · ", "Next · ") +
               translate(r.upcoming[1]) +
               " · " +
@@ -2785,6 +2869,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
             refresh();
             this.field(row, r, "enabled", t("Activa", "Enabled"));
             this.field(row, r, "name", t("Escena", "Scene"));
+            this.appearance(row, r);
             this.field(
               row,
               r,
@@ -3464,6 +3549,35 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           },
         );
         render();
+        this.appearance(box, e);
+        const presentation = {
+          display_order: e.display_order ?? 0,
+          quick_visible: e.quick_visible ?? true,
+        };
+        const order = this.field(
+          box,
+          presentation,
+          "display_order",
+          t("Orden visual", "Display order"),
+          null,
+          (v) => {
+            e.display_order = v;
+            this.updateDraft();
+          },
+        );
+        order.min = 0;
+        order.max = 9999;
+        this.field(
+          box,
+          presentation,
+          "quick_visible",
+          t("Mostrar en acciones rápidas", "Show in quick actions"),
+          null,
+          (v) => {
+            e.quick_visible = v;
+            this.updateDraft();
+          },
+        );
         clone(box, cfg.effects, id);
         remove(box, cfg.effects, id);
       }

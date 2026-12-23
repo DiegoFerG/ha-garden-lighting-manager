@@ -67,6 +67,17 @@ def number(n, low, high):
     return type(n) in (float, int) and isfinite(n) and low <= n <= high
 
 
+def validate_appearance(item):
+    for key, pattern in (
+        ("icon", r"mdi:[a-z0-9-]{1,100}"),
+        ("icon_color", r"#[0-9a-fA-F]{6}"),
+    ):
+        value = item.get(key, "")
+        check(
+            isinstance(value, str) and (not value or re.fullmatch(pattern, value)), key
+        )
+
+
 def validate(cfg):
     """Reject malformed imports before any change to the running configuration."""
     check(
@@ -199,6 +210,10 @@ def validate(cfg):
                     "Empty weekly schedule",
                 )
     for key, e in cfg["effects"].items():
+        validate_appearance(e)
+        order = e.get("display_order", 0)
+        check(type(order) is int and 0 <= order <= 9999, "display_order")
+        check(type(e.get("quick_visible", True)) is bool, "quick_visible")
         e["kind"] = {"arrival": "temporary", "special": "ambient"}.get(
             e["kind"], e["kind"]
         )
@@ -278,6 +293,7 @@ def validate_rules(p, levels):
     seen_clocks = set()
     offset = 0
     for r in p["rules"]:
+        validate_appearance(r)
         check(
             isinstance(r["name"], str)
             and r["name"].strip()
@@ -450,22 +466,21 @@ def action_level(cfg, effect, key):
 def resolve(cfg, state, key, events, now):
     light = cfg["lights"][key]
     past = [r for at, r in events if at <= now]
-    upcoming = next(
-        (
-            (at, r["name"], r["overrides"].get(key, r["level"]))
-            for at, r in events
-            if at > now
-        ),
-        None,
-    )
+    at, following = next(((at, r) for at, r in events if at > now), (None, None))
     rule = past[-1] if past else None
     level = rule["overrides"].get(key, rule["level"]) if rule else None
     result = dict(
         program=rule.get("program") if rule else None,
         scene=rule["name"] if rule else None,
         scheduled=level,
-        upcoming=upcoming[:2] if upcoming else None,
-        next_level=upcoming[2] if upcoming else None,
+        scene_icon=(rule or {}).get("icon"),
+        scene_icon_color=(rule or {}).get("icon_color"),
+        upcoming=(at, following["name"]) if following else None,
+        next_icon=(following or {}).get("icon"),
+        next_icon_color=(following or {}).get("icon_color"),
+        next_level=following["overrides"].get(key, following["level"])
+        if following
+        else None,
         transition=light["transition"],
     )
     source = "profile"

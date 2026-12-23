@@ -150,8 +150,13 @@ async function test() {
   try {
     win.Date.now = () => 1000000;
     for (const [seconds, expected] of [
-      [14372, "03:59:32"], [3600, "01:00:00"], [3599, "59:59"],
-      [300, "05:00"], [1, "00:01"], [0, "00:00"], [-1, "00:00"],
+      [14372, "03:59:32"],
+      [3600, "01:00:00"],
+      [3599, "59:59"],
+      [300, "05:00"],
+      [1, "00:01"],
+      [0, "00:00"],
+      [-1, "00:00"],
     ]) {
       timer.dataset.end = String(1000 + seconds);
       app.tick(clockSample);
@@ -570,6 +575,91 @@ async function test() {
   );
   assert.match(panel.querySelector(".evaluation").textContent, /No se cumple/);
   assert.equal(app.dirty, true);
+  win.customElements.define("ha-icon-picker", class extends win.HTMLElement {});
+  const host = win.document.createElement("div");
+  const item = {};
+  app.appearance(host, item);
+  host
+    .querySelector("ha-icon-picker")
+    .dispatchEvent(
+      new win.CustomEvent("value-changed", { detail: { value: "mdi:home" } }),
+    );
+  assert.equal(item.icon, "mdi:home");
+  const color = host.querySelector("input[type=color]");
+  color.value = "#abc123";
+  color.oninput();
+  assert.equal(item.icon_color, color.value);
+  for (const dark of [true, false]) {
+    app.h.themes = { darkMode: dark };
+    app.sceneLine(host, item.icon, item.icon_color, "Scene");
+    assert.equal(host.lastChild.style.color, "");
+    assert.equal(host.lastChild.firstChild.style.color, "rgb(171, 193, 35)");
+  }
+  host.querySelector("button").click();
+  assert.equal(item.icon_color, undefined);
+  win.eval(
+    fs.readFileSync(
+      "custom_components/garden_lighting_manager/glm-actions.js",
+      "utf8",
+    ),
+  );
+  const card = win.document.createElement("glm-actions");
+  card.setConfig({ entry_id: "one" });
+  win.document.body.append(card);
+  const action = (entry_id, action_name, display_order) => ({
+    state: "off",
+    attributes: {
+      entry_id,
+      action_name,
+      display_order,
+      quick_visible: true,
+      glm_action: true,
+    },
+  });
+  const states = {
+    "switch.a": action("one", "A", 2),
+    "switch.b": action("two", "B", 0),
+  };
+  const cardCalls = [];
+  const update = () => {
+    card.hass = {
+      states,
+      language: "es",
+      callService: (...args) => cardCalls.push(args),
+    };
+  };
+  const names = () =>
+    [...card.shadowRoot.querySelectorAll("strong")].map((el) => el.textContent);
+  update();
+  assert.deepEqual(names(), ["A"]);
+  states["switch.c"] = action("one", "C", 1);
+  update();
+  assert.deepEqual(names(), ["C", "A"]);
+  Object.assign(states["switch.a"].attributes, {
+    action_name: "Home",
+    display_order: 0,
+    end: 4600,
+  });
+  states["switch.a"].state = "on";
+  win.Date.now = () => 1000000;
+  update();
+  assert.deepEqual(names(), ["Home", "C"]);
+  assert.match(card.shadowRoot.textContent, /01:00:00/);
+  win.Date.now = () => 1001000;
+  card.tick();
+  assert.match(card.shadowRoot.textContent, /59:59/);
+  card.shadowRoot.querySelector("button").click();
+  assert.equal(cardCalls[0][1], "turn_off");
+  assert.equal(cardCalls[0][2].entity_id, "switch.a");
+  states["switch.a"].attributes.quick_visible = false;
+  update();
+  assert.deepEqual(names(), ["C"]);
+  delete states["switch.c"];
+  update();
+  assert.deepEqual(names(), []);
+  card.setConfig({ entry_id: "two" });
+  assert.deepEqual(names(), ["B"]);
+  card.remove();
   win.close();
   console.log("Panel DOM checks passed");
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.0-beta.2
+
+- #1: Action icons, optional colors, visibility and display order. Stable switch IDs and optional dynamic Lovelace card scoped by entry.
+- #2: Current and next scene icons and colors per light. Existing configuration uses theme defaults. No change to scheduling or priority.
+
 ## 0.18.0-beta.1
 
 - Show hours only for countdowns of one hour or more in the GLM panel and the optional Lovelace example in `extras/lovelace/acciones.yaml`. No changes to session duration or light control.

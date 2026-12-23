@@ -24,7 +24,11 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 class Effect(SwitchEntity):
     _attr_should_poll = False
-    _attr_icon = "mdi:lightbulb-group-outline"
+
+    @property
+    def icon(self):
+        effect = self.manager.cfg["effects"].get(self.key, {})
+        return effect.get("icon") or "mdi:lightbulb-group-outline"
 
     def __init__(self, m, key):
         self.manager = m
@@ -54,8 +58,18 @@ class Effect(SwitchEntity):
 
     @property
     def extra_state_attributes(self):
+        effects = self.manager.cfg["effects"]
+        item = effects.get(self.key, {})
         return dict(
             effect=self.key,
+            glm_action=True,
+            action_name=item.get("name", self.key),
+            action_kind=item.get("kind"),
+            icon_color=item.get("icon_color") or None,
+            display_order=item.get("display_order", 0),
+            display_index=list(effects).index(self.key) if item else -1,
+            quick_visible=item.get("quick_visible", True)
+            and item.get("enabled", False),
             entry_id=self.manager.entry.entry_id,
             **self.manager.data["state"].get("sessions", {}).get(self.key, {}),
         )
