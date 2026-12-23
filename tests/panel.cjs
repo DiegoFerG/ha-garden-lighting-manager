@@ -818,6 +818,38 @@ async function test() {
       assert.equal(icon.parentElement.style.overflow, "hidden");
     };
     verifyIcon();
+    // hui-card sets layout and preview after setConfig, then updates hass.
+    for (const layout of ["grid", "sections", undefined]) {
+      card.layout = layout;
+      card.preview = true;
+      states["switch.b"].state = "on";
+      update();
+      verifyIcon();
+      assert.match(
+        card.shadowRoot.querySelector("style").textContent,
+        /min-height:130px/,
+      );
+      assert.match(
+        card.shadowRoot.querySelector("div").style.gridTemplateColumns,
+        /repeat\(3,/,
+      );
+      assert.equal(
+        card.shadowRoot.querySelector("button").getAttribute("aria-pressed"),
+        "true",
+      );
+      card.setConfig(emitted);
+      assert.equal(card.layout, layout);
+      card.preview = false;
+      card.remove();
+      win.document.body.append(card);
+      states["switch.b"].state = "off";
+      update();
+      verifyIcon();
+      assert.equal(
+        card.shadowRoot.querySelector("button").getAttribute("aria-pressed"),
+        "false",
+      );
+    }
     card.shadowRoot.querySelector("style").remove();
     verifyIcon();
     card.remove();

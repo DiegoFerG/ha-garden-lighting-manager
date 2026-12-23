@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.0-beta.6
+
+- #7: Keep action card settings separate from the layout property assigned by Home Assistant. Preserve icon sizes and columns in preview, after state changes and on reconnect. Update the existing resource query to `?v=0.18.0-beta.6` and reload once.
+
 ## 0.18.0-beta.5
 
 - #7: Bound icon dimensions and preserve dashboard columns when the browser temporarily loses card styles. Reapply layout on reconnection. Update the existing resource query to `?v=0.18.0-beta.5` and reload once. No lighting control changes.

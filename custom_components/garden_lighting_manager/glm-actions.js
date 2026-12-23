@@ -156,6 +156,8 @@ class GLMActionsEditor extends HTMLElement {
 }
 // One card per GLM entry. HA owns switch state and session expiry.
 class GLMActions extends HTMLElement {
+  // Lovelace assigns card.layout independently of the user configuration.
+  #appearance;
   static getConfigElement() {
     return document.createElement("glm-actions-editor");
   }
@@ -173,7 +175,7 @@ class GLMActions extends HTMLElement {
       (typeof config.entry_id !== "string" || !config.entry_id.trim())
     )
       throw new Error("GLM: entry_id");
-    this.layout = appearance(config);
+    this.#appearance = appearance(config);
     this.entry = config.entry_id;
     this.signature = null;
     this.render();
@@ -210,13 +212,13 @@ class GLMActions extends HTMLElement {
     }
   }
   getCardSize() {
-    const layout = this.layout || appearance({});
+    const layout = this.#appearance || appearance({});
     const rows = Math.ceil((this.count || 0) / layout.columns);
     return Math.max(1, Math.ceil((rows * layout.button_height) / 50));
   }
   render() {
-    if (!this.h || !this.layout) return;
-    const layout = this.layout;
+    if (!this.h || !this.#appearance) return;
+    const layout = this.#appearance;
     if (!this.entry) {
       this.shadowRoot.textContent = this.h.language?.startsWith("es")
         ? "Selecciona una instalación GLM"
@@ -279,7 +281,7 @@ class GLMActions extends HTMLElement {
         display: "block",
         width: size,
         maxWidth: "100%",
-        aspectRatio: "1",
+        height: size,
         maxHeight: size,
         overflow: "hidden",
         lineHeight: "0",
