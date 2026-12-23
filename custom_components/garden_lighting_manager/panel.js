@@ -419,7 +419,24 @@ class GardenPanel extends HTMLElement {
     };
     return input;
   }
-  appearance(parent, item) {
+  appearance(parent, item, heading) {
+    const updateIcon = () => {
+      let icon = heading.querySelector("ha-icon");
+      if (!item.icon) {
+        icon?.remove();
+        return;
+      }
+      if (!icon) {
+        icon = document.createElement("ha-icon");
+        icon.setAttribute("aria-hidden", "true");
+        icon.style.setProperty("--mdc-icon-size", "20px");
+        icon.style.marginInlineEnd = "6px";
+        heading.prepend(icon);
+      }
+      icon.setAttribute("icon", item.icon);
+      icon.style.color = item.icon_color || "";
+    };
+    updateIcon();
     const t = this.t.bind(this);
     const group = this.node(parent, "div", null, "appearance");
     const fallback = this.field(
@@ -429,6 +446,7 @@ class GardenPanel extends HTMLElement {
       t("Icono MDI", "MDI icon"),
     );
     fallback.placeholder = "mdi:lightbulb";
+    fallback.addEventListener("input", updateIcon);
     const mount = () => {
       const native = customElements.get("ha-icon-picker");
       if (!native && !customElements.get("ha-form")) return;
@@ -447,6 +465,7 @@ class GardenPanel extends HTMLElement {
       picker.addEventListener("value-changed", (event) => {
         item.icon =
           (native ? event.detail.value : event.detail.value?.icon) || "";
+        updateIcon();
         if (!native) picker.data = { icon: item.icon };
         this.updateDraft();
       });
@@ -472,12 +491,14 @@ class GardenPanel extends HTMLElement {
     color.value = item.icon_color || "#03a9f4";
     const reset = this.button(group, t("Usar tema", "Use theme"), () => {
       delete item.icon_color;
+      updateIcon();
       reset.disabled = true;
       this.updateDraft();
     });
     reset.disabled = !item.icon_color;
     color.oninput = () => {
       item.icon_color = color.value;
+      updateIcon();
       reset.disabled = false;
       this.updateDraft();
     };
@@ -2833,7 +2854,8 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
               if (row.open && row.isConnected) this.openRule = r;
             };
             const head = this.node(row, "summary");
-            const title = this.node(head, "span");
+            const caption = this.node(head, "span");
+            const title = this.node(caption, "span");
             const when = this.node(head, "span", null, "muted");
             const brightness = this.node(head, "span", null, "badge");
             const triggers = {
@@ -2869,7 +2891,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
             refresh();
             this.field(row, r, "enabled", t("Activa", "Enabled"));
             this.field(row, r, "name", t("Escena", "Scene"));
-            this.appearance(row, r);
+            this.appearance(row, r, caption);
             this.field(
               row,
               r,
@@ -3061,7 +3083,8 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         const panel = this.node(main, "details", null, "effect");
         panel.setAttribute("name", "glm-effects");
         const header = this.node(panel, "summary");
-        const title = this.node(header, "strong", e.name);
+        const actionHeading = this.node(header, "strong");
+        const title = this.node(actionHeading, "span", e.name);
         const info = this.node(header, "span", null, "muted");
         if (this.drafts.has(e))
           this.node(header, "span", t("Nuevo", "New"), "badge");
@@ -3549,7 +3572,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           },
         );
         render();
-        this.appearance(box, e);
+        this.appearance(box, e, actionHeading);
         const presentation = {
           display_order: e.display_order ?? 0,
           quick_visible: e.quick_visible ?? true,

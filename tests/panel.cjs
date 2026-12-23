@@ -578,7 +578,10 @@ async function test() {
   win.customElements.define("ha-icon-picker", class extends win.HTMLElement {});
   const host = win.document.createElement("div");
   const item = {};
-  app.appearance(host, item);
+  const heading = win.document.createElement("strong");
+  heading.textContent = "Dinner";
+  app.appearance(host, item, heading);
+  assert.equal(heading.querySelector("ha-icon"), null);
   host
     .querySelector("ha-icon-picker")
     .dispatchEvent(
@@ -589,6 +592,9 @@ async function test() {
   color.value = "#abc123";
   color.oninput();
   assert.equal(item.icon_color, color.value);
+  assert.equal(heading.firstChild.getAttribute("icon"), "mdi:home");
+  assert.equal(heading.firstChild.style.color, "rgb(171, 193, 35)");
+  assert.equal(heading.textContent, "Dinner");
   for (const dark of [true, false]) {
     app.h.themes = { darkMode: dark };
     app.sceneLine(host, item.icon, item.icon_color, "Scene");
@@ -597,6 +603,11 @@ async function test() {
   }
   host.querySelector("button").click();
   assert.equal(item.icon_color, undefined);
+  assert.equal(heading.firstChild.style.color, "");
+  host.querySelector("ha-icon-picker").dispatchEvent(
+    new win.CustomEvent("value-changed", { detail: { value: "" } }),
+  );
+  assert.equal(heading.querySelector("ha-icon"), null);
   win.eval(
     fs.readFileSync(
       "custom_components/garden_lighting_manager/glm-actions.js",
