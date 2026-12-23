@@ -71,6 +71,7 @@ class Effect(SwitchEntity):
             quick_visible=item.get("quick_visible", True)
             and item.get("enabled", False),
             entry_id=self.manager.entry.entry_id,
+            glm_entry_name=self.manager.entry.title,
             **self.manager.data["state"].get("sessions", {}).get(self.key, {}),
         )
 

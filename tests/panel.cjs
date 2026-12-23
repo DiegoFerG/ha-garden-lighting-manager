@@ -575,6 +575,88 @@ async function test() {
   );
   assert.match(panel.querySelector(".evaluation").textContent, /No se cumple/);
   assert.equal(app.dirty, true);
+  {
+    // Hidden actions stay operable without editing the saved visibility flag.
+    const sandbox = win.document.createElement("glm-panel");
+    const demo = structuredClone(data);
+    const template = demo.cfg.effects.arrival;
+    demo.cfg.effects = {
+      hidden: {
+        ...template,
+        name: "Dinner",
+        kind: "ambient",
+        duration: 0,
+        quick_visible: false,
+      },
+      sensor: {
+        ...template,
+        name: "Sensor",
+        kind: "event",
+        trigger: "binary_sensor.demo",
+      },
+      disabled: { ...template, name: "Disabled", enabled: false },
+    };
+    demo.state.sessions = {};
+    const calls6 = [];
+    sandbox.hass = {
+      ...app.h,
+      callWS: async (msg) => {
+        if (msg.op === "session") {
+          calls6.push([msg.key, msg.value]);
+          if (msg.value) demo.state.sessions[msg.key] = { start: now, end: 0 };
+          else delete demo.state.sessions[msg.key];
+        }
+        return structuredClone(demo);
+      },
+    };
+    win.document.body.append(sandbox);
+    await wait();
+    const view = sandbox.root;
+    const press = (selector, text) =>
+      [...view.querySelectorAll(selector)]
+        .find((b) => b.textContent.includes(text))
+        .click();
+    assert.equal(view.querySelectorAll(".overview button").length, 1);
+    press("button", "Todas las acciones");
+    assert.equal(view.querySelectorAll(".overview button").length, 2);
+    press(".overview button", "Dinner");
+    await wait();
+    press("button", "Solo rápidas");
+    assert.match(
+      view.querySelector(".hidden-active").textContent,
+      /DinnerCancelar/,
+    );
+    press(".hidden-active button", "Dinner");
+    await wait();
+    assert(!view.querySelector(".hidden-active"));
+    demo.state.sessions.hidden = { start: now, end: now + 120 };
+    await sandbox.request();
+    assert(view.querySelector(".hidden-active time"));
+    press("button", "Editar");
+    const control = (id) => view.querySelector('[data-effect="' + id + '"]');
+    const hiddenButton = control("hidden");
+    assert.equal(hiddenButton.closest("details").open, false);
+    assert(!hiddenButton.closest("summary").querySelector("ha-icon").hidden);
+    assert.equal(control("sensor").textContent, "Probar 30 s");
+    assert.equal(control("disabled").disabled, true);
+    hiddenButton.click();
+    await wait();
+    assert.equal(hiddenButton.closest("details").open, false);
+    assert.equal(hiddenButton.textContent, "Activar");
+    hiddenButton.click();
+    await wait();
+    assert.equal(hiddenButton.textContent, "Cancelar");
+    assert.deepEqual(calls6, [
+      ["hidden", true],
+      ["hidden", false],
+      ["hidden", false],
+      ["hidden", true],
+    ]);
+    sandbox.data.cfg.effects.hidden.name = "Draft";
+    sandbox.updateDraft();
+    assert(hiddenButton.disabled);
+    sandbox.remove();
+  }
   win.customElements.define("ha-icon-picker", class extends win.HTMLElement {});
   const host = win.document.createElement("div");
   const item = {};
@@ -604,9 +686,11 @@ async function test() {
   host.querySelector("button").click();
   assert.equal(item.icon_color, undefined);
   assert.equal(heading.firstChild.style.color, "");
-  host.querySelector("ha-icon-picker").dispatchEvent(
-    new win.CustomEvent("value-changed", { detail: { value: "" } }),
-  );
+  host
+    .querySelector("ha-icon-picker")
+    .dispatchEvent(
+      new win.CustomEvent("value-changed", { detail: { value: "" } }),
+    );
   assert.equal(heading.querySelector("ha-icon"), null);
   win.eval(
     fs.readFileSync(
@@ -670,6 +754,68 @@ async function test() {
   assert.deepEqual(names(), []);
   card.setConfig({ entry_id: "two" });
   assert.deepEqual(names(), ["B"]);
+  {
+    const Card = card.constructor;
+    const editor = Card.getConfigElement();
+    win.document.body.append(editor);
+    const config = {
+      type: "custom:glm-actions",
+      entry_id: "one",
+      grid_options: { columns: "full" },
+    };
+    states["switch.a"].attributes.glm_entry_name = "Patio";
+    states["switch.b"].attributes.glm_entry_name = "Patio";
+    editor.setConfig(config);
+    editor.hass = { states, language: "es" };
+    assert.equal(Card.getStubConfig({ states })?.entry_id, undefined);
+    assert.equal(
+      Card.getStubConfig({ states: { "switch.a": states["switch.a"] } })
+        .entry_id,
+      "one",
+    );
+    const ui = editor.shadowRoot;
+    const select = ui.querySelector("select");
+    assert.notEqual(select.options[1].text, select.options[2].text);
+    let emitted;
+    editor.addEventListener("config-changed", (event) => {
+      emitted = event.detail.config;
+      card.setConfig(emitted);
+    });
+    select.value = "two";
+    select.onchange();
+    assert.equal(emitted.entry_id, "two");
+    assert.equal(config.entry_id, "one");
+    for (const [key, value] of Object.entries({
+      columns: 3,
+      button_height: 130,
+      icon_size: 44,
+      name_size: 20,
+      status_size: 15,
+    })) {
+      const input = ui.querySelector('[name="' + key + '"]');
+      input.value = value;
+      input.oninput();
+      assert.equal(emitted[key], value);
+    }
+    ui.querySelector('input[type="checkbox"]').click();
+    assert.equal(emitted.active_background, true);
+    assert.match(card.shadowRoot.textContent, /color-mix/);
+    const other = win.document.createElement("glm-actions");
+    other.setConfig({ entry_id: "two" });
+    other.hass = { states };
+    assert.match(other.shadowRoot.textContent, /repeat\(2,/);
+    assert.match(card.shadowRoot.textContent, /repeat\(3,/);
+    assert.throws(
+      () => other.setConfig({ entry_id: "two", columns: 0 }),
+      /columns/,
+    );
+    ui.querySelector("button").click();
+    assert.equal(emitted.columns, undefined);
+    assert.equal(emitted.grid_options.columns, "full");
+    assert.equal(emitted.entry_id, "two");
+    assert.match(card.shadowRoot.textContent, /repeat\(2,/);
+    editor.remove();
+  }
   card.remove();
   win.close();
   console.log("Panel DOM checks passed");

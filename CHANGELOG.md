@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.0-beta.4
+
+- #6: Access hidden actions temporarily, cancel hidden sessions from Overview and run saved actions directly from the editor.
+- #7: Visual Lovelace editor, instance selector, per-card sizing and optional active tint. Update the existing resource query to `?v=0.18.0-beta.4` and reload. Existing card YAML remains valid.
+
 ## 0.18.0-beta.3
 
 - Show configured icons and colors in collapsed action and scene headers. Preview changes immediately, including clearing the icon and restoring theme colors. No changes to lighting control.

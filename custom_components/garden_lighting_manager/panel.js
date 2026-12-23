@@ -62,7 +62,7 @@ class GardenPanel extends HTMLElement {
         this.h &&
         !this.busy &&
         !this.dirty &&
-        ["summary", "log"].includes(this.page)
+        ["summary", "log", "effects"].includes(this.page)
       )
         this.request();
     }, 5000);
@@ -335,8 +335,26 @@ class GardenPanel extends HTMLElement {
         !this.discarding
       )
         return;
+      if (
+        this.page === "effects" &&
+        data.cfg &&
+        !this.discarding &&
+        (op === "read" || op === "session") &&
+        this.data?.entry === data.entry
+      ) {
+        if (this.dirty) return;
+        if (data.revision === this.data.revision) {
+          this.data.state = data.state;
+          this.data.status = data.status;
+          this.refreshActionButtons();
+          return;
+        }
+      }
       this.discarding = false;
-      if (this.entry !== data.entry) this.lightFilter = null;
+      if (this.entry !== data.entry) {
+        this.lightFilter = null;
+        this.showAllActions = false;
+      }
       const current = this.root.querySelector(".viewport > .page-content");
       const refresh =
         current &&
@@ -357,10 +375,45 @@ class GardenPanel extends HTMLElement {
       this.busy = --this.inflight > 0;
     }
   }
+  actionLabel(effect, session) {
+    if (session) return this.t("Cancelar", "Cancel");
+    return effect.kind === "event"
+      ? this.t("Probar 30 s", "Test 30 s")
+      : this.t("Activar", "Start");
+  }
+  refreshActionButtons() {
+    for (const button of this.root.querySelectorAll(".run-effect")) {
+      const key = button.dataset.effect;
+      const effect = this.data.cfg.effects[key];
+      if (!effect) {
+        button.disabled = true;
+        continue;
+      }
+      const session = this.data.state.sessions?.[key];
+      const label = this.actionLabel(effect, session);
+      button.disabled = this.dirty || !effect.enabled;
+      button.title = this.dirty
+        ? this.t(
+            "Guarda o descarta antes de actuar.",
+            "Save or discard before controlling.",
+          )
+        : "";
+      button.setAttribute("aria-label", label + " · " + effect.name);
+      button.classList.toggle("active", !!session);
+      button.textContent = label;
+      if (session?.end) {
+        button.append(" · ");
+        const clock = this.node(button, "time");
+        clock.dataset.end = session.end;
+        clock.dataset.limit = session.end - (session.start ?? 0);
+      }
+    }
+  }
   updateDraft() {
     this.dirty = JSON.stringify(this.data.cfg) !== this.savedConfig;
     const footer = this.root.querySelector("footer");
     if (footer) footer.hidden = !this.dirty;
+    if (this.page === "effects") this.refreshActionButtons();
     this.notice("");
   }
   notice(text) {
@@ -868,6 +921,9 @@ td:first-child{position:sticky;left:0;background:var(--glm-card);z-index:1;max-w
 .effect>summary:before{content:"▸";color:var(--glm-ink)}
 .effect[open]>summary:before{content:"▾"}
 .effect>summary:hover{background:var(--glm-soft);border-radius:14px}
+.effect>summary ha-icon[hidden]{display:none}
+.effect>summary .run-effect:disabled{opacity:.55;cursor:default}
+.effect>summary .run-effect{margin:0;font-variant-numeric:tabular-nums}
 .effect>summary strong{flex:1;min-width:110px}
 .effect>summary .muted{font-weight:400}
 .grid>[hidden]{display:none!important}.collections{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
@@ -972,6 +1028,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         return;
       }
       if (home) this.overviewScroll = viewport.scrollTop;
+      if (home) this.showAllActions = false;
       this.page = page;
       this.draw();
       if (page === "summary")
@@ -1081,6 +1138,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         data.entries,
         (id) => {
           this.entry = id;
+          this.showAllActions = false;
           this.request();
         },
       );
@@ -1783,15 +1841,35 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         return;
       }
       const effects = Object.entries(cfg.effects)
-        .filter(([, e]) => e.enabled && e.quick_visible !== false)
+        .filter(([, e]) => e.enabled)
         .sort(
           ([, a], [, b]) => (a.display_order ?? 0) - (b.display_order ?? 0),
         );
       master();
       const heading = this.node(main, "div", null, "row");
-      this.node(heading, "h3", t("Acciones", "Actions"));
+      const hidden = effects.some(([, e]) => e.quick_visible === false);
+      const all = hidden && this.showAllActions;
+      this.node(
+        heading,
+        "h3",
+        all
+          ? t("Todas las acciones", "All actions")
+          : t("Acciones rápidas", "Quick actions"),
+      );
+      if (hidden)
+        this.button(
+          heading,
+          all
+            ? t("Solo rápidas", "Quick only")
+            : t("Todas las acciones", "All actions"),
+          () => {
+            this.showAllActions = !all;
+            this.refreshContent(main);
+          },
+        );
       this.button(heading, t("Editar", "Edit"), () => {
         this.overviewScroll = main.parentElement.scrollTop;
+        this.showAllActions = false;
         this.page = "effects";
         this.draw();
       });
@@ -1805,10 +1883,31 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
             "Create or enable an effect under Edit.",
           ),
         );
+      if (
+        !all &&
+        effects.length &&
+        effects.every(([, e]) => e.quick_visible === false)
+      )
+        this.node(
+          actions,
+          "small",
+          t("Sin acciones rápidas", "No quick actions"),
+        );
+      let active;
       for (const [k, e] of effects) {
         const s = data.state.sessions?.[k];
+        const outside = !all && e.quick_visible === false;
+        if (outside && !s) continue;
+        if (outside && !active) {
+          this.node(
+            main,
+            "h3",
+            t("Acciones ocultas activas", "Active hidden actions"),
+          );
+          active = this.node(main, "div", null, "actions hidden-active");
+        }
         const b = this.button(
-          actions,
+          outside ? active : actions,
           null,
           () => this.request("session", k, !s),
           s ? "active" : "",
@@ -1826,15 +1925,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         if (e.icon) icon.setAttribute("icon", e.icon);
         if (e.icon_color) icon.style.color = e.icon_color;
         const text = this.node(b, "span", e.name);
-        this.node(
-          text,
-          "small",
-          s
-            ? t("Cancelar", "Cancel")
-            : e.kind === "event"
-              ? t("Probar 30 s", "Test 30 s")
-              : t("Activar", "Start"),
-        );
+        this.node(text, "small", this.actionLabel(e, s));
         if (s?.end) {
           const clock = this.node(b, "time");
           clock.dataset.end = s.end;
@@ -3083,11 +3174,32 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         const panel = this.node(main, "details", null, "effect");
         panel.setAttribute("name", "glm-effects");
         const header = this.node(panel, "summary");
+        const eye = this.node(header, "ha-icon");
+        eye.setAttribute("icon", "mdi:eye-off-outline");
+        eye.setAttribute("role", "img");
+        eye.title = t(
+          "Oculta en acciones rápidas",
+          "Hidden from quick actions",
+        );
+        eye.setAttribute("aria-label", eye.title);
+        eye.hidden = e.quick_visible !== false;
         const actionHeading = this.node(header, "strong");
         const title = this.node(actionHeading, "span", e.name);
         const info = this.node(header, "span", null, "muted");
         if (this.drafts.has(e))
           this.node(header, "span", t("Nuevo", "New"), "badge");
+        const run = this.button(
+          header,
+          null,
+          (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            if (!this.dirty && e.enabled)
+              this.request("session", id, !this.data.state.sessions?.[id]);
+          },
+          "run-effect",
+        );
+        run.dataset.effect = id;
         const box = this.node(panel, "div", null, "editor");
         const refresh = () => {
           const count = lights.filter(
@@ -3598,12 +3710,14 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           null,
           (v) => {
             e.quick_visible = v;
+            eye.hidden = v;
             this.updateDraft();
           },
         );
         clone(box, cfg.effects, id);
         remove(box, cfg.effects, id);
       }
+      this.refreshActionButtons();
     }
     if (this.page === "backup") {
       const area = this.node(main, "textarea");

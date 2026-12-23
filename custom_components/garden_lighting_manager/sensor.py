@@ -73,6 +73,7 @@ class LightsOn(SensorEntity):
         status = self.manager.status
         return dict(
             entry_id=self.manager.entry.entry_id,
+            glm_entry_name=self.manager.entry.title,
             mode=self.manager.mode,
             zones={k: v["name"] for k, v in self.manager.cfg.get("zones", {}).items()},
             groups={
