@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.0-beta.1
+
+- Show hours only for countdowns of one hour or more in the GLM panel and the optional Lovelace example in `extras/lovelace/acciones.yaml`. No changes to session duration or light control.
+
 ## 0.17.0
 
 This cumulative preview includes the following milestones.
