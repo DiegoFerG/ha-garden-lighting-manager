@@ -1,0 +1,59 @@
+# Ejemplo para custom:button-card. Integra la plantilla y la tarjeta
+# en las secciones existentes del panel. Sustituye la entidad por tu interruptor.
+button_card_templates:
+  garden_glm_action:
+    show_label: true
+    show_state: false
+    show_icon: true
+    triggers_update: all
+    tap_action:
+      action: toggle
+    hold_action:
+      action: more-info
+    double_tap_action:
+      action: none
+    label: |-
+      [[[
+      if(entity?.state==='off')return 'Activar';
+      if(entity?.state!=='on')return 'No disponible';
+      const end=Number(entity.attributes.end);
+      if(!Number.isFinite(end)||end<=0)return 'Cancelar';
+      const secs=Math.max(0,Math.ceil(end-Date.now()/1000));
+      const parts=[Math.floor(secs/60)%60,secs%60];
+      if(secs>=3600)parts.unshift(Math.floor(secs/3600));
+      return 'Cancelar · '+parts.map(v=>String(v).padStart(2,'0')).join(':');
+      ]]]
+    styles:
+      card:
+      - border-radius: 16px
+      - padding: 12px 4px
+      - min-height: 106px
+      icon:
+      - width: 30px
+      - color: var(--primary-color)
+      name:
+      - font-size: 14px
+      - font-weight: 600
+      - white-space: normal
+      label:
+      - font-size: 12px
+      - color: var(--secondary-text-color)
+    state:
+    - value: 'on'
+      styles:
+        card:
+        - border: 2px solid var(--primary-color)
+        - background: color-mix(in srgb, var(--primary-color) 16%, var(--card-background-color))
+    - value: unavailable
+      styles:
+        card:
+        - opacity: '0.5'
+    update_timer: 1s
+views:
+  - title: Acciones
+    cards:
+      - type: custom:button-card
+        template: garden_glm_action
+        entity: switch.glm_ejemplo_llegada
+        name: Llegada
+        icon: mdi:home-import-outline

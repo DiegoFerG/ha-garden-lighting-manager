@@ -141,7 +141,25 @@ async function test() {
   root.querySelector(".actions button").click();
   await wait();
   assert.equal(messages.at(-1).op, "session");
-  assert.equal(root.querySelector("time").textContent, "00:15:00");
+  assert.equal(root.querySelector("time").textContent, "15:00");
+  const timer = win.document.createElement("time");
+  timer.dataset.limit = "86400";
+  const clockSample = win.document.createElement("div");
+  clockSample.append(timer);
+  const originalNow = win.Date.now;
+  try {
+    win.Date.now = () => 1000000;
+    for (const [seconds, expected] of [
+      [14372, "03:59:32"], [3600, "01:00:00"], [3599, "59:59"],
+      [300, "05:00"], [1, "00:01"], [0, "00:00"], [-1, "00:00"],
+    ]) {
+      timer.dataset.end = String(1000 + seconds);
+      app.tick(clockSample);
+      assert.equal(timer.textContent, expected);
+    }
+  } finally {
+    win.Date.now = originalNow;
+  }
   assert.equal(
     root.querySelector(".actions button").getAttribute("aria-pressed"),
     "true",
