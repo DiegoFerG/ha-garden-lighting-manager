@@ -63,3 +63,30 @@ light_icons:
 ```
 
 El resumen añade una etiqueta de modo, iconos de escenas y acciones, y la cuenta atrás de la siguiente transición. La potencia se calcula en W para la selección. Cuando faltan lecturas se indica la cobertura parcial. Un mismo sensor compartido se suma una sola vez. Si el medidor incluye otras cargas, su lectura corresponde al circuito completo. Sin mediciones se muestra un guion.
+
+## Actualizar a la RC.1
+
+Esta candidata conserva el funcionamiento de la beta 8. No requiere recrear tarjetas, cambiar los identificadores de instalación ni modificar las automatizaciones.
+
+1. Guarda una copia de seguridad de Home Assistant y la configuración del panel.
+2. En HACS o Marketplace, habilita las versiones preliminares del repositorio e instala `v0.18.0-rc.1`. Reinicia Home Assistant.
+3. En **Ajustes → Paneles → Recursos**, edita el módulo JavaScript existente. Las cinco tarjetas comparten una única URL.
+
+   ```text
+   /garden_lighting_manager/glm-actions.js?v=0.18.0-rc.1
+   ```
+
+4. Recarga el navegador y vuelve a abrir la aplicación móvil. Comprueba en el editor de Luces que aparecen Lista, Cuadrícula y Compacto. El parámetro de la URL renueva la caché. Comprueba la versión instalada en el gestor de actualizaciones.
+5. Contrasta los datos del resumen con el panel de GLM. El modo de la instalación y la autoridad efectiva sobre cada luz pueden diferir durante un bloqueo externo. Comprueba que se recupera el control previsto tras el reinicio.
+
+### Validación de la incidencia #8
+
+- En una instalación de Home Assistant con tres luces, el usuario confirmó el funcionamiento de la beta 8 tras configurar la cuadrícula en Android. Se observó la recuperación del control tras el reinicio.
+- En Chromium con estados simulados se probaron anchos de 320, 390 y 1280 píxeles, temas claro y oscuro, dos instalaciones con el mismo nombre, filtros de zona y grupo, incorporación de una luz, pérdida y recuperación de disponibilidad y reconexión de las tarjetas. El diagnóstico permaneció oculto durante la transición normal y reapareció al perder la luz.
+- Las pruebas del panel comprueban las órdenes simuladas, los bloqueos por permisos y modo, los temporizadores y las lecturas parciales o compartidas de potencia.
+
+### Comprobación tras instalar la candidata
+
+Verifica en móvil y escritorio que se conservan la selección, los alias y las columnas después de cambiar de vista. Revisa la hora local del próximo cambio y el objetivo por luz. Comprueba el diagnóstico primero con la ocultación desactivada. Para probar pérdidas de disponibilidad o enviar órdenes utiliza una instalación de prueba. En modo Control las órdenes pueden actuar sobre dispositivos reales.
+
+Para volver a la beta 8, restaura la copia anterior o selecciona esa versión en el gestor, reinicia y devuelve el recurso a `?v=0.18.0-beta.8`. Recarga los clientes.

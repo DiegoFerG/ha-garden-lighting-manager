@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.0-rc.1
+
+- First release candidate for 0.18. No functional changes from beta 8. Updated versions, installation guidance and validation notes for #8.
+- Includes the summary, next change, lights and diagnostics cards alongside quick actions. Existing dashboards and lighting rules are preserved.
+- Restart Home Assistant, then update the existing module to `/garden_lighting_manager/glm-actions.js?v=0.18.0-rc.1` and reload each client. See [the dashboard guide](docs/tarjetas-glm.md).
+
 ## 0.18.0-beta.8
 
 - #8: Add grid and compact light views, per-light names and icons, brightness gauges, summary power coverage, scene and action icons and countdowns. Existing cards keep list view. Refresh the existing resource with `?v=0.18.0-beta.8`.
