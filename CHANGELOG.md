@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.0-beta.7
+
+- #8: Add summary, next change, lights and diagnostics cards, visual editors and area filters. Restart HA and refresh the existing glm-actions.js resource with `?v=0.18.0-beta.7-1`.
+
 ## 0.18.0-beta.6
 
 - #7: Keep action card settings separate from the layout property assigned by Home Assistant. Preserve icon sizes and columns in preview, after state changes and on reconnect. Update the existing resource query to `?v=0.18.0-beta.6` and reload once.
