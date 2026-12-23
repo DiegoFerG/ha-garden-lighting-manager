@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.0-beta.5
+
+- #7: Bound icon dimensions and preserve dashboard columns when the browser temporarily loses card styles. Reapply layout on reconnection. Update the existing resource query to `?v=0.18.0-beta.5` and reload once. No lighting control changes.
+
 ## 0.18.0-beta.4
 
 - #6: Access hidden actions temporarily, cancel hidden sessions from Overview and run saved actions directly from the editor.

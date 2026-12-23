@@ -183,6 +183,9 @@ class GLMActions extends HTMLElement {
     this.render();
   }
   connectedCallback() {
+    // Reapply the saved layout when Lovelace moves the card out of the editor.
+    this.signature = null;
+    this.render();
     this.tick();
     this.schedule();
   }
@@ -253,20 +256,47 @@ class GLMActions extends HTMLElement {
     const style = document.createElement("style");
     style.textContent = `
       :host{display:block}
-      div{display:grid;grid-template-columns:repeat(${layout.columns},minmax(0,1fr));gap:8px}
       button{display:grid;justify-items:center;align-content:center;gap:4px;padding:12px 4px;min-height:${layout.button_height}px;grid-template-columns:minmax(0,1fr);min-width:0;border-radius:var(--ha-card-border-radius,12px);background:var(--ha-card-background,var(--card-background-color));border:1px solid var(--divider-color);color:var(--primary-text-color);font:inherit;cursor:pointer;overflow-wrap:anywhere}
       button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--primary-color)}
       ${layout.active_background ? "button[aria-pressed=true]{background:color-mix(in srgb,var(--primary-color) 14%,var(--ha-card-background,var(--card-background-color)))}" : ""}
-      ha-icon{color:var(--primary-color);--mdc-icon-size:min(${layout.icon_size}px,100%);width:${layout.icon_size}px;height:${layout.icon_size}px;max-width:100%}
       strong{font-size:${layout.name_size ? layout.name_size + "px" : "inherit"}}
       small{font-size:${layout.status_size ? layout.status_size + "px" : "smaller"}}
       small{color:var(--secondary-text-color);font-variant-numeric:tabular-nums}
     `;
     const grid = document.createElement("div");
+    // Keep geometry local to each card even while its stylesheet is detached.
+    Object.assign(grid.style, {
+      display: "grid",
+      gridTemplateColumns: `repeat(${layout.columns}, minmax(0, 1fr))`,
+      gap: "8px",
+    });
+    const size = layout.icon_size + "px";
     for (const row of rows) {
       const b = document.createElement("button");
       b.setAttribute("aria-pressed", String(row.on));
+      const frame = document.createElement("span");
+      Object.assign(frame.style, {
+        display: "block",
+        width: size,
+        maxWidth: "100%",
+        aspectRatio: "1",
+        maxHeight: size,
+        overflow: "hidden",
+        lineHeight: "0",
+        contain: "size layout paint",
+      });
       const icon = document.createElement("ha-icon");
+      Object.assign(icon.style, {
+        display: "block",
+        width: "100%",
+        height: "100%",
+        maxWidth: size,
+        maxHeight: size,
+        color: "var(--primary-color)",
+      });
+      icon.style.setProperty("--mdc-icon-size", size);
+      icon.style.setProperty("--ha-icon-size", size);
+      frame.append(icon);
       icon.setAttribute("icon", row.icon || "mdi:lightbulb-group-outline");
       if (row.color) icon.style.color = row.color;
       const title = document.createElement("strong");
@@ -288,7 +318,7 @@ class GLMActions extends HTMLElement {
         time.dataset.end = row.end;
         state.append(time);
       }
-      b.append(icon, title, state);
+      b.append(frame, title, state);
       b.onclick = async () => {
         b.disabled = true;
         try {

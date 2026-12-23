@@ -803,8 +803,27 @@ async function test() {
     const other = win.document.createElement("glm-actions");
     other.setConfig({ entry_id: "two" });
     other.hass = { states };
-    assert.match(other.shadowRoot.textContent, /repeat\(2,/);
-    assert.match(card.shadowRoot.textContent, /repeat\(3,/);
+    assert.match(
+      other.shadowRoot.querySelector("div").style.gridTemplateColumns,
+      /repeat\(2,/,
+    );
+    assert.match(
+      card.shadowRoot.querySelector("div").style.gridTemplateColumns,
+      /repeat\(3,/,
+    );
+    const verifyIcon = () => {
+      const icon = card.shadowRoot.querySelector("ha-icon");
+      assert.equal(icon.style.getPropertyValue("--mdc-icon-size"), "44px");
+      assert.equal(icon.parentElement.style.width, "44px");
+      assert.equal(icon.parentElement.style.overflow, "hidden");
+    };
+    verifyIcon();
+    card.shadowRoot.querySelector("style").remove();
+    verifyIcon();
+    card.remove();
+    win.document.body.append(card);
+    verifyIcon();
+    assert(card.shadowRoot.querySelector("style"));
     assert.throws(
       () => other.setConfig({ entry_id: "two", columns: 0 }),
       /columns/,
@@ -813,7 +832,10 @@ async function test() {
     assert.equal(emitted.columns, undefined);
     assert.equal(emitted.grid_options.columns, "full");
     assert.equal(emitted.entry_id, "two");
-    assert.match(card.shadowRoot.textContent, /repeat\(2,/);
+    assert.match(
+      card.shadowRoot.querySelector("div").style.gridTemplateColumns,
+      /repeat\(2,/,
+    );
     editor.remove();
   }
   card.remove();
