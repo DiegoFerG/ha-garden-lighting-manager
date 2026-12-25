@@ -15,7 +15,18 @@ El contador de incidencias sigue contando luces con motivos de revisión, ademá
 - `pending` enumera luces en espera de aviso. En las autoridades se indica con el campo del mismo nombre en el grupo.
 - `delivery_failures` identifica errores de envío o falta de confirmación. Se muestran sin tolerancia.
 
-Una autoridad ausente, desconocida o no disponible bloquea el control de inmediato. Se reconocen también los estados derivados «No disponible» y «Desconocido». Un valor distinto del requerido como «PLC» se muestra como control externo u otro estado, sin atribuir una avería a las luces. Comprueba el valor de origen para interpretar estados personalizados. GLM no deduce qué dispositivo causó el bloqueo.
+Una autoridad ausente, desconocida o no disponible bloquea el control de inmediato. Se reconocen también los estados derivados «No disponible» y «Desconocido». Cuando un valor distinto del requerido carece de alias, la tarjeta muestra «Control bloqueado». Solo un estado externo identificado explícitamente se presenta como cesión conocida. El contador de incidencias sigue siendo el indicador técnico anterior.
+
+## Identificar un controlador externo
+
+1. En **Luces**, despliega una luz y abre **Control externo y respaldo**. Comprueba la entidad de autoridad y el estado permitido. Si la instalación ya los tiene configurados, consérvalos. Si la luz funciona sin controlador externo, deja la entidad vacía.
+2. En **Luces → Controladores externos**, localiza la entidad y el estado permitido. Las luces con el mismo par comparten el editor. Pulsa **＋ Estado externo**.
+3. Introduce el valor exacto que comunica Home Assistant durante la cesión, respetando mayúsculas y espacios. Escribe el nombre visible y guarda. Por ejemplo, con permiso `on`, una entrada binaria puede identificar `off` como «Respaldo». Solo asigna nombres a valores cuyo significado conozcas.
+4. Si hay varios controladores, añade un estado diferente por controlador. Un alias sin luces asociadas se marca como «Sin uso» y puede eliminarse. Quitar el alias conserva la condición y el bloqueo.
+
+Los alias son opcionales. Se rechazan valores duplicados para la misma condición, estados desconocidos y el estado permitido. La actualización conserva los permisos existentes sin crear alias automáticamente.
+
+En el sensor principal, cada grupo de `availability.authorities` incluye `kind` y `alias`. Los tipos son `external` para cesiones identificadas, `blocked` para valores inesperados y `unknown` para señales no disponibles. Las tarjetas cuentan únicamente los miembros seleccionados. El modo global de GLM se muestra separado de la autoridad efectiva. Durante una cesión válida, una luz sin lectura o un fallo de entrega sigue apareciendo como incidencia.
 
 ## Elegir una condición
 

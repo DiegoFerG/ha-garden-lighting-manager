@@ -558,9 +558,22 @@ async function test() {
     field.oninput();
   }
   assert.equal(sample.cfg.external_states[0].alias, "Exterior");
+  assert(monitor.validAlias(sample.cfg.external_states[0], sample.cfg.external_states));
+  assert(!monitor.validAlias({ ...sample.cfg.external_states[0], value:"HA" }, []));
   assert.equal(light.required, "HA");
   aliasButton("Quitar alias").click();
   assert(!sample.cfg.external_states);
+  monitor.page = "summary";
+  sample.health.availability = { authorities: [
+    { lights:["light.demo"], kind:"external", alias:"Exterior" },
+  ] };
+  monitor.draw();
+  assert.match(monitor.root.textContent, /Control externo · Exterior/);
+  assert(monitor.root.querySelector(".grid .controls button").disabled);
+  sample.health.availability.authorities = [];
+  sample.status["light.demo"].gate = "ready";
+  monitor.draw();
+  assert(!monitor.root.querySelector(".grid .controls button").disabled);
   app.h.states["binary_sensor.test"] = {
     attributes: { friendly_name: "Sótano exterior" },
     state: "off",

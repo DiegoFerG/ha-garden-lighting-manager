@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- #14: distinguish GLM mode from effective control, simplify list, grid and compact indicators, and count only selected lights in each authority group.
+- #15: name known external states per guard and required value in Lights. Unmapped mismatches now report blocked control. Aliases never authorize commands. See [the configuration guide](docs/disponibilidad.md).
+
 ## 0.19.0-beta.1
 
 - Restart Home Assistant and refresh the existing dashboard module with `?v=0.19.0-beta.1`.

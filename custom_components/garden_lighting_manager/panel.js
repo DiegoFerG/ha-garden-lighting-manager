@@ -579,6 +579,14 @@ class GardenPanel extends HTMLElement {
   uid() {
     return "g" + crypto.getRandomValues(new Uint32Array(2)).join("_");
   }
+  validAlias(item, items) {
+    return item.alias.trim() && item.alias.length <= 80 &&
+      item.value !== item.required &&
+      !["", "unknown", "unavailable", "no disponible", "desconocido"].includes(
+        item.value.trim().toLowerCase()
+      ) && !items.some(x => x !== item && x.entity === item.entity &&
+        x.required === item.required && x.value === item.value);
+  }
   validCriteria(n) {
     if (n.mode === "weekly") return n.days.length > 0;
     if (n.mode === "calendar")
@@ -1186,6 +1194,9 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         footer,
         t("Guardar", "Save"),
         () => {
+          if (cfg.external_states?.some(item => !this.validAlias(item, cfg.external_states)))
+            return this.notice(t("Revisa los estados y nombres en Luces → Controladores externos.",
+              "Check states and names in Lights → External controllers."));
           for (const axis of ["zones", "groups"]) {
             const names = Object.values(cfg[axis] || {}).map((x) =>
               x.name.trim().toLowerCase(),
@@ -1984,7 +1995,16 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         box.hidden = hasScope(filter) && !matches(filter, k);
         const top = this.node(box, "div", null, "row");
         this.node(top, "h3", friendly(k));
-        this.node(top, "span", translate(r.gate || "—"), "badge");
+        const owner = data.health?.availability?.authorities?.find(g => g.lights.includes(k));
+        const locked = owner || r.gate === "blocked" || r.checks?.reasons?.includes("blocked");
+        const gateLabel = r.actual == null ? t("Luz no disponible", "Light unavailable")
+          : owner?.kind === "unknown" ? t("Autoridad no disponible", "Authority unavailable")
+          : owner?.kind === "external" && owner.alias
+            ? t("Control externo · ", "External control · ") + owner.alias
+          : locked ? t("Control bloqueado", "Control blocked") : translate(r.gate || "—");
+        const badge = this.node(top, "span", gateLabel, "badge");
+        badge.style.overflowWrap = "anywhere";
+        badge.style.whiteSpace = "normal";
         const meter = this.node(box, "div", null, "meter");
         for (const [caption, n] of [
           [t("Real", "Actual"), r.actual],
@@ -2057,6 +2077,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           const b = this.button(controls, label, () =>
             this.request("manual", k, v),
           );
+          b.disabled = Boolean(locked || r.actual == null || data.mode === "inhibited");
           b.setAttribute("aria-label", label + " · " + friendly(k));
           b.setAttribute(
             "aria-pressed",
@@ -2612,11 +2633,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
             const name = this.field(row, item, "alias", t("Nombre visible", "Display name"));
             name.maxLength = 80;
             const validate = () => {
-              const duplicate = cfg.external_states.some(x => x !== item &&
-                x.entity === entity && x.required === required && x.value === item.value);
-              const invalid = duplicate || item.value === required ||
-                ["", "unknown", "unavailable", "no disponible", "desconocido"].includes(item.value.trim().toLowerCase());
-              hint.textContent = invalid || !item.alias.trim()
+              hint.textContent = !this.validAlias(item, cfg.external_states)
                 ? t("Indica un estado distinto, disponible y único y un nombre.", "Enter a unique known external state and a name.") : "";
             };
             const hint = this.node(row, "small");
