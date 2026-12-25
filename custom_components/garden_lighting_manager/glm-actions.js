@@ -683,6 +683,10 @@ time{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--secondary-
 .compact strong{flex:1;min-width:4em}
 .compact nav{flex-basis:100%;margin:0}
 .compact small{font-size:.82em}
+.origin{display:flex;align-items:center;min-width:0;gap:4px;overflow-wrap:anywhere}
+.origin ha-icon{flex:none;margin:0;width:1em;height:1em;--mdc-icon-size:1em}
+.origin span{min-width:0}.grid .origin{justify-content:center}
+.compact .origin{flex:1 1 7em}.mode.limited{background:#785315}
 .compact summary{cursor:pointer;padding:8px 0}.compact details[open]{flex-basis:100%}.compact .power{font-size:.9em}
 [role=alert]{color:var(--error-color)}
 `;
@@ -693,7 +697,7 @@ function reason(key, t) {
       inhibited: t("Inhibido", "Inhibited"),
       control: "Control",
       unavailable: t("No disponible", "Unavailable"),
-      blocked: t("Control externo o bloqueado", "External or blocked"),
+      blocked: t("Control bloqueado", "Control blocked"),
       failed: t("Objetivo sin confirmar", "Target unconfirmed"),
       error: t("Error de comunicación", "Communication error"),
       no_scene: t("Sin escena", "No scene"),
@@ -714,6 +718,28 @@ function reason(key, t) {
     "—"
   );
 }
+function authorityLabel(group, t) {
+  if (group?.kind === "unknown")
+    return t("Autoridad no disponible", "Authority unavailable");
+  if (group?.kind === "external" && group.alias)
+    return t("Control externo", "External control") + " · " + group.alias;
+  return t("Control bloqueado", "Control blocked");
+}
+
+function lightStatus(r, a, group, action, t) {
+  if (r.actual == null)
+    return ["mdi:lightbulb-alert-outline", t("Luz no disponible", "Light unavailable")];
+  if (group || r.gate === "blocked" || r.checks?.reasons?.includes("blocked"))
+    return [group?.kind === "external" && group.alias ? "mdi:swap-horizontal" : "mdi:lock-outline",
+      authorityLabel(group, t)];
+  if (a.mode !== "control" || ["inhibited", "observe"].includes(r.gate))
+    return ["mdi:eye-outline", reason(a.mode === "control" ? r.gate : a.mode, t)];
+  if (action) return [action.icon || "mdi:flash", action.name, action.icon_color];
+  if (r.source === "manual" || r.source === "hold")
+    return ["mdi:hand-back-right-outline", reason(r.source, t)];
+  return ["mdi:calendar-clock", reason("profile", t)];
+}
+
 function issues(r) {
   const reasons = new Set(r.checks?.reasons || []);
   if (!r.checks || !r.phase || (r.checks.ready === false && !reasons.size))
@@ -825,19 +851,16 @@ class DashboardCard extends HTMLElement {
       );
     if (!keys.length)
       warnings.push(t("Sin luces en la selección", "No matching lights"));
-    const grouped = new Set(), external = [];
+    const grouped = new Map(), external = [], restrictions = [];
     for (const g of a.availability?.authorities || []) {
       const members = g.lights.filter(k => keys.includes(k));
       if (!members.length) continue;
-      members.forEach(k => grouped.add(k));
+      members.forEach(k => grouped.set(k, g));
       if (g.pending) continue;
-      const unknown = g.kind === "unknown";
-      (unknown ? warnings : external).push(
-        (unknown ? t("Autoridad desconocida", "Unknown authority")
-          : t("Control externo u otro estado", "External control or other state")) +
-        " · " + g.entity + " (" + (g.value ?? "—") + " ≠ " + g.required +
-        ") · " + members.map(k => lightName(h, k)).join(", "),
-      );
+      const known = g.kind === "external" && g.alias;
+      const count = members.length === 1 ? t("1 luz", "1 light")
+        : members.length + t(" luces", " lights");
+      (known ? external : restrictions).push(authorityLabel(g, t) + " · " + count);
     }
     for (const k of keys) {
       const r = a.decisions[k],
@@ -862,14 +885,17 @@ class DashboardCard extends HTMLElement {
         );
     }
     if (this.kind === "diagnostics") {
-      if (!warnings.length && !external.length && c.hide_ok === true) {
+      if (!warnings.length && !external.length && !restrictions.length && c.hide_ok === true) {
         this.style.display = "none";
         root.replaceChildren();
         return;
       }
       external.forEach(line);
-      if (!warnings.length) line(t("Sin incidencias", "No issues"));
-      else if (detail) warnings.forEach(line);
+      restrictions.forEach(line);
+      if (!warnings.length && !restrictions.length)
+        line(external.length ? t("Sin incidencias · Control externo activo", "No issues · External control active")
+          : t("Sin incidencias", "No issues"));
+      else if (detail || !warnings.length) warnings.forEach(line);
       else line(t("Avisos", "Warnings") + " · " + warnings.length);
       return;
     }
@@ -880,7 +906,9 @@ class DashboardCard extends HTMLElement {
       const rows = keys.map((k) => a.decisions[k]);
       const stats = element(card, "div");
       stats.className = "stats";
-      element(stats, "span", reason(a.mode, t)).className = "mode " + a.mode;
+      const limited = grouped.size || rows.some(r => r.gate === "blocked");
+      element(stats, "span", t("Modo GLM · ", "GLM mode · ") + reason(a.mode, t))
+        .className = "mode " + (limited && a.mode === "control" ? "limited" : a.mode);
       element(
         stats,
         "span",
@@ -913,6 +941,7 @@ class DashboardCard extends HTMLElement {
           ),
         );
       external.forEach(line);
+      restrictions.forEach(line);
       if (warnings.length) line("⚠ " + warnings.length + " · " + warnings[0]);
       const current = new Set();
       for (const k of keys) {
@@ -1008,9 +1037,9 @@ class DashboardCard extends HTMLElement {
       "--lit",
       /^#[0-9a-f]{6}$/i.test(c.on_color) ? c.on_color : "#ffb300",
     );
-    for (const k of keys) this.light(list, k, a, t);
+    for (const k of keys) this.light(list, k, a, t, grouped.get(k));
   }
-  light(card, k, a, t) {
+  light(card, k, a, t, group) {
     const h = this.h,
       r = a.decisions[k],
       info = a.light_details?.[k],
@@ -1049,39 +1078,26 @@ class DashboardCard extends HTMLElement {
       "span",
       (compact ? "→ " : t("Objetivo", "Target") + " ") + pct(r.level),
     ).className = "target";
-    const external =
-      r.gate === "blocked" || r.checks?.reasons?.includes("blocked");
+    const external = group || r.gate === "blocked" || r.checks?.reasons?.includes("blocked");
     const action = a.active_actions?.[r.source];
-    const origin = external
-      ? t("Externo / bloqueado", "External / blocked")
-      : r.source === "manual"
-        ? "Manual"
-        : r.source === "hold"
-          ? reason("hold", t)
-          : t("Automático", "Automatic");
+    const [symbol, label, tint] = lightStatus(r, a, group, action, t);
     if (c.details !== false)
       element(box, "span", wattsLabel(this.watts[k], h)).className = "power";
-    if (!compact || external || r.source === "manual" || r.source === "hold")
-      element(box, "small", origin);
-    if (!compact && c.details !== false) {
+    const origin = element(box, "small");
+    origin.className = "origin";
+    glyph(origin, symbol, tint);
+    element(origin, "span", label);
+    if (!compact && c.details !== false && !external && !action && r.actual != null && r.scene) {
       const scene = element(box, "small");
-      glyph(
-        scene,
-        action?.icon ||
-          (action ? "mdi:flash" : r.scene_icon || "mdi:calendar-clock"),
-        action ? action.icon_color : r.scene_icon_color,
-      );
-      scene.append(action?.name || r.scene || "—");
+      glyph(scene, r.scene_icon || "mdi:calendar-clock", r.scene_icon_color);
+      scene.append(r.scene);
     }
-    if (!compact || r.phase !== "confirmed")
-      element(box, "small", reason(r.phase, t));
-    const errors = issues(r);
+    const errors = issues(r).filter(x => x !== "blocked" && x !== "unavailable" &&
+      !(x === "error" && r.phase === "failed"));
     if (errors.length)
-      element(
-        box,
-        "small",
-        errors.map((x) => reason(x, t)).join(", "),
-      ).setAttribute("role", "alert");
+      element(box, "small", errors.map(x => reason(x, t)).join(", ")).setAttribute("role", "alert");
+    else if (!external && r.actual != null && ["transition", "pending", "retrying"].includes(r.phase))
+      element(box, "small", reason(r.phase, t));
     if (this.cfg.controls === false) return;
     const denied = !h.user?.is_admin
       ? t("Requiere administrador", "Admin required")
@@ -1096,7 +1112,8 @@ class DashboardCard extends HTMLElement {
               : external || r.actual == null || !Number.isFinite(info?.manual)
                 ? t("Control bloqueado", "Control blocked")
                 : null;
-    if (denied) element(box, "small", denied);
+    if (denied && !external && r.actual != null && denied !== label && !errors.length)
+      element(box, "small", denied);
     const controls = compact ? element(box, "details") : box;
     if (compact) {
       element(controls, "summary", t("Control", "Control"));
@@ -1109,6 +1126,7 @@ class DashboardCard extends HTMLElement {
     ]) {
       const b = element(nav, "button", label);
       b.disabled = !!(denied || this.busy);
+      if (denied) b.title = denied;
       b.setAttribute("aria-label", label + " · " + lightName(h, k));
       b.onclick = async () => {
         if (denied || this.busy) return;

@@ -543,6 +543,24 @@ async function test() {
   retries.value = "3";
   retries.oninput();
   assert(!monitor.dirty);
+  const aliasButton = text => [...monitor.root.querySelectorAll("button")]
+    .find(b => b.textContent === text);
+  assert(!aliasButton("＋ Estado externo"));
+  const light = sample.cfg.lights["light.demo"];
+  light.guard = "sensor.shared";
+  light.required = "HA";
+  monitor.draw();
+  aliasButton("＋ Estado externo").click();
+  for (const [label, value] of [["Estado externo", "Backup"], ["Nombre visible", "Exterior"]]) {
+    const field = [...monitor.root.querySelectorAll("label")]
+      .find(l => l.textContent === label).querySelector("input");
+    field.value = value;
+    field.oninput();
+  }
+  assert.equal(sample.cfg.external_states[0].alias, "Exterior");
+  assert.equal(light.required, "HA");
+  aliasButton("Quitar alias").click();
+  assert(!sample.cfg.external_states);
   app.h.states["binary_sensor.test"] = {
     attributes: { friendly_name: "Sótano exterior" },
     state: "off",
@@ -969,12 +987,50 @@ async function test() {
     assert.equal(diag.style.display, "none");
     group.pending = false;
     diag.hass = h;
-    assert.match(content(diag), /Autoridad desconocida.*sensor.owner.*Farol A/);
+    assert.match(content(diag), /Autoridad no disponible · 1 luz/);
+    assert.doesNotMatch(content(diag), /sensor.owner|Farol A/);
+    group.kind = "blocked";
+    diag.hass = h;
+    assert.match(content(diag), /Control bloqueado/);
+    assert.doesNotMatch(content(diag), /Sin incidencias|Control externo/);
     group.kind = "external";
     diag.hass = h;
-    assert.match(content(diag), /Control externo.*Sin incidencias/);
+    assert.match(content(diag), /Control bloqueado/); // Legacy data lacks a confirmed alias.
+    group.alias = "Controlador exterior de la zona de acceso";
+    group.value = "Backup";
+    diag.hass = h;
+    assert.match(content(diag), /Control externo · Controlador exterior.*1 luz.*Sin incidencias · Control externo activo/);
+    summary.hass = h;
+    assert.ok(summary.shadowRoot.querySelector(".mode.limited"));
+    assert.doesNotMatch(content(summary), /sensor.owner|≠/);
+    group.lights = ["light.a"];
+    attrs.light_details["light.b"] = { manual: 50 };
+    for (const view of ["list", "grid", "compact"]) {
+      const both = mount("lights", { zone: "", view });
+      const sections = both.shadowRoot.querySelectorAll("section");
+      assert.equal(sections.length, 2);
+      assert.equal(sections[0].querySelectorAll(".origin ha-icon").length, 1);
+      assert.equal((sections[0].textContent.match(/Control externo/g) || []).length, 1);
+      assert.ok(sections[0].querySelector("button").disabled);
+      assert.ok(!sections[1].querySelector("button").disabled);
+      assert.match(sections[1].textContent, /Automático/);
+    }
+    decision.actual = null;
+    diag.hass = h;
+    assert.doesNotMatch(content(diag), /Sin incidencias/);
+    lights.hass = h;
+    assert.match(content(lights), /Luz no disponible/);
+    decision.actual = 0;
     delete attrs.availability;
     decision.gate = "ready";
+    decision.source = "movie";
+    lights.hass = h;
+    assert.match(content(lights), /Cine/);
+    assert.doesNotMatch(content(lights), /Automático|externo/);
+    decision.source = "manual";
+    lights.hass = h;
+    assert.match(content(lights), /Manual/);
+    decision.source = "profile";
     decision.phase = "failed";
     diag.hass = h;
     assert.match(content(diag), /sin confirmar/);
