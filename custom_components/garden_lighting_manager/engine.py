@@ -4,6 +4,7 @@ import re
 from datetime import datetime, time, timedelta
 from math import isfinite
 
+from .availability import missing
 from .exceptions import combine, program_for, validate_exception
 
 
@@ -82,7 +83,7 @@ def validate(cfg):
     """Reject malformed imports before any change to the running configuration."""
     check(
         isinstance(cfg, dict)
-        and set(cfg) - {"zones", "groups", "delivery"}
+        and set(cfg) - {"zones", "groups", "delivery", "external_states"}
         == {"lights", "profiles", "effects"},
         "collections",
     )
@@ -95,8 +96,28 @@ def validate(cfg):
         n = policy.get(field, default)
         check(type(n) is int and low <= n <= high, field)
     check(type(policy.get("alerts", True)) is bool, "alerts")
+    aliases = cfg.get("external_states", [])
+    check(isinstance(aliases, list), "external_states")
+    seen = set()
+    for item in aliases:
+        check(
+            isinstance(item, dict)
+            and set(item) == {"entity", "required", "value", "alias"}
+            and all(isinstance(s, str) and s.strip() for s in item.values()),
+            "external_states",
+        )
+        key = (item["entity"], item["required"], item["value"])
+        check(
+            re.fullmatch(r"(binary_sensor|sensor|input_boolean)\.[a-z0-9_]+", key[0])
+            and key[1] != key[2]
+            and not missing(key[2])
+            and len(item["alias"]) <= 80
+            and key not in seen,
+            "external_states",
+        )
+        seen.add(key)
     for group, items in cfg.items():
-        if group == "delivery":
+        if group in ("delivery", "external_states"):
             continue
         check(isinstance(items, dict), group)
         check(

@@ -30,7 +30,12 @@ class Availability:
                 required = light["required"]
                 self.record((entity, required), value != required and missing(value), now, log)
 
-    def update(self, lights, status, now, grace, log):
+    def update(self, lights, status, now, grace, log, external_states=()):
+        # Labels explain denied access and never participate in the control gate.
+        aliases = {
+            (item["entity"], item["required"], item["value"]): item["alias"].strip()
+            for item in external_states
+        }
         groups = {}
         unavailable, failed, pending, deadlines = [], [], [], []
         outages = {}
@@ -48,9 +53,11 @@ class Availability:
             if not entity or value == light["required"]:
                 continue
             pair = (entity, light["required"])
+            alias = aliases.get((*pair, value))
+            kind = "unknown" if missing(value) else ("external" if alias else "blocked")
             group = groups.setdefault(pair, dict(
                 entity=entity, required=pair[1], value=value, lights=[],
-                kind="unknown" if missing(value) else "external", pending=False,
+                kind=kind, alias=alias, pending=False,
             ))
             group["lights"].append(key)
             if group["kind"] == "unknown":

@@ -2138,7 +2138,9 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           for (const g of breakdown.authorities)
             this.node(card, "div",
               (g.kind === "unknown" ? t("Autoridad desconocida", "Unknown authority")
-                : t("Control externo u otro estado", "External control or other state")) +
+                : g.kind === "external" && g.alias
+                  ? t("Control externo · ", "External control · ") + g.alias
+                  : t("Control bloqueado", "Control blocked")) +
               " · " + g.entity + " (" + (g.value ?? "—") + " ≠ " + g.required +
               ") · " + g.lights.map(k => friendly(k)).join(", "));
           for (const k of breakdown.unavailable)
@@ -2567,11 +2569,75 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
             l,
             field,
             title,
+            null,
+            ["guard", "required"].includes(field) ? () => renderAliases() : null,
           );
         box.append(advanced);
         remove(advanced, cfg.lights, k);
       }
       update();
+      // One editor per authorization condition, shared by every matching light.
+      const aliases = this.node(main, "div");
+      const renderAliases = () => {
+        aliases.replaceChildren();
+        const pairs = new Map();
+        const pairKey = (entity, required) => JSON.stringify([entity, required]);
+        for (const light of Object.values(cfg.lights)) {
+          if (!light.guard || !light.required) continue;
+          const id = pairKey(light.guard, light.required);
+          if (!pairs.has(id))
+            pairs.set(id, { entity: light.guard, required: light.required, count: 0 });
+          pairs.get(id).count++;
+        }
+        for (const item of cfg.external_states || []) {
+          const id = pairKey(item.entity, item.required);
+          if (!pairs.has(id))
+            pairs.set(id, { entity: item.entity, required: item.required, count: 0 });
+        }
+        if (!pairs.size) return;
+        const card = this.card(aliases, t("Controladores externos", "External controllers"));
+        this.node(card, "p", t(
+          "Opcional. Asocia un valor exacto a un nombre. Solo el estado permitido autoriza órdenes. Los demás valores bloquean el control.",
+          "Optional. Name an exact state. Only the required state permits commands. All other states block control.",
+        ));
+        for (const { entity, required, count } of pairs.values()) {
+          const box = this.node(card, "details");
+          box.open = true;
+          this.node(box, "summary", entity + " · " + required + " · " +
+            (count ? t("Luces", "Lights") + " " + count : t("Sin uso", "Unused")));
+          for (const item of cfg.external_states || []) {
+            if (item.entity !== entity || item.required !== required) continue;
+            const row = this.node(box, "div", null, "editor");
+            this.field(row, item, "value", t("Estado externo", "External state"));
+            const name = this.field(row, item, "alias", t("Nombre visible", "Display name"));
+            name.maxLength = 80;
+            const validate = () => {
+              const duplicate = cfg.external_states.some(x => x !== item &&
+                x.entity === entity && x.required === required && x.value === item.value);
+              const invalid = duplicate || item.value === required ||
+                ["", "unknown", "unavailable", "no disponible", "desconocido"].includes(item.value.trim().toLowerCase());
+              hint.textContent = invalid || !item.alias.trim()
+                ? t("Indica un estado distinto, disponible y único y un nombre.", "Enter a unique known external state and a name.") : "";
+            };
+            const hint = this.node(row, "small");
+            row.oninput = () => box.querySelectorAll(".editor").forEach(el => el.checkAlias?.());
+            row.checkAlias = validate;
+            validate();
+            this.button(row, t("Quitar alias", "Remove alias"), () => {
+              cfg.external_states.splice(cfg.external_states.indexOf(item), 1);
+              if (!cfg.external_states.length) delete cfg.external_states;
+              renderAliases();
+              this.updateDraft();
+            });
+          }
+          if (count) this.button(box, t("＋ Estado externo", "＋ External state"), () => {
+            (cfg.external_states ??= []).push({ entity, required, value: "", alias: "" });
+            renderAliases();
+            this.updateDraft();
+          });
+        }
+      };
+      renderAliases();
       const delivery = this.card(
         main,
         t("Confirmación y avisos", "Confirmation and alerts"),

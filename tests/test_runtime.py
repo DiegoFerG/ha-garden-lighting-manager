@@ -198,6 +198,9 @@ class ManagerTests(IsolatedAsyncioTestCase):
     async def test_outage_deadline_and_recovery(self):
         m = self.m
         cfg = deepcopy(m.cfg)
+        cfg["external_states"] = [
+            dict(entity="sensor.shared", required="HA", value="PLC", alias="Backup")
+        ]
         cfg["delivery"] = {"grace": 3}
         cfg["lights"][LIGHT].update(live=True, guard="sensor.shared", required="HA")
         self.hass.states["sensor.shared"] = NS(state="HA")
@@ -313,3 +316,49 @@ class ManagerTests(IsolatedAsyncioTestCase):
             cfg["delivery"] = {"grace": invalid}
             with self.assertRaisesRegex(ValueError, "grace"):
                 await m.run("save", 0, cfg)
+
+    async def test_mixed_installation_aliases_never_grant_permission(self):
+        m = self.m
+        cfg = deepcopy(m.cfg)
+        keys = [LIGHT, "light.shared", "light.local", "light.free"]
+        guards = ["sensor.shared", "sensor.shared", "binary_sensor.local", ""]
+        for key, guard in zip(keys, guards):
+            cfg["lights"][key] = dict(m.cfg["lights"][LIGHT], live=True,
+                                      guard=guard, required="on")
+            self.hass.states[key] = NS(state="off", attributes={})
+        for guard in guards[:3]:
+            self.hass.states[guard] = NS(state="on")
+        shared = dict(entity=guards[0], required="on", value="Backup", alias="Garden")
+        local = dict(entity=guards[2], required="on", value="off", alias="Local")
+        for bad in ([shared, shared], [dict(shared, value="on")],
+                    [dict(shared, value="unknown")], [dict(local, alias=" ")]):
+            cfg["external_states"] = bad
+            with self.assertRaisesRegex(ValueError, "external_states"):
+                await m.run("save", 0, cfg)
+        cfg["external_states"] = [shared, local]
+        await m.run("save", 0, cfg)
+        await m.run("mode", "control")
+        self.call.reset_mock()
+        self.hass.states[guards[0]].state = "Backup"
+        self.hass.states[guards[2]].state = "off"
+        await m.run("session", "arrival", True)
+        groups = m.availability.details["authorities"]
+        self.assertEqual([(g["alias"], len(g["lights"])) for g in groups],
+                         [("Garden", 2), ("Local", 1)])
+        self.assertEqual(m.errors, 3)
+        self.call.assert_awaited_once()
+        self.assertEqual(self.call.await_args.args[2]["entity_id"], keys[3])
+        self.call.reset_mock()
+        await m.run("manual", LIGHT, 90)
+        self.call.assert_not_called()
+        for state, expected in [("Other", "blocked"), ("unknown", "unknown")]:
+            self.hass.states[guards[0]].state = state
+            await m.run()
+            group = m.availability.details["authorities"][0]
+            self.assertEqual(group["kind"], expected)
+            self.assertIsNone(group["alias"])
+        self.call.assert_not_called()
+        self.hass.states[guards[0]].state = "on"
+        await m.run()
+        self.assertEqual(m.availability.details["blocked"], [keys[2]])
+        self.assertEqual(self.call.await_count, 2)

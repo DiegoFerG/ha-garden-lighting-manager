@@ -756,7 +756,8 @@ class Manager:
             for row in self.status.values():
                 row["phase"] = row["delivery"].get("phase", row["gate"])
             due.extend(self.availability.update(
-                cfg["lights"], self.status, dt_util.now().timestamp(), policy.get("grace", 0), self.log
+                cfg["lights"], self.status, dt_util.now().timestamp(), policy.get("grace", 0), self.log,
+                cfg.get("external_states", ()),
             ))
             if self.cancel:
                 self.cancel()
