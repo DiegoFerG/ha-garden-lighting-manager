@@ -3,7 +3,7 @@
 import sys
 import types
 from copy import deepcopy
-from datetime import datetime
+from datetime import datetime, timedelta
 from types import SimpleNamespace as NS
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
@@ -194,3 +194,107 @@ class ManagerTests(IsolatedAsyncioTestCase):
         await self.m.run("session", "arrival", False)
         self.assertFalse(sensor.extra_state_attributes["active_actions"])
         self.call.assert_not_called()
+
+    async def test_outage_deadline_and_recovery(self):
+        m = self.m
+        cfg = deepcopy(m.cfg)
+        cfg["delivery"] = {"grace": 3}
+        cfg["lights"][LIGHT].update(live=True, guard="sensor.shared", required="HA")
+        self.hass.states["sensor.shared"] = NS(state="HA")
+        await m.run("save", 0, cfg)
+        await m.run("mode", "control")
+        self.call.reset_mock()
+        self.hass.states["sensor.shared"].state = "No disponible"
+        module = self.runtime_module
+        with patch.object(module, "async_track_point_in_utc_time") as timer:
+            await m.run()
+            self.assertEqual(timer.call_args.args[2].timestamp(), self.now.timestamp() + 3)
+            self.assertFalse(m.ready)
+            self.assertEqual(m.errors, 1)
+            self.assertFalse(m.incidents())
+            self.now += timedelta(milliseconds=500)
+            self.hass.states["sensor.shared"].state = "PLC"
+            await m.run()
+            self.assertEqual(m.availability.details["authorities"][0]["kind"], "external")
+            self.assertFalse(m.incidents())
+            self.assertEqual([x["duration"] for x in m.log if "duration" in x], [0.5])
+            self.hass.states["sensor.shared"].state = "unavailable"
+            await m.run()
+            self.now += timedelta(seconds=3)
+            await m.tick(None)
+            self.assertEqual(len(m.incidents()), 1)
+            self.now += timedelta(seconds=1)
+            await m.run()
+            self.assertEqual(len(m.incidents()), 1)
+            self.call.assert_not_called()
+            self.hass.states["sensor.shared"].state = "HA"
+            await m.run()
+            self.assertFalse(m.incidents())
+            self.assertFalse(m.availability.started)
+            self.hass.states[LIGHT].state = "unavailable"
+            await m.run()
+            self.assertEqual(m.availability.details["pending"], [LIGHT])
+            cancel = timer.return_value
+            cancel.reset_mock()
+            m.stop()
+            cancel.assert_called_once()
+
+    async def test_shared_guard_and_independent_control(self):
+        m = self.m
+        cfg = deepcopy(m.cfg)
+        for k in (LIGHT, "light.other", "light.independent"):
+            cfg["lights"][k] = dict(cfg["lights"][LIGHT], live=True,
+                                    guard="sensor.shared", required="HA")
+            self.hass.states[k] = NS(state="off", attributes={})
+        cfg["lights"]["light.independent"]["guard"] = "sensor.local"
+        self.hass.states["sensor.shared"] = NS(state="HA")
+        self.hass.states["sensor.local"] = NS(state="HA")
+        await m.run("save", 0, cfg)
+        await m.run("mode", "control")
+        self.call.reset_mock()
+        self.hass.states["sensor.shared"].state = "unknown"
+        self.hass.states[LIGHT].state = "unavailable"
+        await m.run("session", "arrival", True)
+        self.assertEqual(len(m.incidents()), 2)
+        self.assertEqual(m.errors, 2)
+        self.assertEqual(len(m.availability.details["authorities"]), 1)
+        self.assertEqual(m.availability.details["unavailable"], [LIGHT])
+        self.assertEqual(m.status["light.independent"]["gate"], "ready")
+        self.call.assert_awaited_once()
+        self.assertEqual(self.call.await_args.args[2]["entity_id"], "light.independent")
+
+    async def test_sixteen_lights_staggered(self):
+        m = self.m
+        cfg = deepcopy(m.cfg)
+        cfg["delivery"] = {"grace": 2}
+        keys = [f"light.garden_{i}" for i in range(16)]
+        cfg["lights"] = {
+            k: dict(m.cfg["lights"][LIGHT], live=True, guard="sensor.owner", required="HA")
+            for k in keys
+        }
+        self.hass.states["sensor.owner"] = NS(state="HA")
+        for key in keys:
+            self.hass.states[key] = NS(state="off", attributes={})
+        await m.run("save", 0, cfg)
+        await m.run("mode", "control")
+        self.assertFalse(m.availability.started)
+        self.hass.states["sensor.owner"].state = "unknown"
+        self.hass.states[keys[0]].state = "unavailable"
+        await m.run()
+        self.assertEqual(len(m.availability.details["blocked"]), 16)
+        self.assertFalse(m.incidents())
+        self.now += timedelta(seconds=1)
+        self.hass.states[keys[1]].state = "unknown"
+        await m.run()
+        self.now += timedelta(seconds=1)
+        await m.run()
+        self.assertEqual(len(m.incidents()), 2)
+        self.assertEqual(m.availability.details["pending"], [keys[1]])
+        self.now += timedelta(seconds=2)
+        self.hass.states["sensor.owner"].state = "HA"
+        self.hass.states[keys[0]].state = "off"
+        await m.run()
+        self.assertEqual(m.incidents(), [keys[1] + " · unavailable"])
+        self.hass.states[keys[1]].state = "off"
+        await m.run()
+        self.assertFalse(m.incidents())
