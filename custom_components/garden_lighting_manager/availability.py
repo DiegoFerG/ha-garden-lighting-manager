@@ -11,6 +11,25 @@ class Availability:
         self.started = {}
         self.details = {}
 
+    def record(self, pair, down, now, log):
+        """Keep short edges even when HA coalesces two updates into one cycle."""
+        if down and pair not in self.started:
+            self.started[pair] = now
+            log.append(dict(at=now, light=pair[0], required=pair[1], outage="started"))
+        elif not down and pair in self.started:
+            start = self.started.pop(pair)
+            log.append(dict(at=now, light=pair[0], required=pair[1],
+                            outage="recovered", start=start,
+                            duration=round(max(0, now - start), 3)))
+
+    def observe(self, lights, entity, value, now, log):
+        if entity in lights:
+            self.record((entity, None), value not in ("on", "off"), now, log)
+        for light in lights.values():
+            if entity == light["guard"]:
+                required = light["required"]
+                self.record((entity, required), value != required and missing(value), now, log)
+
     def update(self, lights, status, now, grace, log):
         groups = {}
         unavailable, failed, pending, deadlines = [], [], [], []
@@ -39,15 +58,9 @@ class Availability:
 
         for pair in list(self.started):
             if pair not in outages:
-                start = self.started.pop(pair)
-                log.append(dict(at=now, light=pair[0], required=pair[1],
-                                outage="recovered", start=start,
-                                duration=round(now - start, 3)))
+                self.record(pair, False, now, log)
         for pair, group in outages.items():
-            if pair not in self.started:
-                self.started[pair] = now
-                log.append(dict(at=now, light=pair[0], required=pair[1],
-                                outage="started"))
+            self.record(pair, True, now, log)
             deadline = self.started[pair] + grace
             if deadline > now:
                 deadlines.append(deadline)

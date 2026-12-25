@@ -134,3 +134,7 @@ active_background: true
 [Guía de resumen, próximo cambio, luces y diagnóstico](docs/tarjetas-glm.md). Las cuatro tarjetas comparten recurso con Acciones rápidas. Para renovar la caché, utiliza `?v=0.18.0`.
 
 [Actualización y validación de la versión estable](docs/tarjetas-glm.md#actualizar-a-la-versión-estable).
+
+## Diagnóstico en desarrollo (#10 y #11)
+
+En **Luces → Confirmación y avisos**, la tolerancia de avisos controla la espera por indisponibilidad. El bloqueo sigue siendo inmediato. Consulta la [guía de disponibilidad y autoridad](docs/disponibilidad.md) para interpretar los grupos, sensores y registros.

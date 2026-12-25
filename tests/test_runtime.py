@@ -298,3 +298,18 @@ class ManagerTests(IsolatedAsyncioTestCase):
         self.hass.states[keys[1]].state = "off"
         await m.run()
         self.assertFalse(m.incidents())
+
+    async def test_coalesced_outage_and_alert_validation(self):
+        m = self.m
+        m.pending = True
+        for state in ("unavailable", "off"):
+            m.changed(NS(data={"entity_id": LIGHT, "new_state": NS(state=state)}))
+            self.now += timedelta(milliseconds=400)
+        await m.run()
+        self.assertEqual([x["duration"] for x in m.log if "duration" in x], [0.4])
+        self.assertFalse(m.availability.started)
+        for invalid in (-1, 301, True, 1.5):
+            cfg = deepcopy(m.cfg)
+            cfg["delivery"] = {"grace": invalid}
+            with self.assertRaisesRegex(ValueError, "grace"):
+                await m.run("save", 0, cfg)

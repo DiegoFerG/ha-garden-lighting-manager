@@ -269,7 +269,13 @@ class Manager:
 
     @callback
     def changed(self, event):
-        self.agenda.retry.pop(event.data["entity_id"], None)
+        entity = event.data["entity_id"]
+        self.agenda.retry.pop(entity, None)
+        new = event.data.get("new_state")
+        self.availability.observe(
+            self.cfg["lights"], entity, new.state if new else None,
+            dt_util.now().timestamp(), self.log,
+        )
         if event.data["entity_id"] in self.monitored or any(
             e.get("trigger") == event.data["entity_id"]
             for e in self.cfg["effects"].values()
@@ -750,7 +756,7 @@ class Manager:
             for row in self.status.values():
                 row["phase"] = row["delivery"].get("phase", row["gate"])
             due.extend(self.availability.update(
-                cfg["lights"], self.status, ts, policy.get("grace", 0), self.log
+                cfg["lights"], self.status, dt_util.now().timestamp(), policy.get("grace", 0), self.log
             ))
             if self.cancel:
                 self.cancel()

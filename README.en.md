@@ -67,3 +67,7 @@ After restarting, edit the existing resource URL to use `?v=0.18.0` and refresh 
 Summary, next change, lights and diagnostics use the same JavaScript resource as quick actions. [Setup guide in Spanish](docs/tarjetas-glm.md).
 
 Install `v0.18.0`, restart Home Assistant and update the existing JavaScript module to `/garden_lighting_manager/glm-actions.js?v=0.18.0`. Reload each client. Existing dashboards keep their settings. The lights card defaults to list view. Choose grid or compact in the visual editor. A partial power reading covers only the meters reporting data.
+
+## Diagnostics in development (#10 and #11)
+
+Under **Lights → Confirmation and alerts**, set the alert grace period (0–300 seconds, default 0). This delays consolidated unavailability warnings only. Control stops immediately on missing authority. Raw counters remain unchanged. The main sensor's `availability` attribute separates missing lights, authority groups, blocked lights and delivery failures. See the [Spanish guide](docs/disponibilidad.md).

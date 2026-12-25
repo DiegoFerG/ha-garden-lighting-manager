@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- #10: configurable unavailability alert grace period, independent deadlines and recovery duration in the recent log. Default is zero seconds.
+- #11: group unmet authority requirements by entity and required state across diagnostics, sensors and dashboard cards. Preserve existing counters and immediate control gates.
+
 ## 0.18.0
 
 - Stable release of RC.1 with the same lighting logic. Includes customizable actions, scene icons and colors, visual card editors, summary, lights, diagnostics and next change cards.
