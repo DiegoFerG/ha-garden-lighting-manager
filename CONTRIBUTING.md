@@ -4,6 +4,12 @@ Incluye versión de HA y GLM, pasos de reproducción, resultado esperado y obser
 
 Report HA and GLM versions, reproduction steps and expected vs actual results. Remove personal identifiers, exports and credentials. Submit a pull request from your fork. New lights must start in observation mode. Test authority guards, cancellation and recovery.
 
+## Principios de diseño · Design principles
+
+Consulta los [principios de GLM y escenarios de aceptación](docs/principios-glm.md). Mantén independientes la autoridad, las entradas y la duración de las intervenciones. Las funciones avanzadas deben ser opcionales.
+
+Keep authority, input events and manual override duration independent. Advanced features must remain optional. See the [design principles and proposed roadmap](docs/principios-glm.md).
+
 ## Checks
 
 From a clean environment with Python 3.12+ and Node 24, run:
