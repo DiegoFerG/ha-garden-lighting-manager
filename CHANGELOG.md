@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.19.0-beta.1
+
+- Restart Home Assistant and refresh the existing dashboard module with `?v=0.19.0-beta.1`.
 
 - #10: configurable unavailability alert grace period, independent deadlines and recovery duration in the recent log. Default is zero seconds.
 - #11: group unmet authority requirements by entity and required state across diagnostics, sensors and dashboard cards. Preserve existing counters and immediate control gates.
