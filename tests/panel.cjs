@@ -563,6 +563,9 @@ async function test() {
   assert.equal(light.required, "HA");
   aliasButton("Quitar alias").click();
   assert(!sample.cfg.external_states);
+  // Simulate the saved guard configuration before opening the live overview.
+  monitor.savedConfig = JSON.stringify(sample.cfg);
+  monitor.updateDraft();
   monitor.page = "summary";
   sample.health.availability = { authorities: [
     { lights:["light.demo"], kind:"external", alias:"Exterior" },
@@ -1132,6 +1135,7 @@ async function test() {
   console.log("Panel DOM checks passed");
 }
 test().catch((err) => {
+  win.close();
   console.error(err);
   process.exitCode = 1;
 });
