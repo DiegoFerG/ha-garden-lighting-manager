@@ -15,6 +15,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from . import engine
+from .availability import Availability
 from .exceptions import Agenda
 from .exceptions import calendars as calendar_ids
 from .schedule import build, expiry
@@ -32,6 +33,7 @@ class Manager:
         self.store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
         self.lock = hass.data.setdefault("_glm_lock", asyncio.Lock())
         self.status = {}
+        self.availability = Availability()
         self.listeners = set()
         self.reports = {}
         self.agenda = Agenda()
@@ -110,26 +112,26 @@ class Manager:
             "Calendario no disponible · " + k for k in sorted(self.agenda.failed)
         )
         if self.mode == "control":
-            for k, r in self.status.items():
-                if not self.cfg["lights"].get(k, {}).get("live"):
-                    continue
-                if r.get("phase") == "failed":
+            details = self.availability.details
+            live = {k for k, light in self.cfg["lights"].items() if light["live"]}
+            for group in details.get("authorities", []):
+                affected = [k for k in group["lights"] if k in live]
+                if affected and group["kind"] == "unknown" and not group["pending"]:
                     issues.append(
-                        k
-                        + " · Sin confirmación tras "
-                        + str(r["delivery"]["attempts"])
-                        + " intentos"
+                        f"Autoridad no disponible · {group['entity']} "
+                        f"({group['required']}) · " + ", ".join(affected)
                     )
-                elif r.get("gate") in (
-                    "unavailable",
-                    "missing_bridge",
-                    "not_dimmable",
-                    "duplicate_owner",
-                ) or (
-                    r.get("gate") == "blocked"
-                    and r.get("authority") in (None, "unknown", "unavailable")
-                ):
+            for k, r in self.status.items():
+                if k not in live:
+                    continue
+                if k in details.get("delivery_failures", []):
+                    issues.append(
+                        f"{k} · Sin confirmación tras {r['delivery']['attempts']} intentos"
+                    )
+                if r.get("gate") in ("missing_bridge", "not_dimmable", "duplicate_owner"):
                     issues.append(k + " · " + r["gate"])
+                if k in details.get("unavailable", []) and k not in details["pending"]:
+                    issues.append(k + " · unavailable")
         return issues
 
     def diagnostics(self):
@@ -137,6 +139,7 @@ class Manager:
             healthy=self.healthy,
             ready=self.ready,
             errors=self.errors,
+            availability=self.availability.details,
             last_cycle=self.last_cycle.isoformat() if self.last_cycle else None,
             duration=self.duration,
         )
@@ -744,13 +747,17 @@ class Manager:
                     _LOGGER.exception("Unable to set %s", k)
             if self.stopped:
                 return
+            for row in self.status.values():
+                row["phase"] = row["delivery"].get("phase", row["gate"])
+            due.extend(self.availability.update(
+                cfg["lights"], self.status, ts, policy.get("grace", 0), self.log
+            ))
             if self.cancel:
                 self.cancel()
             self.cancel = async_track_point_in_utc_time(
                 self.hass, self.tick, dt_util.utc_from_timestamp(min(due + wake))
             )
             for k, r in self.status.items():
-                r["phase"] = r["delivery"].get("phase", r["gate"])
                 fields = ("source", "gate", "level", "phase")
                 if any(r[x] != previous.get(k, {}).get(x) for x in fields):
                     self.log.append(dict(at=ts, light=k, **{x: r[x] for x in fields}))

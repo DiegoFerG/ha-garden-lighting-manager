@@ -44,6 +44,10 @@ class Errors(ManagerEntity, SensorEntity):
     def native_value(self):
         return self.manager.errors
 
+    @property
+    def extra_state_attributes(self):
+        return self.manager.availability.details
+
 
 class LightsOn(SensorEntity):
     _attr_should_poll = False
@@ -83,6 +87,7 @@ class LightsOn(SensorEntity):
                 k: v["name"] for k, v in self.manager.cfg.get("groups", {}).items()
             },
             monitored=len(status),
+            availability=self.manager.availability.details,
             healthy=self.manager.healthy,
             ready=self.manager.ready,
             calendar_errors=len(self.manager.agenda.failed),

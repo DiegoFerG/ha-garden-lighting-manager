@@ -88,10 +88,10 @@ def validate(cfg):
     )
     policy = cfg.get("delivery", {})
     check(
-        isinstance(policy, dict) and set(policy) <= {"retries", "delay", "alerts"},
+        isinstance(policy, dict) and set(policy) <= {"retries", "delay", "alerts", "grace"},
         "delivery",
     )
-    for field, default, low, high in [("retries", 3, 0, 5), ("delay", 5, 2, 60)]:
+    for field, default, low, high in [("retries", 3, 0, 5), ("delay", 5, 2, 60), ("grace", 0, 0, 300)]:
         n = policy.get(field, default)
         check(type(n) is int and low <= n <= high, field)
     check(type(policy.get("alerts", True)) is bool, "alerts")
