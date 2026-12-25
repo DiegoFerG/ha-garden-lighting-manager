@@ -825,9 +825,26 @@ class DashboardCard extends HTMLElement {
       );
     if (!keys.length)
       warnings.push(t("Sin luces en la selección", "No matching lights"));
+    const grouped = new Set(), external = [];
+    for (const g of a.availability?.authorities || []) {
+      const members = g.lights.filter(k => keys.includes(k));
+      if (!members.length) continue;
+      members.forEach(k => grouped.add(k));
+      if (g.pending) continue;
+      const unknown = g.kind === "unknown";
+      (unknown ? warnings : external).push(
+        (unknown ? t("Autoridad desconocida", "Unknown authority")
+          : t("Control externo u otro estado", "External control or other state")) +
+        " · " + g.entity + " (" + (g.value ?? "—") + " ≠ " + g.required +
+        ") · " + members.map(k => lightName(h, k)).join(", "),
+      );
+    }
     for (const k of keys) {
       const r = a.decisions[k],
-        errors = issues(r);
+        errors = issues(r).filter(x =>
+          !(x === "blocked" && grouped.has(k)) &&
+          !(x === "unavailable" && a.availability?.pending?.includes(k))
+        );
       if (errors.length)
         warnings.push(
           lightName(h, k) +
@@ -845,11 +862,12 @@ class DashboardCard extends HTMLElement {
         );
     }
     if (this.kind === "diagnostics") {
-      if (!warnings.length && c.hide_ok === true) {
+      if (!warnings.length && !external.length && c.hide_ok === true) {
         this.style.display = "none";
         root.replaceChildren();
         return;
       }
+      external.forEach(line);
       if (!warnings.length) line(t("Sin incidencias", "No issues"));
       else if (detail) warnings.forEach(line);
       else line(t("Avisos", "Warnings") + " · " + warnings.length);
@@ -894,6 +912,7 @@ class DashboardCard extends HTMLElement {
             "GLM not ready to enable control",
           ),
         );
+      external.forEach(line);
       if (warnings.length) line("⚠ " + warnings.length + " · " + warnings[0]);
       const current = new Set();
       for (const k of keys) {

@@ -2128,6 +2128,22 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
             " ms",
         );
         this.node(card, "div", t("Incidencias · ", "Issues · ") + h.errors);
+        const breakdown = h.availability;
+        if (breakdown?.authorities) {
+          this.node(card, "div", [
+            t("Luces no disponibles", "Unavailable lights") + " · " + breakdown.unavailable.length,
+            t("Bloqueadas por autoridad", "Authority blocks") + " · " + breakdown.blocked.length,
+            t("Fallos de entrega", "Delivery failures") + " · " + breakdown.delivery_failures.length,
+          ].join(" / "));
+          for (const g of breakdown.authorities)
+            this.node(card, "div",
+              (g.kind === "unknown" ? t("Autoridad desconocida", "Unknown authority")
+                : t("Control externo u otro estado", "External control or other state")) +
+              " · " + g.entity + " (" + (g.value ?? "—") + " ≠ " + g.required +
+              ") · " + g.lights.map(k => friendly(k)).join(", "));
+          for (const k of breakdown.unavailable)
+            this.node(card, "div", friendly(k) + " · " + t("No disponible", "Unavailable"));
+        }
         if (!lights.some((k) => cfg.lights[k].live))
           this.node(
             card,
@@ -2393,11 +2409,15 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
             " · " +
             event.light +
             " · " +
-            (cfg.effects[event.source]?.name || translate(event.source)) +
+            (event.outage
+              ? (event.outage === "started" ? t("Inicio de indisponibilidad", "Unavailable")
+                : t("Recuperación", "Recovered") + " · " + event.duration + " s") +
+                (event.required ? " · " + event.required : "")
+              : (cfg.effects[event.source]?.name || translate(event.source)) +
             " · " +
             translate(event.phase || event.gate) +
             " · " +
-            (event.level ?? "—"),
+            (event.level ?? "—")),
         );
     }
     if (this.page === "lights") {
@@ -2556,7 +2576,11 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         main,
         t("Confirmación y avisos", "Confirmation and alerts"),
       );
-      const defaults = { retries: 3, delay: 5, alerts: true };
+      const defaults = { retries: 3, delay: 5, alerts: true, grace: 0 };
+      this.node(delivery, "small", t(
+        "La tolerancia (0–300 s) solo retrasa avisos de indisponibilidad. El bloqueo es inmediato.",
+        "Grace (0–300 s) only delays unavailability alerts. Blocking is immediate.",
+      ));
       const policy = { ...defaults, ...cfg.delivery };
       const original = cfg.delivery;
       const sync = () => {
@@ -2565,10 +2589,14 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           Object.keys(defaults).every((k) => defaults[k] === policy[k])
         )
           delete cfg.delivery;
-        else cfg.delivery = { ...policy };
+        else {
+          cfg.delivery = { ...policy };
+          if (!policy.grace && original?.grace == null) delete cfg.delivery.grace;
+        }
         this.updateDraft();
       };
       for (const [key, label, min, max] of [
+        ["grace", t("Tolerancia de avisos (s)", "Alert grace period (s)"), 0, 300],
         ["retries", t("Reintentos", "Retries"), 0, 5],
         ["delay", t("Espera inicial (s)", "Initial wait (s)"), 2, 60],
       ]) {

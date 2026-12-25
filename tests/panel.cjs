@@ -526,6 +526,13 @@ async function test() {
   monitor.page = "lights";
   monitor.savedConfig = JSON.stringify(sample.cfg);
   monitor.draw();
+  const grace = [...monitor.root.querySelectorAll("label")]
+    .find(l => l.textContent === "Tolerancia de avisos (s)").querySelector("input");
+  grace.value = "3";
+  grace.oninput();
+  assert.equal(sample.cfg.delivery.grace, 3);
+  grace.value = "0";
+  grace.oninput();
   const retries = [...monitor.root.querySelectorAll("label")]
     .find((l) => l.textContent === "Reintentos")
     .querySelector("input");
@@ -954,6 +961,20 @@ async function test() {
     assert.equal(calls[1][2].brightness, 0);
     assert.ok(!("brightness" in calls[2][2]));
     assert.equal(calls[2][2].light, "light.a");
+    const group = {entity:"sensor.owner", required:"HA", value:"unknown",
+      lights:["light.a", "light.b"], kind:"unknown", pending:true};
+    attrs.availability = { authorities:[group], pending:[] };
+    decision.gate = "blocked";
+    diag.hass = h;
+    assert.equal(diag.style.display, "none");
+    group.pending = false;
+    diag.hass = h;
+    assert.match(content(diag), /Autoridad desconocida.*sensor.owner.*Farol A/);
+    group.kind = "external";
+    diag.hass = h;
+    assert.match(content(diag), /Control externo.*Sin incidencias/);
+    delete attrs.availability;
+    decision.gate = "ready";
     decision.phase = "failed";
     diag.hass = h;
     assert.match(content(diag), /sin confirmar/);
