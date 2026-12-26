@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.19.0-beta.3 (unreleased)
+
+- #21. Synchronize existing storage-mode Lovelace modules at startup using the installed manifest version. YAML users must update the resource manually.
+- #13. Edit colors in HEX by default with RGB, HSL and native palette options.
+- #17. Simplify the light editor, grouping advanced settings and respecting supported features. New lights remain unauthorized.
+- #18. Opt in to linked default scene icons and colors per alternative schedule. Local overrides and scheduling stay independent.
+
 ## 0.19.0-beta.2
 
 - Restart Home Assistant and refresh the dashboard module with `?v=0.19.0-beta.2`. See [beta.1 field validation](docs/pruebas-019-beta1.md).

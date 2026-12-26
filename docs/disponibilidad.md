@@ -1,6 +1,20 @@
 # Disponibilidad y autoridad
 
-Para probar la v0.19.0-beta.2, habilita las versiones preliminares, instala la beta y reinicia Home Assistant. Actualiza el módulo existente a `/garden_lighting_manager/glm-actions.js?v=0.19.0-beta.2` y recarga cada cliente.
+## Actualización desde la beta.3
+
+Tras instalar GLM desde Marketplace, reinicia Home Assistant y recarga cada navegador o aplicación. GLM actualiza el parámetro `v` de los módulos existentes en Recursos gestionados desde la interfaz, también al instalar otra versión compatible con esta función. Si vuelves a la beta.2 o anterior, cambia la versión manualmente. GLM conserva los demás parámetros y avisa en el registro si encuentra duplicados. Revisa las entradas duplicadas antes de eliminar ninguna.
+
+En una primera instalación añade el módulo JavaScript solo si vas a utilizar las tarjetas. Si gestionas los recursos en YAML, cambia la versión a mano y recarga los recursos. Para esta beta la URL es `/garden_lighting_manager/glm-actions.js?v=0.19.0-beta.3`. Si falla la sincronización, revisa el registro y edita el recurso existente sin duplicarlo.
+
+## Luces y estilos
+
+En Luces selecciona la entidad, pulsa +, elige el perfil y guarda. La nueva luz queda sin autorización para control real. Las opciones de regulación y transición dependen de las capacidades comunicadas por Home Assistant. Los apartados plegables conservan sus valores.
+
+En Perfiles activa **Heredar iconos y colores de Predeterminada** en cada programación alternativa que quieras vincular. Las escenas con el mismo identificador se enlazan automáticamente. En **Icono y color** puedes seleccionar otra escena o elegir **Personalizado** para recuperar el estilo local. Si se elimina el origen se muestra un aviso y se mantiene el estilo local hasta restaurar el mismo identificador o elegir otro. El horario, la intensidad y la transición se configuran por separado.
+
+El editor muestra HEX inicialmente. Para RGB o HSL introduce tres valores separados por comas. También puedes pulsar la muestra para abrir la paleta del dispositivo, cuyo formato depende del navegador.
+
+## Avisos
 
 En **Luces → Confirmación y avisos → Tolerancia de avisos (s)** elige entre 0 y 300 segundos enteros y guarda. El valor inicial de 0 conserva el aviso inmediato. Con 3 s, un corte de medio segundo queda en el registro reciente del panel sin generar un aviso persistente ni aparecer en el resumen de avisos. El diagnóstico detallado y los permisos cambian desde la primera detección. El registro es temporal y conserva los últimos 150 eventos por instalación.
 

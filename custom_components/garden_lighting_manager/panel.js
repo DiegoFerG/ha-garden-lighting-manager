@@ -3203,16 +3203,16 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
             refresh();
             this.field(row, r, "enabled", t("Activa", "Enabled"));
             this.field(row, r, "name", t("Escena", "Scene"));
-            let origin;
+            let styleOrigin;
             if (!base && plan.inherit_icons) {
               const link = { source: r.appearance_from ?? r.id };
-              origin = p.rules.find(x => x.id === link.source);
+              styleOrigin = p.rules.find(x => x.id === link.source);
               const choices = {
                 "": t("Personalizado", "Custom"),
                 ...Object.fromEntries(p.rules.map((x, index) =>
                   [x.id, (index + 1) + " · " + translate(x.name)])),
               };
-              if (link.source && !origin) {
+              if (link.source && !styleOrigin) {
                 choices[link.source] = t("Origen ausente", "Missing source");
                 this.node(head, "small", t("Sin origen · estilo local", "Missing source · local style"));
               }
@@ -3223,11 +3223,11 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
                   redrawPlan();
                 }).className = "style-source";
             }
-            if (!origin) this.appearance(row, r, caption);
-            else if (origin.icon) {
+            if (!styleOrigin) this.appearance(row, r, caption);
+            else if (styleOrigin.icon) {
               const icon = this.node(caption, "ha-icon");
-              icon.setAttribute("icon", origin.icon);
-              icon.style.color = origin.icon_color || "";
+              icon.setAttribute("icon", styleOrigin.icon);
+              icon.style.color = styleOrigin.icon_color || "";
               caption.prepend(icon);
             }
             this.field(
