@@ -1,6 +1,6 @@
 # Disponibilidad y autoridad
 
-Para probar la v0.19.0-beta.1, habilita las versiones preliminares, instala la beta y reinicia Home Assistant. Actualiza el módulo existente a `/garden_lighting_manager/glm-actions.js?v=0.19.0-beta.1` y recarga cada cliente.
+Para probar la v0.19.0-beta.2, habilita las versiones preliminares, instala la beta y reinicia Home Assistant. Actualiza el módulo existente a `/garden_lighting_manager/glm-actions.js?v=0.19.0-beta.2` y recarga cada cliente.
 
 En **Luces → Confirmación y avisos → Tolerancia de avisos (s)** elige entre 0 y 300 segundos enteros y guarda. El valor inicial de 0 conserva el aviso inmediato. Con 3 s, un corte de medio segundo queda en el registro reciente del panel sin generar un aviso persistente ni aparecer en el resumen de avisos. El diagnóstico detallado y los permisos cambian desde la primera detección. El registro es temporal y conserva los últimos 150 eventos por instalación.
 
