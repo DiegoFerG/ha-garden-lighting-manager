@@ -1257,6 +1257,14 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         footer,
         t("Guardar", "Save"),
         () => {
+          const invalidColor = this.root.querySelector(".appearance input:invalid");
+          if (invalidColor) {
+            for (let el = invalidColor.parentElement; el; el = el.parentElement)
+              if (el.tagName === "DETAILS") el.open = true;
+            invalidColor.focus();
+            invalidColor.reportValidity();
+            return;
+          }
           if (cfg.external_states?.some(item => !this.validAlias(item, cfg.external_states)))
             return this.notice(t("Revisa los estados y nombres en Luces → Controladores externos.",
               "Check states and names in Lights → External controllers."));
@@ -1350,6 +1358,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
               this.revealLight = id;
               this.draw();
               this.root.querySelectorAll(".fold[open] details").forEach(el => el.open = true);
+              this.root.querySelector(".fold[open]")?.scrollIntoView?.({block: "nearest"});
               return this.notice(id + " · " + error);
             }
           }
@@ -2648,6 +2657,9 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         const attrs = this.h.states[k]?.attributes || {};
         const modes = attrs.supported_color_modes || [];
         const basic = modes.length === 1 && modes[0] === "onoff";
+        if (basic) this.node(box, "small", t(
+          "Solo encendido y apagado. Utiliza escenas al 0 % o al 100 %.",
+          "On/off only. Use scenes at 0% or 100%."));
         const section = (title) => {
           const el = this.node(box, "details");
           this.node(el, "summary", title);

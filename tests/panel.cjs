@@ -534,6 +534,41 @@ async function test() {
   monitor.page = "lights";
   monitor.savedConfig = JSON.stringify(sample.cfg);
   monitor.draw();
+  // Measure the simulated add / select profile / save path without a live device.
+  for (const width of [360, 1280]) {
+    const setup = win.document.createElement("glm-panel");
+    setup.style.width = width + "px";
+    setup.page = "lights";
+    setup.data = structuredClone(sample);
+    setup.data.mode = "observe";
+    setup.data.cfg.lights["light.demo"].live = false;
+    setup.h = { language: "es", states: {
+      "light.demo": {attributes: {supported_color_modes: ["brightness"], supported_features: 32}},
+      "light.new": {attributes: {friendly_name:"Patio", supported_color_modes:["onoff"], supported_features:0}},
+    }};
+    setup.savedConfig = JSON.stringify(setup.data.cfg);
+    let saved;
+    setup.request = (cmd, revision, cfg) => { if (cmd === "save") saved = cfg; };
+    setup.draw();
+    const start = performance.now();
+    const choice = setup.root.querySelector(".add-light select");
+    choice.value = "light.new";
+    choice.oninput();
+    setup.root.querySelector(".add-light button").click();
+    const profileSelect = setup.root.querySelector(".fold[open] select");
+    profileSelect.value = "demo";
+    profileSelect.oninput();
+    const save = [...setup.root.querySelectorAll("footer button")].find(b => b.textContent === "Guardar");
+    save.click();
+    assert.equal(saved.lights["light.new"].profile, "demo");
+    assert.equal(saved.lights["light.new"].live, false);
+    console.log("Simulated add and save", width, performance.now() - start, "ms");
+    saved = null;
+    setup.data.cfg.lights["light.new"].guard = "bad";
+    save.click();
+    assert.equal(saved, null);
+    assert.match(setup.root.querySelector("output").textContent, /light.new/);
+  }
   const previousStates = monitor.h.states;
   for (const width of [360, 1280]) {
     monitor.style.width = width + "px";
