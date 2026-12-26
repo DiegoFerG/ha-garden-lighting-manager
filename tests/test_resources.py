@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components" / "garden_lighting_manager"))
 from resources import PATH, sync_module  # noqa: E402
+
 sys.path.pop(0)
 
 
