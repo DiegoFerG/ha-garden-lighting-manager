@@ -1,3 +1,63 @@
+// Keep the dashboard module and admin panel independently loadable.
+function glmColorEditor(native, commit) {
+  const box = document.createElement("span");
+  box.style.cssText = "display:flex;flex-wrap:wrap;gap:4px;max-width:100%;align-items:center";
+  const text = document.createElement("input"), mode = document.createElement("select");
+  text.style.cssText = "width:12ch;min-width:0;max-width:100%";
+  text.spellcheck = false;
+  mode.style.width = "auto";
+  mode.setAttribute("aria-label", "HEX / RGB / HSL");
+  for (const name of ["HEX", "RGB", "HSL"]) mode.add(new Option(name, name));
+  native.before(box);
+  box.append(mode, text, native);
+  function show() {
+    const hex = native.value;
+    const [r, g, b] = hex.slice(1).match(/../g).map(x => parseInt(x, 16));
+    const max = Math.max(r,g,b), min = Math.min(r,g,b), d = max - min;
+    const l = (max + min) / 510;
+    const h = !d ? 0 : max === r ? (g-b)/d : max === g ? 2+(b-r)/d : 4+(r-g)/d;
+    const s = d ? d / (255 * (1 - Math.abs(2*l-1))) : 0;
+    const values = { HEX: hex.toUpperCase(), RGB: [r,g,b].join(", "),
+      HSL: [Math.round((h+6)*60)%360, Math.round(s*100), Math.round(l*100)].join(", ") };
+    text.value = values[mode.value];
+    text.style.width = mode.value === "HEX" ? "12ch" : "17ch";
+    text.setAttribute("aria-label", mode.value);
+    text.title = { HEX: "#RRGGBB", RGB: "0–255, 0–255, 0–255", HSL: "0–360°, 0–100%, 0–100%" }[mode.value];
+    text.setCustomValidity("");
+  }
+  function parse() {
+    const v = text.value.trim();
+    if (mode.value === "HEX") return /^#[0-9a-f]{6}$/i.test(v) ? v : null;
+    if (!/^\d{1,3}(\s*,\s*\d{1,3}){2}$/.test(v)) return null;
+    let channels = v.split(",").map(Number);
+    if (mode.value === "RGB") {
+      if (channels.some(x => x > 255)) return null;
+    } else {
+      const [h,s,l] = channels;
+      if (h > 360 || s > 100 || l > 100) return null;
+      const a = s/100 * Math.min(l/100, 1-l/100);
+      channels = [0,8,4].map(n => {
+        const k = (n+h/30)%12;
+        return Math.round(255*(l/100-a*Math.max(-1,Math.min(k-3,9-k,1))));
+      });
+    }
+    return "#" + channels.map(n => n.toString(16).padStart(2,"0")).join("");
+  }
+  mode.onchange = show;
+  native.addEventListener("input", show);
+  native.addEventListener("change", show);
+  text.oninput = () => text.setCustomValidity(parse() ? "" : text.title);
+  text.onchange = () => {
+    const hex = parse();
+    if (!hex) { text.reportValidity(); return; }
+    native.value = hex;
+    show();
+    commit();
+  };
+  show();
+  return show;
+}
+
 // Admin panel. Never interpret labels or imported configuration as HTML.
 class GardenPanel extends HTMLElement {
   constructor() {
@@ -542,8 +602,11 @@ class GardenPanel extends HTMLElement {
     const color = this.node(label, "input");
     color.type = "color";
     color.value = item.icon_color || "#03a9f4";
+    const refreshColor = glmColorEditor(color, () => color.oninput());
     const reset = this.button(group, t("Usar tema", "Use theme"), () => {
       delete item.icon_color;
+      color.value = "#03a9f4";
+      refreshColor();
       updateIcon();
       reset.disabled = true;
       this.updateDraft();
@@ -1269,6 +1332,25 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
               }
               if ((plan.mode || "weekly") === "weekly")
                 plan.days.forEach((day) => used.add(day));
+            }
+          }
+          for (const [id, l] of Object.entries(cfg.lights)) {
+            const error = !(l.minimum >= 1 && l.minimum <= l.maximum && l.maximum <= 100)
+              ? t("Límites de intensidad", "Brightness limits")
+              : !(l.manual >= 1 && l.manual <= 100 && l.transition >= 0 && l.transition <= 300)
+              ? t("Intensidad o transición", "Brightness or transition")
+              : (l.guard && !/^(binary_sensor|sensor|input_boolean)\.[a-z0-9_]+$/.test(l.guard)) ||
+                ["", "unknown", "unavailable"].includes(l.required)
+              ? t("Control externo y respaldo", "External control and fallback")
+              : (l.contact && !/^sensor\.[a-z0-9_]+$/.test(l.contact)) ||
+                (l.bridge && (!l.contact || !/^glm_[a-z0-9_]+$/.test(l.bridge)))
+              ? t("Entradas y órdenes locales", "Inputs and local commands") : "";
+            if (error) {
+              this.page = "lights";
+              this.revealLight = id;
+              this.draw();
+              this.root.querySelectorAll(".fold[open] details").forEach(el => el.open = true);
+              return this.notice(id + " · " + error);
             }
           }
           const live = Object.keys(cfg.lights).filter(
@@ -2563,6 +2645,16 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
             ),
           );
         }
+        const attrs = this.h.states[k]?.attributes || {};
+        const modes = attrs.supported_color_modes || [];
+        const basic = modes.length === 1 && modes[0] === "onoff";
+        const section = (title) => {
+          const el = this.node(box, "details");
+          this.node(el, "summary", title);
+          return el;
+        };
+        const limits = basic ? null : section(t("Límites de intensidad", "Brightness limits"));
+        const inputs = section(t("Entradas y órdenes locales", "Inputs and local commands"));
         const advanced = this.node(box, "details");
         this.node(
           advanced,
@@ -2582,17 +2674,25 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
             "Orden REST opcional (glm_…)",
             "Optional REST command (glm_…)",
           ),
-        }))
-          this.field(
-            ["guard", "required", "contact", "bridge"].includes(field)
-              ? advanced
-              : box,
-            l,
-            field,
-            title,
-            null,
-            ["guard", "required"].includes(field) ? () => renderAliases() : null,
-          );
+        })) {
+          if (basic && ["minimum", "maximum", "manual"].includes(field)) continue;
+          if (field === "transition" && attrs.supported_features != null &&
+              !(attrs.supported_features & 32)) continue;
+          const target = { minimum: limits, maximum: limits, guard: advanced,
+            required: advanced, contact: inputs, bridge: inputs }[field] || box;
+          const input = this.field(target, l, field, title, null,
+            ["guard", "required"].includes(field) ? () => renderAliases() : null);
+          if (input.type === "number") {
+            input.min = field === "transition" ? 0 : 1;
+            input.max = field === "transition" ? 300 : 100;
+            input.step = "any";
+          }
+        }
+        if (limits) box.append(limits);
+        box.append(inputs);
+        const diagnostic = section(t("Diagnóstico", "Diagnostics"));
+        this.node(diagnostic, "small", t("Estado", "State") + " · " +
+          (this.h.states[k]?.state ?? "—") + " · " + (modes.join(", ") || "—"));
         box.append(advanced);
         remove(advanced, cfg.lights, k);
       }
@@ -2756,6 +2856,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
               ? { criteria: structuredClone(source.criteria) }
               : {}),
             days: [],
+            ...(source?.inherit_icons ? { inherit_icons: true } : {}),
             rules: structuredClone((source || p).rules),
           };
           variants.unshift(plan);
@@ -3049,6 +3150,15 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
               },
               "danger",
             );
+          if (!base) {
+            const option = { inherit: !!plan.inherit_icons };
+            this.field(editor, option, "inherit",
+              t("Heredar iconos y colores de Predeterminada", "Inherit default icons and colors"),
+              null, (enabled) => {
+                plan.inherit_icons = enabled;
+                redrawPlan();
+              }).className = "inherit-icons";
+          }
           plan.rules.forEach((r, i) => {
             const row = this.node(editor, "details", null, "rule");
             row.open = this.openRule === r;
@@ -3093,7 +3203,33 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
             refresh();
             this.field(row, r, "enabled", t("Activa", "Enabled"));
             this.field(row, r, "name", t("Escena", "Scene"));
-            this.appearance(row, r, caption);
+            let origin;
+            if (!base && plan.inherit_icons) {
+              const link = { source: r.appearance_from ?? r.id };
+              origin = p.rules.find(x => x.id === link.source);
+              const choices = {
+                "": t("Personalizado", "Custom"),
+                ...Object.fromEntries(p.rules.map((x, index) =>
+                  [x.id, (index + 1) + " · " + translate(x.name)])),
+              };
+              if (link.source && !origin) {
+                choices[link.source] = t("Origen ausente", "Missing source");
+                this.node(head, "small", t("Sin origen · estilo local", "Missing source · local style"));
+              }
+              this.field(row, link, "source", t("Icono y color", "Icon and color"),
+                choices, value => {
+                  r.appearance_from = value;
+                  this.openRule = r;
+                  redrawPlan();
+                }).className = "style-source";
+            }
+            if (!origin) this.appearance(row, r, caption);
+            else if (origin.icon) {
+              const icon = this.node(caption, "ha-icon");
+              icon.setAttribute("icon", origin.icon);
+              icon.style.color = origin.icon_color || "";
+              caption.prepend(icon);
+            }
             this.field(
               row,
               r,
@@ -3203,6 +3339,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
             this.button(row, t("Duplicar", "Duplicate"), () => {
               plan.rules.splice(i + 1, 0, {
                 ...structuredClone(r),
+                ...(!base && plan.inherit_icons ? { appearance_from: r.appearance_from ?? r.id } : {}),
                 id: this.uid(),
               });
               this.redraw();

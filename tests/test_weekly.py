@@ -88,3 +88,23 @@ class Weekly(TestCase):
         self.assertEqual((r["level"], r["scheduled"], r["program"]), (75, 35, "Late"))
         e.session(state, self.cfg["effects"], "arrival", False, 0)
         self.assertEqual(self.result(12, 20, 0, 6, state=state)["level"], 35)
+
+    def test_inherit_style(self):
+        source = self.profile["rules"][-2]
+        source.update(icon="mdi:star", icon_color="#112233")
+        local = self.variant["rules"][-2]
+        local.update(icon="mdi:home")
+        self.assertEqual(self.result(12, 19, 1)["scene_icon"], "mdi:home")
+        self.variant["inherit_icons"] = True
+        source["name"] = "Renamed"
+        result = self.result(12, 19, 1)
+        self.assertEqual(result["scene_icon"], "mdi:star")
+        self.assertEqual(result["scene_icon_color"], "#112233")
+        self.assertEqual(result["level"], 35)
+        local["appearance_from"] = ""
+        self.assertEqual(self.result(12, 19, 1)["scene_icon"], "mdi:home")
+        local["appearance_from"] = "night"
+        self.profile["rules"].remove(source)
+        self.assertEqual(self.result(12, 19, 1)["scene_icon"], "mdi:home")
+        self.profile["rules"].insert(-1, source)
+        self.assertEqual(self.result(12, 19, 1)["scene_icon"], "mdi:star")

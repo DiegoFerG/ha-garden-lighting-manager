@@ -254,6 +254,14 @@ async function test() {
   const variant = profile.variants[0];
   const active = () => root.querySelector(".schedule[open]");
   assert.equal(active().querySelector(".plan-name"), root.activeElement);
+  active().querySelector(".inherit-icons").click();
+  assert.equal(variant.inherit_icons, true);
+  const link = active().querySelector(".style-source");
+  assert.equal(link.value, profile.rules[0].id);
+  link.value = "";
+  link.oninput();
+  assert.equal(variant.rules[0].appearance_from, "");
+  active().querySelector(".inherit-icons").click();
   assert.notEqual(variant.rules[0].overrides, profile.rules[0].overrides);
   assert(!root.querySelector("footer").hidden);
   click("Guardar");
@@ -526,6 +534,22 @@ async function test() {
   monitor.page = "lights";
   monitor.savedConfig = JSON.stringify(sample.cfg);
   monitor.draw();
+  const previousStates = monitor.h.states;
+  for (const width of [360, 1280]) {
+    monitor.style.width = width + "px";
+    for (const basic of [true, false]) {
+      monitor.h.states = {...previousStates, "light.demo": {attributes: {
+        supported_color_modes: [basic ? "onoff" : "brightness"],
+        supported_features: basic ? 0 : 32,
+      }}};
+      monitor.draw();
+      const labels = [...monitor.root.querySelectorAll("label")].map(l => l.textContent);
+      assert.equal(labels.includes("Manual %"), !basic);
+      assert.equal(labels.includes("Transición (s)"), !basic);
+    }
+  }
+  monitor.h.states = previousStates;
+  monitor.draw();
   const grace = [...monitor.root.querySelectorAll("label")]
     .find(l => l.textContent === "Tolerancia de avisos (s)").querySelector("input");
   grace.value = "3";
@@ -712,6 +736,16 @@ async function test() {
     );
   assert.equal(item.icon, "mdi:home");
   const color = host.querySelector("input[type=color]");
+  const hex = host.querySelector('[aria-label="HEX"]');
+  assert.equal(hex.value, "#03A9F4");
+  hex.value = "#123ABC";
+  hex.onchange();
+  const format = host.querySelector("select");
+  for (const name of ["RGB", "HSL", "HEX"]) {
+    format.value = name;
+    format.onchange();
+    assert.equal(item.icon_color, "#123abc");
+  }
   color.value = "#abc123";
   color.oninput();
   assert.equal(item.icon_color, color.value);

@@ -1,3 +1,63 @@
+// Keep the dashboard module and admin panel independently loadable.
+function glmColorEditor(native, commit) {
+  const box = document.createElement("span");
+  box.style.cssText = "display:flex;flex-wrap:wrap;gap:4px;max-width:100%;align-items:center";
+  const text = document.createElement("input"), mode = document.createElement("select");
+  text.style.cssText = "width:12ch;min-width:0;max-width:100%";
+  text.spellcheck = false;
+  mode.style.width = "auto";
+  mode.setAttribute("aria-label", "HEX / RGB / HSL");
+  for (const name of ["HEX", "RGB", "HSL"]) mode.add(new Option(name, name));
+  native.before(box);
+  box.append(mode, text, native);
+  function show() {
+    const hex = native.value;
+    const [r, g, b] = hex.slice(1).match(/../g).map(x => parseInt(x, 16));
+    const max = Math.max(r,g,b), min = Math.min(r,g,b), d = max - min;
+    const l = (max + min) / 510;
+    const h = !d ? 0 : max === r ? (g-b)/d : max === g ? 2+(b-r)/d : 4+(r-g)/d;
+    const s = d ? d / (255 * (1 - Math.abs(2*l-1))) : 0;
+    const values = { HEX: hex.toUpperCase(), RGB: [r,g,b].join(", "),
+      HSL: [Math.round((h+6)*60)%360, Math.round(s*100), Math.round(l*100)].join(", ") };
+    text.value = values[mode.value];
+    text.style.width = mode.value === "HEX" ? "12ch" : "17ch";
+    text.setAttribute("aria-label", mode.value);
+    text.title = { HEX: "#RRGGBB", RGB: "0–255, 0–255, 0–255", HSL: "0–360°, 0–100%, 0–100%" }[mode.value];
+    text.setCustomValidity("");
+  }
+  function parse() {
+    const v = text.value.trim();
+    if (mode.value === "HEX") return /^#[0-9a-f]{6}$/i.test(v) ? v : null;
+    if (!/^\d{1,3}(\s*,\s*\d{1,3}){2}$/.test(v)) return null;
+    let channels = v.split(",").map(Number);
+    if (mode.value === "RGB") {
+      if (channels.some(x => x > 255)) return null;
+    } else {
+      const [h,s,l] = channels;
+      if (h > 360 || s > 100 || l > 100) return null;
+      const a = s/100 * Math.min(l/100, 1-l/100);
+      channels = [0,8,4].map(n => {
+        const k = (n+h/30)%12;
+        return Math.round(255*(l/100-a*Math.max(-1,Math.min(k-3,9-k,1))));
+      });
+    }
+    return "#" + channels.map(n => n.toString(16).padStart(2,"0")).join("");
+  }
+  mode.onchange = show;
+  native.addEventListener("input", show);
+  native.addEventListener("change", show);
+  text.oninput = () => text.setCustomValidity(parse() ? "" : text.title);
+  text.onchange = () => {
+    const hex = parse();
+    if (!hex) { text.reportValidity(); return; }
+    native.value = hex;
+    show();
+    commit();
+  };
+  show();
+  return show;
+}
+
 const dimensions = {
   columns: [2, 1, 6, "Columnas", "Columns"],
   button_height: [100, 64, 300, "Altura mínima (px)", "Minimum height (px)"],
@@ -459,6 +519,7 @@ class DashboardEditor extends HTMLElement {
         if (kind === "checkbox") el.checked = c[key] ?? def;
         else el.value = c[key] ?? def;
       }
+      if (kind === "color") glmColorEditor(el, () => el.onchange());
       el.onchange = () => {
         const val = el.multiple
           ? Array.from(el.selectedOptions, (o) => o.value)

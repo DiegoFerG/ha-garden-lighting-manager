@@ -313,7 +313,10 @@ def validate_rules(p, levels):
     previous = None
     seen_clocks = set()
     offset = 0
+    check(type(p.get("inherit_icons", False)) is bool, "inherit_icons")
     for r in p["rules"]:
+        source = r.get("appearance_from", r["id"])
+        check(isinstance(source, str) and re.fullmatch("[a-z0-9_]*", source), "appearance_from")
         validate_appearance(r)
         check(
             isinstance(r["name"], str)
@@ -356,6 +359,14 @@ def validate_rules(p, levels):
         levels(fades, maximum=300)
 
 
+def with_appearance(rule, origins):
+    """Empty link opts out. Missing origins fall back to the local style."""
+    origin = origins.get(rule.get("appearance_from", rule["id"]))
+    if origin is None:
+        return rule
+    return dict(rule, icon=origin.get("icon"), icon_color=origin.get("icon_color"))
+
+
 def timeline(profile, now, solar, agenda=None):
     """Resolve ordered scenes within a cycle starting at the first rule.
 
@@ -369,6 +380,9 @@ def timeline(profile, now, solar, agenda=None):
         origin = day
         program = program_for(profile, day, agenda or {})
         rules = [r for r in program["rules"] if r.get("enabled", True)]
+        if program is not profile and program.get("inherit_icons"):
+            origins = {item["id"]: item for item in profile["rules"]}
+            rules = [with_appearance(r, origins) for r in rules]
         previous_clock = None
         last = None
         cycle = []

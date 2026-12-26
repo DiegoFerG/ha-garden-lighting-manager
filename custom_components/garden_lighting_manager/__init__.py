@@ -1,6 +1,7 @@
 """Garden Lighting Manager."""
 
 import asyncio
+import logging
 from datetime import timedelta
 from pathlib import Path
 
@@ -19,6 +20,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 
+from .resources import sync_module
 from .runtime import DOMAIN, Manager
 
 PLATFORMS = [Platform.SENSOR, Platform.SWITCH, Platform.SELECT, Platform.BINARY_SENSOR]
@@ -28,6 +30,25 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 async def async_setup(hass, config):
     hass.data[DOMAIN] = {}
     websocket_api.async_register_command(hass, ws)
+    from homeassistant.loader import async_get_integration
+
+    version = str((await async_get_integration(hass, DOMAIN)).version)
+
+    async def refresh_resource(event=None):
+        try:
+            from homeassistant.components.lovelace import LOVELACE_DATA
+
+            await sync_module(hass.data.get(LOVELACE_DATA), version)
+        except Exception:
+            logging.getLogger(__name__).exception(
+                "Could not update GLM dashboard module. Check Lovelace resources"
+            )
+
+    if hass.state == CoreState.running:
+        await refresh_resource()
+    else:
+        hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, refresh_resource)
+
     url = "/garden_lighting_manager/panel.js"
     await hass.http.async_register_static_paths(
         [
@@ -49,7 +70,7 @@ async def async_setup(hass, config):
             "glm-panel",
             sidebar_title="GLM" if visible else None,
             sidebar_icon="mdi:outdoor-lamp",
-            module_url=url + "?v=0.19.0-beta.2",
+            module_url=url + "?v=" + version,
             require_admin=True,
         )
 
