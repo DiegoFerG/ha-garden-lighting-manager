@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.19.0-beta.3 (unreleased)
+## 0.19.0-beta.3
 
 - #21. Synchronize existing storage-mode Lovelace modules at startup using the installed manifest version. YAML users must update the resource manually.
 - #13. Edit colors in HEX by default with RGB, HSL and native palette options.
