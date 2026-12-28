@@ -4,11 +4,14 @@ import asyncio
 import json
 import shutil
 import tempfile
+from inspect import unwrap
 from pathlib import Path
+from types import SimpleNamespace
 
 from homeassistant import bootstrap, config_entries
 from homeassistant.components.lovelace import LOVELACE_DATA
 from homeassistant.runner import RuntimeConfig
+from homeassistant.util import dt as dt_util
 
 DOMAIN = "garden_lighting_manager"
 
@@ -26,7 +29,9 @@ async def smoke(folder):
         hass.states.async_set("light.preview", "off")
         resources = hass.data[LOVELACE_DATA].resources
         module = "/garden_lighting_manager/glm-actions.js"
-        item = await resources.async_create_item({"url": module + "?v=old", "res_type": "module"})
+        item = await resources.async_create_item(
+            {"url": module + "?v=old", "res_type": "module"}
+        )
         flow = await hass.config_entries.flow.async_init(
             DOMAIN, context={"source": config_entries.SOURCE_USER}
         )
@@ -37,13 +42,39 @@ async def smoke(folder):
         assert result["type"] == "create_entry", result
         await hass.async_block_till_done()
         manifest = Path(folder, "custom_components", DOMAIN, "manifest.json")
-        version = json.loads(manifest.read_text())["version"]
+        version = json.loads(await asyncio.to_thread(manifest.read_text))["version"]
         updated = next(x for x in resources.async_items() if x["id"] == item["id"])
         assert updated["url"] == module + "?v=" + version, updated
         entry = result["result"]
         assert entry.state == config_entries.ConfigEntryState.LOADED, entry.state
         manager = hass.data[DOMAIN][entry.entry_id]
         assert manager.status["light.preview"]["gate"] == "observe"
+        from custom_components.garden_lighting_manager import ws_plan
+        from custom_components.garden_lighting_manager.calendar import SceneCalendar
+
+        calendar = SceneCalendar(manager)
+        await calendar.async_update()
+        assert calendar.event and calendar.event.start < calendar.event.end
+        replies = []
+        errors = []
+        conn = SimpleNamespace(
+            user=SimpleNamespace(is_admin=False),
+            send_result=lambda _, value: replies.append(value),
+            send_error=lambda _, code, detail: errors.append(code),
+        )
+        today = dt_util.now().date().isoformat()
+        msg = dict(entry=entry.entry_id, id=1, op="support", start=today, end=today)
+        await unwrap(ws_plan)(hass, conn, msg)
+        assert errors == ["unauthorized"] and not replies
+        conn.user.is_admin = True
+        await unwrap(ws_plan)(hass, conn, msg)
+        assert "light.preview" not in json.dumps(replies[-1])
+        assert replies[-1]["lights"]["light1"]["decision"]["actual"] == 0
+        await unwrap(ws_plan)(hass, conn, dict(msg, op="week"))
+        assert replies[-1]["choices"] and replies[-1]["rows"]
+        await unwrap(ws_plan)(hass, conn, dict(msg, op="timeline", hours=24))
+        assert "choices" not in replies[-1] and replies[-1]["rows"]
+        assert hass.states.get("light.preview").state == "off"
         switches = [
             s
             for s in hass.states.async_all("switch")

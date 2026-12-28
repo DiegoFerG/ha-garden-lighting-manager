@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.19.0-beta.4
+
+- #9, #19, #25. Add a 12/24/48-hour timeline card, schedule explanations, a seven-day preview and an optional read-only calendar.
+- #12, #22. Add calendar title matching modes and simplify nested condition editing.
+- #23, #24. Improve validation feedback and normalize single-digit hours.
+- #20. Export date-filtered diagnostics with aliases and Recorder coverage information for administrators.
+- #26. Add Ultra compact as a fourth lights layout with responsive columns.
+- See the [Spanish beta guide](docs/beta4.md).
+
 ## 0.19.0-beta.3
 
 - #21. Synchronize existing storage-mode Lovelace modules at startup using the installed manifest version. YAML users must update the resource manually.

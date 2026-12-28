@@ -1,5 +1,7 @@
 # Garden Lighting Manager · GLM
 
+[Guía de la beta 0.19.0-beta.4](docs/beta4.md)
+
 [Acciones y condiciones de activación](docs/Acciones.md)
 
 [English](README.en.md) · [Guía de configuración](docs/Guia.md) · [Contribuciones](CONTRIBUTING.md) · [MIT](LICENSE)
