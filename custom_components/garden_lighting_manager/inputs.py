@@ -1,0 +1,254 @@
+"""Optional physical inputs. Resolve inside the manager's serialized cycle."""
+
+import re
+from math import isfinite
+
+from . import engine
+from .availability import missing
+
+ACTIONS = ("start", "stop", "toggle_action")
+HELD = ("while_on", "while_off")
+EDGES = ("rise", "fall", "change")
+COMMANDS = ("on", "off", "toggle", "force", "auto", "scene", "follow")
+POLICIES = ("immediate", "next", "timer", "cancel")
+
+
+def validate(cfg):
+    bindings = cfg.get("inputs", [])
+    check = engine.check
+    check(isinstance(bindings, list) and len(bindings) <= 256, "inputs")
+    ids, seen = set(), set()
+    for b in bindings:
+        check(
+            isinstance(b, dict)
+            and all(
+                isinstance(v, str) for k, v in b.items() if k not in ("seconds", "lux")
+            ),
+            "inputs",
+        )
+        ident = b.get("id", "")
+        check(re.fullmatch("[a-z0-9_]{1,64}", ident) and ident not in ids, "input_id")
+        ids.add(ident)
+        source, kind, cmd = b.get("entity", ""), b.get("kind"), b.get("command")
+        check(kind in (*HELD, *EDGES, "event", "service"), "input_source")
+        if kind != "service":
+            domains = (
+                "event|sensor"
+                if kind == "event"
+                else "binary_sensor|switch|input_boolean|sensor"
+            )
+            check(re.fullmatch(f"({domains})[.][a-z0-9_]+", source), "input_source")
+            token = b.get("gesture") if kind == "event" else kind
+            check(not missing(token), "input_source")
+            for event in ("rise", "fall") if kind == "change" else (token,):
+                pair = source, kind == "event", event
+                check(pair not in seen, "input_duplicate")
+                seen.add(pair)
+        check(cmd in (*COMMANDS, *ACTIONS), "input_command")
+        if kind in HELD:
+            check(cmd in ("on", "off", "scene", "follow"), "input_held")
+        if cmd == "follow":
+            check(kind in (*HELD, "change"), "input_held")
+        if cmd in ACTIONS:
+            check(b.get("effect") in cfg["effects"], "input_action")
+        else:
+            check(b.get("axis") in ("light", "group", "zone"), "input_target")
+            check(b.get("target"), "input_target")
+            members = engine.targets(cfg, {b["axis"]: b.get("target")})
+            if cmd == "scene":
+                check(all(scene(cfg, k, b) for k in members), "input_scene")
+            policy = b.get("policy", "next")
+            check(policy in POLICIES, "input_policy")
+            if policy == "timer":
+                check(engine.number(b.get("seconds"), 1, 604800), "input_policy")
+        if b.get("meter"):
+            check(
+                re.fullmatch("sensor[.][a-z0-9_]+", b["meter"])
+                and engine.number(b.get("lux"), 0, 1000000),
+                "input_lux",
+            )
+
+
+def scene(cfg, key, b):
+    profile = cfg["lights"][key]["profile"]
+    return next(
+        (
+            r
+            for r in cfg["profiles"].get(profile, {}).get("rules", [])
+            if r["id"] == b.get("scene") and r.get("enabled", True)
+        ),
+        None,
+    )
+
+
+def matches(b, key, data):
+    if b["kind"] == "service" or b.get("entity") != key:
+        return False
+    old, new = data.get("old_state"), data.get("new_state")
+    if (
+        not old
+        or not new
+        or missing(old.state)
+        or missing(new.state)
+        or old.state == new.state
+    ):
+        return False
+    if any(getattr(s, "attributes", {}).get("restored") for s in (old, new)):
+        return False
+    if b["kind"] == "event":
+        token = (
+            new.attributes.get("event_type") if key.startswith("event.") else new.state
+        )
+        return token == b["gesture"]
+    return {old.state, new.state} == {"on", "off"} and b["kind"] in (
+        "change",
+        "rise" if new.state == "on" else "fall",
+    )
+
+
+def dark(manager, b):
+    if not b.get("meter"):
+        return True
+    try:
+        value = float(manager.read(b["meter"]))
+        return isfinite(value) and 0 <= value <= b["lux"]
+    except (ValueError, TypeError):
+        return False
+
+
+def level(manager, cfg, state, k, b):
+    cmd = b["command"]
+    light = cfg["lights"][k]
+    obj = manager.hass.states.get(k)
+    binary = set(obj.attributes.get("supported_color_modes") or []) == {"onoff"}
+    if cmd == "scene":
+        rule = scene(cfg, k, b)
+        value = rule["overrides"].get(k, rule["level"])
+    else:
+        previous = state["manual"].get(k, {})
+        actual = manager.brightness(k)
+        active = previous.get("forced") or actual
+        if (
+            previous.get("origin")
+            and manager.status.get(k, {}).get("source") == "manual"
+        ):
+            active = previous["level"]
+        on = cmd == "on" or (cmd == "force" and not previous.get("forced"))
+        if cmd == "toggle":
+            on = not active
+        elif cmd == "follow":
+            on = manager.read(b["entity"]) == "on"
+        value = (100 if binary else light["manual"]) if on else 0
+    if binary and value not in (0, 100):
+        return None
+    if value and cmd != "force" and not dark(manager, b):
+        return None
+    return value
+
+
+def apply(manager, cfg, state, op, key, data, calendars, ts, enabled):
+    """Return transient maintained levels, without writing them to storage."""
+    held = {}
+    bindings = cfg.get("inputs", [])
+    if op == "input":
+        engine.check(
+            any(b["id"] == key and b["kind"] == "service" for b in bindings),
+            "Unknown service input",
+        )
+    for b in bindings:
+        ident, cmd, kind = b["id"], b["command"], b["kind"]
+        maintained = kind in HELD
+        if maintained:
+            position = manager.read(b["entity"])
+            if position != kind[6:]:
+                manager.input_reports.pop(ident, None)
+                continue
+        elif not (
+            (op == "input" and kind == "service" and ident == key)
+            or (op == "trigger" and matches(b, key, data))
+        ):
+            continue
+        origin = ident if kind == "service" else b["entity"]
+
+        def report(result):
+            old = manager.input_reports.get(ident, {})
+            if not maintained or old.get("result") != result:
+                manager.input_reports[ident] = dict(
+                    origin=origin, command=cmd, at=ts, result=result
+                )
+
+        if not enabled:
+            report("inactive")
+            continue
+        if cmd in ACTIONS:
+            eid = b["effect"]
+            effect = cfg["effects"][eid]
+            start = cmd == "start" or (
+                cmd == "toggle_action" and eid not in state["sessions"]
+            )
+            if start and (not effect["enabled"] or not dark(manager, b)):
+                report("condition")
+                continue
+            if start and not any(
+                engine.action_level(cfg, effect, k) >= 0
+                and engine.gate(
+                    light, manager.brightness(k), manager.read(light["guard"])
+                )
+                == "ready"
+                for k, light in cfg["lights"].items()
+            ):
+                report("skipped")
+                continue
+            if effect["kind"] == "event":
+                if start and eid not in state["sessions"]:
+                    engine.session(state, cfg["effects"], eid, True, ts)
+                    state["sessions"][eid].update(test=True, end=ts + 30)
+                elif not start:
+                    state["events"].setdefault(eid, {})["cancel"] = True
+                    engine.session(state, cfg["effects"], eid, False, ts)
+            else:
+                engine.session(state, cfg["effects"], eid, start, ts)
+            report("started" if start else "stopped")
+            continue
+        keys = engine.targets(cfg, {b["axis"]: b["target"]})
+        applied = 0
+        for k in keys:
+            light = cfg["lights"][k]
+            if (
+                engine.gate(light, manager.brightness(k), manager.read(light["guard"]))
+                != "ready"
+            ):
+                continue
+            if cmd == "auto":
+                state["manual"].pop(k, None)
+                applied += 1
+                continue
+            target = level(manager, cfg, state, k, b)
+            if target is None:
+                continue
+            applied += 1
+            if maintained:
+                held.setdefault(
+                    k, dict(level=target, origin=origin, policy=kind, end=0)
+                )
+                continue
+            forced = cmd == "force" and target > 0
+            policy = "cancel" if forced else b.get("policy", "next")
+            if cmd == "force" and not target:
+                policy = "next"
+            end = 0
+            if policy == "next":
+                end = next(
+                    (at for at, _ in calendars.get(light["profile"], []) if at > ts), 0
+                )
+            elif policy == "timer":
+                end = ts + b["seconds"]
+            elif policy == "immediate":
+                end = ts + 1
+            engine.manual(state, k, target, end)
+            state["manual"][k].update(origin=origin, forced=forced, policy=policy)
+            state.setdefault("ordered", {})[k] = ts
+        report(
+            "applied" if applied == len(keys) else "partial" if applied else "skipped"
+        )
+    return held

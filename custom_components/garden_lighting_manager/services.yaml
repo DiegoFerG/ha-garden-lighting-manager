@@ -71,3 +71,18 @@ set_panel_visible:
       required: true
       selector:
         boolean:
+
+run_input:
+  name: Run a configured input
+  description: Execute a service binding from an automation. Requires GLM control mode and administrator access.
+  fields:
+    entry_id:
+      name: GLM entry ID
+      required: true
+      selector:
+        text:
+    input_id:
+      name: Service binding ID
+      required: true
+      selector:
+        text:

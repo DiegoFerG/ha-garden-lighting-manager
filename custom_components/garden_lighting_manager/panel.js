@@ -432,6 +432,11 @@ class GardenPanel extends HTMLElement {
     } catch (error) {
       const t=this.t.bind(this);
       const errors={
+        input_duplicate:t("Hay dos asociaciones para el mismo gesto o cambio.","Duplicate gesture or edge."),
+        input_source:t("Revisa la entidad y el gesto exacto de la entrada.","Check the input entity and gesture."),
+        input_scene:t("Elige una escena común a los destinos.","Choose a scene shared by all targets."),
+        input_action:t("Selecciona una acción existente.","Select an existing action."),
+        input_lux:t("Revisa el sensor de lux y el umbral.","Check the lux sensor and threshold."),
         time:this.hourError(),"HH:MM":this.hourError(),
         Calendar:t("Selecciona una entidad de calendario válida.","Select a valid calendar."),
         "clock order":t("Revisa el orden de las horas y los días de aplicación.","Check the time and day order."),
@@ -2864,6 +2869,21 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
     if (this.page === "log") {
       this.button(main,t("Por qué se eligió esta programación","Explain schedule"),()=>this.planning("why"));
       if(this.h.user?.is_admin) this.button(main,t("Descargar diagnóstico anonimizado","Download anonymized diagnostics"),()=>this.planning("support"));
+      if (cfg.inputs?.length) {
+        const panel = this.card(main,t("Últimas órdenes de entrada","Last input commands"));
+        const outcomes={inactive:t("Modo sin control","Not in control"),started:t("Acción activada","Action started"),
+          stopped:t("Acción cancelada","Action cancelled"),applied:t("Orden aceptada","Accepted"),
+          partial:t("Aceptada en parte","Partially accepted"),condition:t("Condición incumplida","Condition not met"),
+          skipped:t("Sin destinos disponibles o condición incumplida","No available targets or unmet condition")};
+        for(const b of cfg.inputs){
+          const report=data.input_reports?.[b.id];
+          this.node(panel,"div",[b.kind==="service"?b.id:b.entity,b.kind==="event"?b.gesture:b.kind,
+            b.command,b.effect&&["start","stop","toggle_action"].includes(b.command)?cfg.effects[b.effect]?.name:
+              b.axis==="light"?friendly(b.target):cfg[b.axis+"s"]?.[b.target]?.name,
+            report?new Date(report.at*1000).toLocaleString(this.h.language):"—",
+            outcomes[report?.result]||t("Sin registro","No record")].join(" · "));
+        }
+      }
       if (data.health) {
         master();
         const h = data.health;
@@ -3088,6 +3108,14 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         row(t("Entidad", "Entity"), k);
         row(t("Estado", "State"), translate(r.gate));
         row(t("Autoridad", "Guard"), r.authority);
+        if(r.intervention){
+          const v=r.intervention;
+          row(t("Origen manual","Manual origin"),v.origin);
+          row(t("Vuelta a Auto","Return to Auto"),v.end?
+            new Date(v.end*1000).toLocaleString(this.h.language,{timeZone:this.h.config?.time_zone}):
+            v.policy.startsWith("while_")?t("Al salir de la posición","When released"):
+            t("Hasta cancelar o pulsar Auto","Until cancelled or Auto"));
+        }
         if (r.delivery) {
           const d = r.delivery;
           const stamp = (x) =>
@@ -3421,6 +3449,102 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         }
       };
       renderAliases();
+      const inputCard = this.card(main, t("Pulsadores e interruptores", "Buttons and switches"));
+      this.node(inputCard,"p",t(
+        "Cada gesto ejecuta una sola orden en modo Control. Usa Seguir estado si el interruptor ya actúa sobre la salida. Para eventos del bus utiliza una automatización con run_input.",
+        "Each gesture runs one command in Control mode. Follow state if the switch already operates the output. For bus events use an automation with run_input."));
+      const drawInputs = () => {
+        rows.replaceChildren();
+        for (const binding of cfg.inputs || []) {
+          const b = binding;
+          const box = this.node(rows,"details");
+          box.open = this.openInput === b.id;
+          const heading = this.node(box,"summary");
+          const row = this.node(box,"div",null,"editor");
+          const refresh = () => {this.openInput=b.id;this.updateDraft();drawInputs()};
+          const field = (key,title,opts,change) => this.field(row,b,key,title,opts,change);
+          const kinds = {event:t("Gesto o evento","Gesture or event"), rise:"OFF → ON",fall:"ON → OFF",
+            change:t("Cualquier cambio","Either edge"),while_on:t("Mientras esté en ON","While ON"),
+            while_off:t("Mientras esté en OFF","While OFF"),service:t("Automatización HA","HA automation")};
+          const held = b.kind.startsWith("while_");
+          const commands = {on:t("Encender","On"),off:t("Apagar","Off"),scene:t("Aplicar escena","Apply scene")};
+          if (held || b.kind==="change") commands.follow=t("Seguir estado","Follow state");
+          if (!held) Object.assign(commands,{
+            toggle:t("Conmutar luz","Toggle light"),force:t("Conmutar encendido forzado","Toggle forced on"),
+            auto:"Auto",start:t("Activar acción","Start action"),stop:t("Cancelar acción","Stop action"),
+            toggle_action:t("Conmutar acción","Toggle action")});
+          const caption=()=>heading.textContent=[b.kind==="service"?b.id:b.entity||"—",kinds[b.kind],
+            b.kind==="event"?b.gesture:"", commands[b.command]].filter(Boolean).join(" · ");
+          caption();
+          field("kind",t("Disparo","Trigger"),kinds,()=>{b.command="on";refresh()});
+          if(b.kind==="service") {
+            this.node(row,"small","garden_lighting_manager.run_input · entry_id = "+this.entry+" · input_id = "+b.id);
+          } else {
+            const src=field("entity",t("Entrada","Input"),null,caption);
+            if(b.kind==="event"){
+              const gestures=this.node(row,"datalist");
+              gestures.id="gestures-"+b.id;
+              const updateGestures=()=>{
+                const values=this.h.states[b.entity]?.attributes?.event_types;
+                gestures.replaceChildren(...(Array.isArray(values)&&values.length?values:
+                  ["single","double","triple","long","single_push","double_push","triple_push","long_push"])
+                  .map(x=>new Option(x,x)));
+              };
+              updateGestures();
+              src.addEventListener("input",updateGestures);
+              field("gesture",t("Gesto exacto (event_type o estado)","Exact gesture (event_type or state)"),null,caption)
+                .setAttribute("list",gestures.id);
+            }
+          }
+          field("command",t("Orden","Command"),commands,refresh);
+          const options = entries=>({"":"—",...Object.fromEntries(entries)});
+          const action=["start","stop","toggle_action"].includes(b.command);
+          if(action){
+            field("effect",t("Acción","Action"),options(Object.entries(cfg.effects).map(([id,e])=>[id,e.name])));
+          } else {
+            field("axis",t("Destino","Target"),{light:t("Luz","Light"),group:t("Grupo","Group"),zone:t("Zona","Zone")},
+              ()=>{b.target="";b.scene="";refresh()});
+            const collection=cfg[b.axis+"s"]||{};
+            field("target",t("Selección","Selection"),options(Object.entries(collection)
+              .map(([id,v])=>[id,b.axis==="light"?friendly(id):v.name])),()=>{b.scene="";refresh()});
+            if(b.command==="scene"){
+              const keys=b.axis==="light"?[b.target]:collection[b.target]?.members||[];
+              const rules=keys.map(k=>cfg.profiles[cfg.lights[k]?.profile]?.rules||[]);
+              field("scene",t("Escena predeterminada","Default scene"),options((rules[0]||[])
+                .filter(r=>rules.every(rs=>rs.some(x=>x.id===r.id&&x.enabled!==false))).map(r=>[r.id,r.name])));
+            }
+            if(b.command==="force")this.node(box,"p",t(
+              "Ignora la luminosidad y las acciones hasta otra pulsación o una orden manual. Al apagar, espera a la siguiente escena.",
+              "Bypasses lux and actions until pressed again or a manual command. Off lasts until the next scene."));
+            else if(!held && b.command!=="auto"){
+              field("policy",t("Volver a Auto","Return to Auto"),{
+                next:t("Siguiente escena","Next scene"),timer:t("Tras un plazo","After a delay"),
+                cancel:t("Hasta cancelar","Until cancelled"),immediate:t("Inmediato (1 s)","Immediate (1 s)")},refresh);
+              if(b.policy==="timer"){
+                const seconds=field("seconds",t("Duración (s)","Duration (s)"));
+                seconds.min=1;seconds.max=604800;
+              }
+            }
+          }
+          if(!["off","auto","force","stop"].includes(b.command)){
+            field("meter",t("Sensor de lux (opcional)","Lux sensor (optional)")).setAttribute("list","entities");
+            field("lux",t("Lux máximos","Maximum lux")).min=0;
+          }
+          this.button(box,t("Eliminar asociación","Remove binding"),()=>{
+            cfg.inputs.splice(cfg.inputs.indexOf(b),1);
+            if(!cfg.inputs.length)delete cfg.inputs;
+            refresh();
+          });
+        }
+      };
+      const rows = this.node(inputCard,"div");
+      drawInputs();
+      this.button(inputCard,t("＋ Asociación","＋ Binding"),()=>{
+        const id=this.uid();
+        (cfg.inputs??=[]).push({id,entity:"",kind:"event",gesture:"",command:"toggle",axis:"light",
+          target:lights[0]||"",policy:"next",seconds:300,meter:"",lux:30});
+        this.openInput=id;this.updateDraft();drawInputs();
+      });
       const delivery = this.card(
         main,
         t("Confirmación y avisos", "Confirmation and alerts"),

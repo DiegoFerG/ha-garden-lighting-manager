@@ -14,7 +14,7 @@ from homeassistant.helpers.event import (
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from . import engine
+from . import engine, inputs
 from .availability import Availability, authorized
 from .exceptions import Agenda
 from .exceptions import calendars as calendar_ids
@@ -36,6 +36,8 @@ class Manager:
         self.availability = Availability()
         self.listeners = set()
         self.reports = {}
+        self.input_reports = {}
+        self.input_edges = {}
         self.agenda = Agenda()
         self.log = deque(maxlen=150)
         self.sent = {}
@@ -224,6 +226,12 @@ class Manager:
         if self.unsubscribe:
             self.unsubscribe()
         ids = set(self.cfg["lights"]) | calendar_ids(self.cfg)
+        self.input_sources = {b["entity"] for b in self.cfg.get("inputs", [])
+                              if b["kind"] != "service"}
+        ids.update(self.input_sources)
+        ids.update(b["meter"] for b in self.cfg.get("inputs", []) if b.get("meter"))
+        self.input_reports.clear()
+        self.input_edges.clear()
         ids.update(
             e["trigger"] for e in self.cfg["effects"].values() if e.get("trigger")
         )
@@ -273,7 +281,13 @@ class Manager:
             self.cfg["lights"], entity, new.state if new else None,
             dt_util.now().timestamp(), self.log,
         )
-        if event.data["entity_id"] in self.monitored or any(
+        if entity in self.input_sources and new:
+            stamp = getattr(new, "last_updated", None)
+            if stamp is not None:
+                if entity in self.input_edges and stamp <= self.input_edges[entity]:
+                    return
+                self.input_edges[entity] = stamp
+        if entity in self.input_sources or event.data["entity_id"] in self.monitored or any(
             e.get("trigger") == event.data["entity_id"]
             for e in self.cfg["effects"].values()
         ):
@@ -553,6 +567,10 @@ class Manager:
                 candidate["revision"] += 1
                 self.sent.clear()
                 self.ack.clear()
+            held = inputs.apply(
+                self, cfg, state, op, key, value, calendars, ts,
+                candidate["mode"] == "control" and self.hass.is_running and not self.pausing,
+            )
             if candidate != self.data:
                 await self.store.async_save(candidate)
                 self.data = candidate
@@ -578,7 +596,7 @@ class Manager:
             self.faults.intersection_update(cfg["lights"])
             for k, l in cfg["lights"].items():
                 events = calendars.get(l["profile"], [])
-                result = engine.resolve(cfg, state, k, events, ts)
+                result = engine.resolve(cfg, state, k, events, ts, held.get(k))
                 self.status[k] = result
                 if result["upcoming"]:
                     due.append(result["upcoming"][0])

@@ -97,12 +97,16 @@ async def async_setup(hass, config):
                 raise
             visible = new
 
+    from homeassistant.helpers.service import async_register_admin_service
+
     async def control(call):
         manager = hass.data[DOMAIN].get(call.data["entry_id"])
         if not manager:
             raise HomeAssistantError("Unknown GLM entry")
         try:
-            if call.service == "retry_light":
+            if call.service == "run_input":
+                await manager.run("input", call.data["input_id"])
+            elif call.service == "retry_light":
                 await manager.run("retry", call.data["light"])
             else:
                 selection = {
@@ -114,6 +118,11 @@ async def async_setup(hass, config):
         except (ValueError, KeyError) as err:
             raise HomeAssistantError(str(err)) from err
 
+    async_register_admin_service(
+        hass, DOMAIN, "run_input", control,
+        schema=vol.Schema({vol.Required("entry_id"): str, vol.Required("input_id"): str}),
+    )
+
     async def activate(call):
         managers = hass.data[DOMAIN]
         manager = managers.get(call.data["entry_id"])
@@ -124,7 +133,6 @@ async def async_setup(hass, config):
         except (KeyError, ValueError) as err:
             raise HomeAssistantError("Unknown or disabled effect") from err
 
-    from homeassistant.helpers.service import async_register_admin_service
 
     async_register_admin_service(
         hass,
@@ -207,6 +215,7 @@ async def ws(hass, connection, msg):
                 entries=entries,
                 entry=m.entry.entry_id,
                 reports=m.reports,
+                input_reports=m.input_reports,
                 health=m.diagnostics(),
                 calendar_errors=sorted(m.agenda.failed),
                 status=m.status,

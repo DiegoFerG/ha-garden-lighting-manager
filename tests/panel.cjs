@@ -712,6 +712,10 @@ async function test() {
   const aliasButton = text => [...monitor.root.querySelectorAll("button")]
     .find(b => b.textContent === text);
   assert(!aliasButton("＋ Estado externo"));
+  aliasButton("＋ Asociación").click();
+  assert.equal(sample.cfg.inputs[0].command, "toggle");
+  aliasButton("Eliminar asociación").click();
+  assert(!sample.cfg.inputs);
   const light = sample.cfg.lights["light.demo"];
   light.guard = "sensor.shared";
   light.required = "HA";

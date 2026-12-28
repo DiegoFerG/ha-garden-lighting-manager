@@ -379,3 +379,119 @@ class ManagerTests(IsolatedAsyncioTestCase):
         await m.run()
         self.assertEqual(m.availability.details["blocked"], [keys[2]])
         self.assertEqual(self.call.await_count, 2)
+
+    async def bind_inputs(self, *rules, **options):
+        cfg = deepcopy(self.m.cfg)
+        cfg["lights"][LIGHT].update(live=True, **options)
+        cfg["inputs"] = [
+            dict({"axis": "light", "target": LIGHT, "kind": "service"}, **r)
+            for r in rules
+        ]
+        await self.m.run("save", 0, cfg)
+
+    async def test_gestures_independent(self):
+        m = self.m
+        await self.bind_inputs(*[
+            dict(id=g, kind="event", entity="event.key", gesture=g,
+                 command=c, effect="arrival")
+            for g, c in zip(["single", "double", "triple", "long"],
+                            ["toggle", "auto", "toggle_action", "force"])
+        ])
+        async def press(g, old="a"):
+            await m.run("trigger", "event.key", dict(
+                old_state=NS(state=old), new_state=NS(state="b", attributes={"event_type": g})))
+        await press("single")
+        self.assertEqual(m.input_reports["single"]["result"], "inactive")
+        await m.run("mode", "control")
+        for old in ("unknown", "unavailable", "b"):
+            await press("triple", old)
+        self.assertEqual(m.status[LIGHT]["level"], 50)
+        await press("triple")
+        self.assertEqual(m.status[LIGHT]["level"], 75)
+        await press("triple")
+        self.assertEqual(m.status[LIGHT]["level"], 50)
+        for g, target in [("single", 100), ("single", 0), ("double", 50)]:
+            await press(g)
+            self.assertEqual(m.status[LIGHT]["level"], target)
+
+    async def test_force_lux_gate_and_manual_off(self):
+        m = self.m
+        self.hass.states[LIGHT].attributes["supported_color_modes"] = ["onoff"]
+        self.hass.states["sensor.guard"] = NS(state="on")
+        self.hass.states["sensor.lux"] = NS(state="200")
+        await self.bind_inputs(*[dict(id=c, command=c, meter="sensor.lux", lux=40)
+                                 for c in ("toggle", "force")], guard="sensor.guard", enabled=False)
+        await m.run("mode", "control")
+        await m.run("input", "toggle")
+        self.assertEqual(m.input_reports["toggle"]["result"], "skipped")
+        await m.run("input", "force")
+        await m.run("session", "arrival", True)
+        self.assertEqual(m.status[LIGHT]["level"], 100)
+        self.hass.states["sensor.guard"].state = "off"
+        self.call.reset_mock()
+        await m.run("input", "force")
+        self.call.assert_not_called()
+        self.hass.states["sensor.guard"].state = "on"
+        await m.run()
+        self.assertTrue(m.status[LIGHT]["intervention"]["forced"])
+        await m.run("manual", LIGHT, 0)
+        self.assertEqual(m.status[LIGHT]["level"], 0)
+
+    async def test_maintained_and_deadline(self):
+        m = self.m
+        switch = self.hass.states["binary_sensor.key"] = NS(state="off")
+        await self.bind_inputs(dict(id="key", command="off", kind="while_on",
+                                   entity="binary_sensor.key"),
+                               dict(id="test", command="scene", scene="night",
+                                    policy="timer", seconds=10))
+        await m.run("mode", "control")
+        for pos, target in [("on", 0), ("unknown", 50), ("on", 0), ("off", 50)]:
+            switch.state = pos
+            await m.run()
+            self.assertEqual(m.status[LIGHT]["level"], target)
+        await m.run("input", "test")
+        self.assertEqual(m.status[LIGHT]["level"], 15)
+        self.now += timedelta(seconds=11)
+        await m.run()
+        self.assertEqual(m.status[LIGHT]["level"], 50)
+
+    async def test_reject_duplicate_edge(self):
+        with self.assertRaisesRegex(ValueError, "input_duplicate"):
+            await self.bind_inputs(*[dict(id=k, command="toggle", kind=k,
+                                          entity="switch.key") for k in ("change", "fall")])
+
+    async def test_input_restart_preserves_deadline(self):
+        await self.bind_inputs(dict(id="timer", command="on", policy="timer", seconds=120))
+        await self.m.run("mode", "control")
+        await self.m.run("input", "timer")
+        recovered = self.runtime_module.Manager(self.hass, self.m.entry)
+        recovered.store.async_load.return_value = deepcopy(self.m.data)
+        self.hass.data[self.runtime_module.DOMAIN]["test"] = recovered
+        self.now += timedelta(seconds=90)
+        await recovered.load()
+        await recovered.run()
+        self.assertEqual(recovered.status[LIGHT]["level"], 100)
+        self.assertFalse(recovered.input_reports)
+        self.now += timedelta(seconds=31)
+        await recovered.run()
+        self.assertEqual(recovered.status[LIGHT]["level"], 50)
+
+    async def test_group_follow_respects_individual_authority(self):
+        cfg = deepcopy(self.m.cfg)
+        other = "light.second"
+        cfg["lights"][LIGHT]["live"] = True
+        cfg["lights"][other] = dict(cfg["lights"][LIGHT], guard="sensor.shared")
+        self.hass.states[other] = NS(state="off", attributes={})
+        self.hass.states["sensor.shared"] = NS(state="on")
+        self.hass.states["switch.key"] = NS(state="on")
+        cfg["groups"] = {"both": dict(name="Both", members=[LIGHT, other])}
+        cfg["inputs"] = [dict(id="switch", command="follow", kind="change",
+                              entity="switch.key", axis="group", target="both")]
+        await self.m.run("save", 0, cfg)
+        await self.m.run("mode", "control")
+        self.hass.states["sensor.shared"].state = "off"
+        await self.m.run("trigger", "switch.key", dict(
+            old_state=NS(state="off"), new_state=NS(state="on")))
+        self.assertEqual(self.m.input_reports["switch"]["result"], "partial")
+        self.assertEqual(self.m.status[LIGHT]["level"], 100)
+        self.assertNotIn(other, self.m.data["state"]["manual"])

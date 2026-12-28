@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.0-beta.1 (development)
+
+Optional physical input bindings and run_input service, gesture and switch handling, lux gating, timed and forced manual interventions, and diagnostic feedback (#4, #16). [Test guide](docs/beta1-020.md).
+
 ## 0.19.0
 
 Stable release of the validated beta.6 with unchanged runtime and frontend. Includes scene forecasts, timeline and ultra-compact cards, clearer scheduling and diagnostics, resource synchronization and effective control for mixed installations. See the six beta entries below for details.

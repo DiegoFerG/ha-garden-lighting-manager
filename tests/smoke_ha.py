@@ -48,6 +48,7 @@ async def smoke(folder):
         entry = result["result"]
         assert entry.state == config_entries.ConfigEntryState.LOADED, entry.state
         manager = hass.data[DOMAIN][entry.entry_id]
+        assert hass.services.has_service(DOMAIN, "run_input")
         assert manager.status["light.preview"]["gate"] == "observe"
         from custom_components.garden_lighting_manager import ws_plan
         from custom_components.garden_lighting_manager.calendar import SceneCalendar
@@ -85,6 +86,13 @@ async def smoke(folder):
             "switch", "turn_on", {"entity_id": switches[0].entity_id}, blocking=True
         )
         assert manager.status["light.preview"]["level"] == 75
+        assert hass.states.get("light.preview").state == "off"
+        binding = dict(id="demo", kind="service", command="on", axis="light", target="light.preview")
+        await manager.run("save", manager.data["revision"], dict(manager.cfg, inputs=[binding]))
+        await hass.services.async_call(
+            DOMAIN, "run_input", {"entry_id": entry.entry_id, "input_id": "demo"}, blocking=True
+        )
+        assert manager.input_reports["demo"]["result"] == "inactive"
         assert hass.states.get("light.preview").state == "off"
         assert await hass.config_entries.async_unload(entry.entry_id)
     finally:

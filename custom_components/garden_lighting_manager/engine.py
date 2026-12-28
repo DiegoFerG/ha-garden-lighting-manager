@@ -4,6 +4,7 @@ import re
 from datetime import datetime, time, timedelta
 from math import isfinite
 
+from . import inputs
 from .availability import authorized, missing
 from .exceptions import combine, program_for, validate_exception
 
@@ -83,7 +84,7 @@ def validate(cfg):
     """Reject malformed imports before any change to the running configuration."""
     check(
         isinstance(cfg, dict)
-        and set(cfg) - {"zones", "groups", "delivery", "external_states"}
+        and set(cfg) - {"zones", "groups", "delivery", "external_states", "inputs"}
         == {"lights", "profiles", "effects"},
         "collections",
     )
@@ -117,7 +118,7 @@ def validate(cfg):
         )
         seen.add(key)
     for group, items in cfg.items():
-        if group in ("delivery", "external_states"):
+        if group in ("delivery", "external_states", "inputs"):
             continue
         check(isinstance(items, dict), group)
         check(
@@ -305,6 +306,7 @@ def validate(cfg):
                 )
             check(any(scope.values()), "Empty scope")
         levels(e["targets"], True)
+    inputs.validate(cfg)
     return cfg
 
 
@@ -500,7 +502,7 @@ def action_level(cfg, effect, key):
     return effect["targets"].get(key, default)
 
 
-def resolve(cfg, state, key, events, now):
+def resolve(cfg, state, key, events, now, held=None):
     light = cfg["lights"][key]
     past = [r for at, r in events if at <= now]
     at, following = next(((at, r) for at, r in events if at > now), (None, None))
@@ -521,11 +523,13 @@ def resolve(cfg, state, key, events, now):
         transition=light["transition"],
     )
     source = "profile"
-    override = state.get("manual", {}).get(key)
+    override = state.get("manual", {}).get(key) or held
     if not light["enabled"] or not light["profile"]:
         source = "hold"
         level = state.get("hold", {}).get(key)
     if override:
+        if override.get("origin"):
+            result["intervention"] = dict(override)
         level = override["level"]
         source = "manual"
     candidates = []
@@ -534,6 +538,7 @@ def resolve(cfg, state, key, events, now):
         target = action_level(cfg, effect, key)
         if (
             target < 0
+            or (override and override.get("forced"))
             or (
                 key in s["skip"]
                 and (
