@@ -88,6 +88,91 @@ const click = (text) => {
   btn.click();
 };
 const wait = () => new Promise((resolve) => setImmediate(resolve));
+async function testCalendar() {
+  const prior = app.h.callWS,
+    cfg = app.data.cfg;
+  const oldZone = app.h.config;
+  app.h.config = { time_zone: "Europe/Madrid" };
+  cfg.lights["light.b"] = { ...cfg.lights["light.demo"] };
+  const day = "2027-01-01";
+  const start = Date.parse(day + "T01:00:00+01:00") / 1000;
+  const row = {
+    pid: "demo",
+    profile: "Jardín",
+    start,
+    end: start + 3600,
+    origin: day,
+    scene: "Noche",
+    program: "Noche prolongada",
+  };
+  const rule = {
+    mode: "calendar",
+    day,
+    calendar: "calendar.demo",
+    found: true,
+    result: true,
+  };
+  const item = {
+    winner: row.program,
+    candidates: [
+      { enabled: true, selected: true, name: row.program, rule, priority: 60 },
+    ],
+  };
+  const requests = [];
+  app.h.callWS = async (msg) => {
+    requests.push(msg.start);
+    return {
+      choices: { demo: { [day]: item } },
+      rows: [
+        { ...row, level: 5, lights: ["light.demo"] },
+        { ...row, level: 0, lights: ["light.b"] },
+      ],
+    };
+  };
+  win.HTMLDialogElement.prototype.showModal ??= function () {
+    this.open = true;
+  };
+  app.planning("week");
+  await wait();
+  const dialog = root.querySelector(".planner");
+  const date = dialog.querySelector("input");
+  date.value = day;
+  await date.onchange();
+  assert.equal(dialog.querySelectorAll("article>details").length, 7);
+  assert.match(
+    dialog.querySelector("article summary").textContent,
+    /Noche prolongada/,
+  );
+  assert.equal(dialog.querySelectorAll(".strip span").length, 1);
+  assert.match(dialog.textContent, /Demo 5 % .*light.b 0 %/);
+  assert.doesNotMatch(dialog.textContent, /inaccesible/);
+  const light = dialog.querySelector("select");
+  light.value = "light.b";
+  light.onchange();
+  assert.doesNotMatch(dialog.querySelector("article").textContent, /Demo 5 %/);
+  rule.found = null;
+  rule.result = null;
+  click("Recalcular");
+  await wait();
+  assert.match(
+    dialog.textContent,
+    /Calendario inaccesible.*calendar.demo.*2027-01-01/,
+  );
+  click("Semana anterior");
+  await wait();
+  assert.equal(requests.at(-1), "2026-12-25");
+  click("Semana siguiente");
+  await wait();
+  assert.equal(requests.at(-1), day);
+  click("Hoy");
+  await wait();
+  assert.equal(requests.at(-1), requests[0]);
+  assert.equal(light.value, "light.b");
+  dialog.remove();
+  delete cfg.lights["light.b"];
+  app.h.callWS = prior;
+  app.h.config = oldZone;
+}
 async function test() {
   await wait();
   assert.match(root.textContent, /Observación/);
@@ -259,6 +344,7 @@ async function test() {
   assert.ok(app.validateScenes(app.data.cfg));
   assert.equal(second.value,"01:00");
   assert.equal(second.day,"next");
+  await testCalendar();
   click("＋ Nueva programación");
   const profile = app.data.cfg.profiles.demo;
   const variant = profile.variants[0];
@@ -302,6 +388,11 @@ async function test() {
   set(planMode(), "combined");
   const plan = profile.variants[0];
   assert.equal(plan.criteria.items[0].calendar, "calendar.holidays");
+  const conditions = () => active().querySelector(".conditions-fold");
+  assert.equal(conditions().open, false);
+  conditions().open = true;
+  app.redraw();
+  assert.equal(conditions().open, true);
   click("Plantilla · Noche prolongada");
   assert.equal(app.validCriteria(plan.criteria), false);
   const fields = active().querySelectorAll(".criteria input[list=entities]");
@@ -315,8 +406,14 @@ async function test() {
   assert.equal(plan.criteria.items[2].eve, true);
   assert.match(
     active().querySelector(".evaluation").textContent,
-    /sin evento en calendar.second/,
+    /no hay eventos en calendar.second/,
   );
+
+  assert.match(conditions().querySelector("summary").textContent, /los viernes, los sábados o/);
+  conditions().open = false;
+  app.redraw();
+  assert.equal(conditions().open, false);
+  assert.equal(plan.criteria.items[2].calendar, "calendar.second");
 
   const duplicate = [...active().querySelectorAll("button")].find(
     (b) => b.textContent === "Duplicar programación",
@@ -1120,11 +1217,14 @@ async function test() {
     }
     h.callWS=async msg=>{
       assert.equal(msg.hours,48);
-      return {zone:"Europe/Madrid",rows:[{at:100,start:100,end:200,level:0,scene:"Dawn",profile:"Garden",lights:["light.a"]}]};
+      const slot={at:100,start:100,end:200,level:0,scene:"Dawn",profile:"Garden",lights:["light.a"]};
+      return {zone:"Europe/Madrid",rows:[slot,{...slot,lights:["light.b"],level:5},{...slot,profile:"Other", lights:["light.c"]}]};
     };
     const timeline=mount("timeline",{hours:48});
     await wait();
     assert.match(content(timeline),/Dawn · 0 %/);
+    assert.equal(timeline.shadowRoot.querySelectorAll("section").length,2);
+    assert.match(content(timeline),/Farol A 0 % .*light.b 5 %/);
     timeline.remove();
     decision.actual = null;
     diag.hass = h;

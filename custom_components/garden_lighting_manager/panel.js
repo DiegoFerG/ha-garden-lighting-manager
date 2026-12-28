@@ -666,147 +666,463 @@ class GardenPanel extends HTMLElement {
         x.required === item.required && x.value === item.value);
   }
   planning(mode) {
-    const t=this.t.bind(this), data=this.data, cfg=data.cfg, zone=this.h.config?.time_zone;
-    const dialog=this.node(this.root,"dialog",null,"planner");
-    dialog.onclose=()=>dialog.remove();
-    this.button(dialog,t("Cerrar","Close"),()=>dialog.close());
-    const support=mode==="support", explain=mode==="why";
-    const title=support?t("Diagnóstico anonimizado","Anonymized diagnostics"):
-      explain?t("Selección de programación","Schedule selection"):t("Calendario de escenas","Scene calendar");
-    dialog.setAttribute("aria-label",title);
-    this.node(dialog,"h2",title);
-    const dayOf=stamp=>new Intl.DateTimeFormat("sv-SE",{timeZone:zone}).format(stamp);
-    const clock=new Intl.DateTimeFormat(this.h.language,{timeZone:zone,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
-    const today=dayOf(Date.now());
-    const field=(label,kind)=>{
-      const el=this.node(this.node(dialog,"label",label),"input");
-      el.type=kind;el.value=today;
+    const t = this.t.bind(this),
+      data = this.data,
+      cfg = data.cfg,
+      zone = this.h.config?.time_zone;
+    const dialog = this.node(this.root, "dialog", null, "planner");
+    dialog.onclose = () => dialog.remove();
+    const head = this.node(dialog, "div", null, "plan-head");
+    this.button(head, t("Cerrar", "Close"), () => dialog.close());
+    const support = mode === "support",
+      explain = mode === "why";
+    const title = support
+      ? t("Diagnóstico anonimizado", "Anonymized diagnostics")
+      : explain
+        ? t("Selección de programación", "Schedule selection")
+        : t("Calendario de escenas", "Scene calendar");
+    dialog.setAttribute("aria-label", title);
+    this.node(head, "h2", title);
+    const tools = this.node(dialog, "div", null, "plan-tools");
+    const dayOf = (stamp) =>
+      new Intl.DateTimeFormat("sv-SE", { timeZone: zone }).format(stamp);
+    const clock = new Intl.DateTimeFormat(this.h.language, {
+      timeZone: zone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    });
+    const today = dayOf(Date.now());
+    const field = (label, kind) => {
+      const el = this.node(this.node(tools, "label", label), "input");
+      el.type = kind;
+      el.value = today;
       return el;
     };
-    const start=field(support?t("Desde","From"):t("Inicio de semana","Week starting"),"date");
-    const end=support?field(t("Hasta inclusive","Through"),"date"):null;
-    const status=this.node(dialog,"p");
-    const out=this.node(dialog,"article");
-    const name=k=>this.h.states[k]?.attributes?.friendly_name||k;
-    const filters={};
-    const select=(key,label,options)=>{
-      const box=this.node(this.node(dialog,"label",label),"select");
-      box.add(new Option(t("Todos","All"),""));
-      for(const [id,n] of options) box.add(new Option(n,id));
-      filters[key]=box;
-      box.onchange=render;
+    const start = field(
+      support ? t("Desde", "From") : t("Inicio de semana", "Week starting"),
+      "date",
+    );
+    const end = support ? field(t("Hasta inclusive", "Through"), "date") : null;
+    const status = this.node(dialog, "p");
+    status.setAttribute("role", "status");
+    const out = this.node(dialog, "article");
+    const name = (k) => this.h.states[k]?.attributes?.friendly_name || k;
+    const filters = {};
+    const select = (key, label, options) => {
+      const box = this.node(this.node(tools, "label", label), "select");
+      box.add(new Option(t("Todos", "All"), ""));
+      for (const [id, n] of options) box.add(new Option(n, id));
+      filters[key] = box;
+      box.onchange = render;
     };
-    let result,seq=0;
-    const verdict=x=>x==null?"?":x?"✓":"×";
-    const describe=r=>{
-      let value;
-      if(r.items) value=({or:t("Alguna","Any"),and:t("Todas","All"),not:t("Ninguna","None")})[r.op]+
-        " ("+r.items.map(describe).join(" · ")+")";
-      else if(r.mode==="weekly") value=r.days.map(i=>t("L M X J V S D","Mo Tu We Th Fr Sa Su").split(" ")[i]).join("/");
-      else if(r.mode==="date") value=[r.start,r.until,r.annual?t("Anual","Annual"):""].filter(Boolean).join(" – ");
-      else value=[name(r.calendar),r.day,r.eve?t("día siguiente","next day"):"",
-        ({any:t("cualquier título","any title"),contains:t("contiene","contains"),prefix:t("empieza por","starts with"),suffix:t("termina en","ends with"),exact:t("exacto","exact")})[r.match],
-        r.absent?t("sin evento","absence"):"",
-        r.found==null?t("inaccesible","unavailable"):r.found?t("coincidencia","match"):t("sin coincidencia","no match")].filter(Boolean).join(" · ");
-      return verdict(r.result)+" "+value;
+    let result,
+      seq = 0;
+    const describe = (r) => {
+      if (r.items) {
+        if (r.items.length === 1 && r.op !== "not") return describe(r.items[0]);
+        const label = {
+          or: t("Basta una condición", "Any condition suffices"),
+          and: t("Deben cumplirse todas", "All conditions required"),
+          not: t("Ninguna debe cumplirse", "None may match"),
+        }[r.op];
+        return label + " (" + r.items.map(describe).join(" · ") + ")";
+      }
+      if (r.mode === "weekly") {
+        const days = r.days.map(
+          (i) =>
+            t(
+              "lunes martes miércoles jueves viernes sábado domingo",
+              "Monday Tuesday Wednesday Thursday Friday Saturday Sunday",
+            ).split(" ")[i],
+        );
+        return (
+          (r.result
+            ? t("El día coincide con ", "Day matches ")
+            : t("El día queda fuera de ", "Day is outside ")) +
+          days.join(t(" o ", " or "))
+        );
+      }
+      if (r.mode === "date")
+        return (
+          (r.result
+            ? t("La fecha coincide con ", "Date matches ")
+            : t("La fecha queda fuera de ", "Date is outside ")) +
+          r.start +
+          (r.until ? " – " + r.until : "") +
+          (r.annual ? t(" cada año", " yearly") : "")
+        );
+      const action =
+        r.found == null
+          ? t("Sin acceso", "Unavailable")
+          : r.found
+            ? t("Hay un evento coincidente", "Matching event found")
+            : t("Sin eventos coincidentes", "No matching events");
+      const match = {
+        contains: t("contiene", "contains"),
+        prefix: t("empieza por", "starts with"),
+        suffix: t("termina en", "ends with"),
+        exact: t("coincide exactamente", "exact match"),
+      }[r.match];
+      return (
+        action +
+        " · " +
+        name(r.calendar) +
+        " · " +
+        r.day +
+        (r.eve ? t(" (día siguiente)", " (next day)") : "") +
+        (match ? t(" · filtro de título ", " · title filter ") + match : "") +
+        (r.absent
+          ? t(
+              " · se requiere ausencia de eventos coincidentes",
+              " · requires no matching events",
+            )
+          : "")
+      );
     };
-    const why=(parent,pid,d)=>{
-      const item=result.choices[pid]?.[d];
-      if(!item) return;
-      const box=this.node(parent,"details");
-      this.node(box,"summary",d+" · "+(item.winner||t("Predeterminada","Default"))+(item.uncertain?" ⚠":""));
-      this.node(box,"small",item.winner?t("Gana la mayor prioridad. En empate gana la primera coincidencia.","Highest priority wins, then first match."):
-        t("No hay otra programación activa que coincida.","No active alternative matches."));
-      for(const c of item.candidates)
-        this.node(box,"p",(c.selected?"✓ ":"")+c.name+" · "+(c.enabled?"P"+c.priority:t("Deshabilitada","Disabled"))+" · "+describe(c.rule));
+    const why = (parent, pid, d) => {
+      const item = result.choices[pid]?.[d];
+      if (!item) return;
+      const box = this.node(parent, "details");
+      this.node(
+        box,
+        "summary",
+        d +
+          " · " +
+          (item.winner || t("Predeterminada", "Default")) +
+          (item.uncertain ? " ⚠" : ""),
+      );
+      for (const c of item.candidates) {
+        const reason = !c.enabled
+          ? t("Deshabilitada", "Disabled")
+          : c.selected
+            ? t("Se aplica", "Selected")
+            : c.rule.result == null
+              ? t("Faltan datos", "Missing data")
+              : !c.rule.result
+                ? t("No cumple las condiciones", "Conditions not met")
+                : t(
+                    "Otra programación tiene preferencia por tipo, prioridad u orden",
+                    "Another schedule takes precedence by type, priority or order",
+                  );
+        this.node(
+          box,
+          "p",
+          c.name +
+            " · " +
+            reason +
+            (c.enabled
+              ? " · " +
+                (c.priority
+                  ? t("Prioridad ", "Priority ") + c.priority
+                  : t("Semanal", "Weekly")) +
+                " · " +
+                describe(c.rule)
+              : ""),
+        );
+      }
+      if (!item.winner)
+        this.node(
+          box,
+          "small",
+          t(
+            "Se aplica la predeterminada porque ninguna alternativa activa ha coincidido.",
+            "The default applies because no enabled alternative matched.",
+          ),
+        );
     };
-    const render=()=>{
-      if(!result) return;
+    const render = () => {
+      if (!result) return;
       out.replaceChildren();
-      const f=Object.fromEntries(Object.entries(filters).map(([k,v])=>[k,v.value]));
-      const keys=Object.keys(cfg.lights).filter(k=>(!f.light||k===f.light)&&(!f.profile||cfg.lights[k].profile===f.profile)&&
-        (!f.group||cfg.groups[f.group].members.includes(k)));
-      if(explain) {
-        for(const k of keys) {
-          const pid=cfg.lights[k].profile,r=data.status[k]||{};
-          this.node(out,"h3",name(k)+" · "+(cfg.profiles[pid]?.name||"—"));
-          this.node(out,"p",t("Ahora · Programa / objetivo / real","Now · Scheduled / target / actual")+" · "+
-            [r.scheduled,r.level,r.actual].map(v=>v==null?"—":v+" %").join(" / ")+" · "+(cfg.effects[r.source]?.name||r.source||"—")+" · "+(r.gate||"—"));
-          const current=result.rows.find(x=>x.lights.includes(k)&&x.start<=Date.now()/1000&&x.end>Date.now()/1000);
-          const dates=Object.keys(result.choices[pid]||{}).sort().filter(d=>d>=(current?.origin||start.value));
-          for(const d of dates.slice(0,2)) why(out,pid,d);
+      const f = Object.fromEntries(
+        Object.entries(filters).map(([k, v]) => [k, v.value]),
+      );
+      const keys = Object.keys(cfg.lights).filter(
+        (k) =>
+          (!f.light || k === f.light) &&
+          (!f.profile || cfg.lights[k].profile === f.profile) &&
+          (!f.group || cfg.groups[f.group].members.includes(k)),
+      );
+      const warnings = new Set();
+      const inspect = (r) => {
+        if (r.items) r.items.forEach(inspect);
+        else if (r.mode === "calendar" && r.found === null)
+          warnings.add(name(r.calendar) + " (" + r.day + ")");
+      };
+      for (const pid of new Set(keys.map((k) => cfg.lights[k].profile))) {
+        for (const item of Object.values(result.choices[pid] || {}))
+          for (const c of item.candidates) if (c.enabled) inspect(c.rule);
+      }
+      status.textContent = t(
+        "Previsión según ajustes guardados.",
+        "Forecast from saved settings.",
+      );
+      if (warnings.size)
+        this.node(
+          out,
+          "p",
+          "⚠ " +
+            t("Calendario inaccesible", "Calendar unavailable") +
+            " · " +
+            [...warnings].join(", "),
+          "plan-warning",
+        );
+      if (!keys.length)
+        this.node(
+          out,
+          "p",
+          t(
+            "Ninguna luz coincide con los filtros.",
+            "No lights match the filters.",
+          ),
+        );
+      if (explain) {
+        for (const k of keys) {
+          const pid = cfg.lights[k].profile,
+            r = data.status[k] || {};
+          this.node(
+            out,
+            "h3",
+            name(k) + " · " + (cfg.profiles[pid]?.name || "—"),
+          );
+          this.node(
+            out,
+            "p",
+            t(
+              "Ahora · Programa / objetivo / real",
+              "Now · Scheduled / target / actual",
+            ) +
+              " · " +
+              [r.scheduled, r.level, r.actual]
+                .map((v) => (v == null ? "—" : v + " %"))
+                .join(" / ") +
+              " · " +
+              (cfg.effects[r.source]?.name || r.source || "—") +
+              " · " +
+              (r.gate || "—"),
+          );
+          const current = result.rows.find(
+            (x) =>
+              x.lights.includes(k) &&
+              x.start <= Date.now() / 1000 &&
+              x.end > Date.now() / 1000,
+          );
+          const dates = Object.keys(result.choices[pid] || {})
+            .sort()
+            .filter((d) => d >= (current?.origin || start.value));
+          for (const d of dates.slice(0, 2)) why(out, pid, d);
         }
         return;
       }
-      for(let i=0;i<7;i++){
-        const d=new Date(Date.parse(result.start)+i*86400000).toISOString().slice(0,10);
-        const box=this.node(out,"details");
-        box.open=i===0;
-        this.node(box,"summary",new Intl.DateTimeFormat(this.h.language,{dateStyle:"full",timeZone:"UTC"}).format(Date.parse(d)));
-        for(const k of keys){
-          this.node(box,"strong",name(k));
-          const strip=this.node(box,"div",null,"strip");
-          const rows=result.rows.filter(x=>x.lights.includes(k)&&dayOf(x.start*1000)<=d&&dayOf(x.end*1000-1)>=d);
-          if(!rows.length) this.node(box,"small",t("Sin programación","No schedule"));
-          for(const r of rows){
-            const from=dayOf(r.start*1000)<d?"00:00":clock.format(r.start*1000);
-            const to=dayOf(r.end*1000)>d?"24:00":clock.format(r.end*1000);
-            const minutes=s=>Number(s.slice(0,2))*60+Number(s.slice(3));
-            const label=from+"–"+to+" · "+r.scene+" · "+r.level+" % · "+r.profile+" · "+(r.program||t("Predeterminada","Default"))+(r.uncertain?" ⚠":"");
-            const bar=this.node(strip,"span");
-            bar.style.flex=String(Math.max(1,minutes(to)-minutes(from)));
-            bar.title=label;
-            bar.style.background=r.level===0?"var(--divider-color)":r.color||"var(--primary-color)";
-            const line=this.node(box,"div");
-            const icon=this.node(line,"ha-icon");
-            icon.icon=r.icon||"mdi:calendar-clock";
-            icon.style.color=r.color||"var(--primary-color)";
-            line.append(" "+label);
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(Date.parse(result.start) + i * 86400000)
+          .toISOString()
+          .slice(0, 10);
+        const box = this.node(out, "details");
+        box.open = i === 0;
+        const dayRows = result.rows.filter(
+          (x) =>
+            dayOf(x.start * 1000) <= d &&
+            dayOf(x.end * 1000 - 1) >= d &&
+            x.lights.some((k) => keys.includes(k)),
+        );
+        const programs = [
+          ...new Set(
+            dayRows.map((r) => r.program || t("Predeterminada", "Default")),
+          ),
+        ];
+        this.node(
+          box,
+          "summary",
+          [
+            new Intl.DateTimeFormat(this.h.language, {
+              dateStyle: "full",
+              timeZone: "UTC",
+            }).format(Date.parse(d)),
+            ...programs,
+          ].join(" · "),
+        );
+        // Compare complete schedules independently of per-light target levels.
+        const groups = new Map();
+        for (const k of keys) {
+          const rows = dayRows.filter((r) => r.lights.includes(k));
+          const signature = JSON.stringify([
+            cfg.lights[k].profile,
+            rows.map((r) => [r.start, r.end, r.origin, r.program, r.scene]),
+          ]);
+          if (!groups.has(signature))
+            groups.set(signature, {
+              members: [],
+              slots: rows.map((r) => ({ r, levels: new Map() })),
+            });
+          const group = groups.get(signature);
+          group.members.push(k);
+          rows.forEach((r, i) => {
+            const levels = group.slots[i].levels;
+            if (!levels.has(r.level)) levels.set(r.level, []);
+            levels.get(r.level).push(k);
+          });
+        }
+        for (const { members, slots } of groups.values()) {
+          this.node(box, "strong", members.map(name).join(", "));
+          const strip = this.node(box, "div", null, "strip");
+          if (!slots.length)
+            this.node(box, "small", t("Sin programación", "No schedule"));
+          for (const { r, levels } of slots) {
+            const intensity =
+              levels.size === 1
+                ? r.level + " %"
+                : [...levels]
+                    .map(
+                      ([level, lights]) =>
+                        lights.map(name).join(", ") + " " + level + " %",
+                    )
+                    .join(" / ");
+            const from =
+              dayOf(r.start * 1000) < d
+                ? "00:00"
+                : clock.format(r.start * 1000);
+            const to =
+              dayOf(r.end * 1000) > d ? "24:00" : clock.format(r.end * 1000);
+            const minutes = (s) =>
+              Number(s.slice(0, 2)) * 60 + Number(s.slice(3));
+            const label =
+              from +
+              "–" +
+              to +
+              " · " +
+              r.scene +
+              " · " +
+              intensity +
+              " · " +
+              r.profile +
+              " · " +
+              (r.program || t("Predeterminada", "Default")) +
+              (r.uncertain ? " ⚠" : "");
+            const bar = this.node(strip, "span");
+            bar.style.flex = String(Math.max(1, minutes(to) - minutes(from)));
+            bar.title = label;
+            bar.style.background =
+              levels.size === 1 && r.level === 0
+                ? "var(--divider-color)"
+                : r.color || "var(--primary-color)";
+            const line = this.node(box, "div");
+            const icon = this.node(line, "ha-icon");
+            icon.icon = r.icon || "mdi:calendar-clock";
+            icon.style.color = r.color || "var(--primary-color)";
+            line.append(" " + label);
           }
         }
-        const origins=new Set();
-        for(const r of result.rows) if(dayOf(r.start*1000)<=d&&dayOf(r.end*1000-1)>=d&&r.lights.some(k=>keys.includes(k))){
-          const id=r.pid+"/"+r.origin;
-          if(!origins.has(id)) why(box,r.pid,r.origin);
+        const origins = new Set();
+        for (const r of dayRows) {
+          const id = r.pid + "/" + r.origin;
+          if (!origins.has(id)) why(box, r.pid, r.origin);
           origins.add(id);
         }
       }
     };
-    const load=async()=>{
-      const turn=++seq,first=start.value;
-      out.replaceChildren();result=null;
-      if(!first||(support&&(!end.value||end.value<first||Date.parse(end.value)-Date.parse(first)>30*86400000))){
-        status.textContent=t("Selecciona entre 1 y 31 días.","Select 1–31 days.");return;
+    const load = async () => {
+      const turn = ++seq,
+        first = start.value;
+      out.replaceChildren();
+      out.scrollTop = 0;
+      result = null;
+      if (
+        !first ||
+        (support &&
+          (!end.value ||
+            end.value < first ||
+            Date.parse(end.value) - Date.parse(first) > 30 * 86400000))
+      ) {
+        status.textContent = t(
+          "Selecciona entre 1 y 31 días.",
+          "Select 1–31 days.",
+        );
+        return;
       }
-      status.textContent=t("Consultando…","Loading…");
-      try{
-        const reply=await this.h.callWS({type:"garden_lighting_manager/plan",entry:data.entry,op:support?"support":"week",
-          start:first,...(support?{end:end.value}:{})});
-        if(!dialog.isConnected||turn!==seq) return;
-        if(support){
-          const a=document.createElement("a");
-          a.href=URL.createObjectURL(new Blob([JSON.stringify(reply,null,2)],{type:"application/json"}));
-          a.download="glm-"+first+"-"+end.value+".json";a.click();
-          setTimeout(()=>URL.revokeObjectURL(a.href),1000);
-          status.textContent="Recorder · "+reply.recorder;
-        }else{
-          status.textContent=t("Previsión según ajustes guardados. ⚠ Calendario inaccesible.","Saved schedule forecast. ⚠ Calendar unavailable.");
-          result={...reply,start:first};render();
+      status.textContent = t("Consultando…", "Loading…");
+      try {
+        const reply = await this.h.callWS({
+          type: "garden_lighting_manager/plan",
+          entry: data.entry,
+          op: support ? "support" : "week",
+          start: first,
+          ...(support ? { end: end.value } : {}),
+        });
+        if (!dialog.isConnected || turn !== seq) return;
+        if (support) {
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(
+            new Blob([JSON.stringify(reply, null, 2)], {
+              type: "application/json",
+            }),
+          );
+          a.download = "glm-" + first + "-" + end.value + ".json";
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+          status.textContent = "Recorder · " + reply.recorder;
+        } else {
+          result = { ...reply, start: first };
+          render();
         }
-      }catch{status.textContent=t("No se pudo completar la consulta. Revisa las fechas y permisos.","Check dates and permissions.");}
+      } catch {
+        status.textContent = t(
+          "No se pudo completar la consulta. Revisa las fechas y permisos.",
+          "Check dates and permissions.",
+        );
+      }
     };
-    if(support){
-      this.node(dialog,"p",t("Descarga local. Revisa los horarios antes de compartir el archivo.","Local download. Review times before sharing."));
-    }else{
-      select("light",t("Luz","Light"),Object.keys(cfg.lights).map(k=>[k,name(k)]));
-      for(const [key,label] of [["profile",t("Perfil","Profile")],["group",t("Grupo","Group")]])
-        select(key,label,Object.entries(cfg[key+"s"]||{}).map(([k,v])=>[k,v.name]));
-      start.onchange=load;
+    if (support) {
+      this.node(
+        dialog,
+        "p",
+        t(
+          "Descarga local. Revisa los horarios antes de compartir el archivo.",
+          "Local download. Review times before sharing.",
+        ),
+      );
+    } else {
+      select(
+        "light",
+        t("Luz", "Light"),
+        Object.keys(cfg.lights).map((k) => [k, name(k)]),
+      );
+      for (const [key, label] of [
+        ["profile", t("Perfil", "Profile")],
+        ["group", t("Grupo", "Group")],
+      ])
+        select(
+          key,
+          label,
+          Object.entries(cfg[key + "s"] || {}).map(([k, v]) => [k, v.name]),
+        );
+      start.onchange = load;
     }
-    const button=this.button(dialog,support?t("Descargar JSON","Download JSON"):t("Recalcular","Refresh"),load);
-    dialog.append(button,status,out);
+    if (mode === "week") {
+      const move = (days) => {
+        const date = new Date(
+          (start.value || dayOf(Date.now())) + "T00:00:00Z",
+        );
+        date.setUTCDate(date.getUTCDate() + days);
+        start.value = days
+          ? date.toISOString().slice(0, 10)
+          : dayOf(Date.now());
+        load();
+      };
+      this.button(tools, t("Semana anterior", "Previous week"), () => move(-7));
+      this.button(tools, t("Hoy", "Today"), () => move(0));
+      this.button(tools, t("Semana siguiente", "Next week"), () => move(7));
+    }
+    this.button(
+      tools,
+      support
+        ? t("Descargar JSON", "Download JSON")
+        : t("Recalcular", "Refresh"),
+      load,
+    );
+    dialog.append(status, out);
     dialog.showModal();
-    if(!support) load();
+    if (!support) load();
   }
   matchField(parent,obj) {
     const t=this.t.bind(this);
@@ -888,45 +1204,97 @@ class GardenPanel extends HTMLElement {
       eve,
       absent,
     });
-    const area = this.node(editor, "div", null, "criteria");
-    const text = this.node(editor, "p", null, "evaluation");
-    const describe = (n) => {
-      if (n.mode === "weekly") return n.days.map((i) => names[i]).join(" / ");
-      if (n.mode === "calendar")
-        return (
-          (n.eve
-            ? t("día siguiente", "next day")
-            : t("día seleccionado", "selected day")) +
-          (n.absent
-            ? t(" sin evento en ", " without an event in ")
-            : t(" con evento en ", " with an event in ")) +
-          friendly(n.calendar) +
-          (n.contains ? " "+({exact:"=",prefix:"↑",suffix:"↓"}[n.match]||"⊃")+" «" + n.contains + "»" : "")
+    const fold = this.node(editor, "details", null, "conditions-fold");
+    fold.glmOwner = plan;
+    const text = this.node(fold, "summary", null, "evaluation");
+    const area = this.node(fold, "div", null, "criteria");
+    const describe = (n, depth = 0) => {
+      if (n.mode === "weekly") {
+        const days = n.days.map((i) =>
+          t("es", "en") === "es"
+            ? "los " + names[i].toLowerCase() + (i >= 5 ? "s" : "")
+            : names[i] + "s",
         );
+        return new Intl.ListFormat(t("es", "en"), {
+          type: "disjunction",
+        }).format(days);
+      }
+      if (n.mode === "calendar") {
+        const when = n.eve ? t("mañana", "tomorrow") : t("hoy", "today");
+        const match = {
+          exact: t("sea", "equals"),
+          prefix: t("empiece por", "starts with"),
+          suffix: t("termine en", "ends with"),
+          contains: t("contenga", "contains"),
+        };
+        if (
+          !n.absent &&
+          !n.contains &&
+          /^(festivos? |holidays? )/i.test(friendly(n.calendar) + " ")
+        )
+          return (
+            t(
+              "cuando " + when + " es festivo según ",
+              "when " + when + " is a holiday in ",
+            ) + friendly(n.calendar)
+          );
+        return (
+          t("cuando ", "when ") +
+          when +
+          (n.absent
+            ? t(" no hay eventos en ", " has no events in ")
+            : t(" hay eventos en ", " has events in ")) +
+          friendly(n.calendar) +
+          (n.contains
+            ? t(" cuyo título ", " whose title ") +
+              (match[n.match] || match.contains) +
+              " «" +
+              n.contains +
+              "»"
+            : "")
+        );
+      }
       if (n.mode === "date")
         return (
-          n.start +
-          (n.until ? " – " + n.until : "") +
-          (n.annual ? t(" cada año", " yearly") : "")
+          (n.until
+            ? t("del ", "from ") + n.start + t(" al ", " through ") + n.until
+            : t("el ", "on ") + n.start) +
+          (n.annual ? t(" cada año", " every year") : "")
         );
-      if (n.items.length===1 && n.op!=="not") return describe(n.items[0]);
-      return (
-        (n.op === "not" ? t("ninguna de ", "none of ") : "") +
-        "(" +
-        n.items
-          .map(describe)
-          .join(n.op === "and" ? t(" y ", " and ") : t(" o ", " or ")) +
-        ")"
+      if (n.items.length === 1 && n.op !== "not")
+        return describe(n.items[0], depth);
+      const parts = n.items.flatMap((child) =>
+        n.op === "or" && child.mode === "weekly"
+          ? child.days.map((day) => describe({ mode: "weekly", days: [day] }))
+          : [describe(child, depth + 1)],
       );
+      if (n.op === "not")
+        return (
+          t(
+            "si no se cumple ninguna de estas condiciones",
+            "if none of these conditions apply",
+          ) +
+          " (" +
+          parts.join(" · ") +
+          ")"
+        );
+      const phrase = new Intl.ListFormat(t("es", "en"), {
+        type: n.op === "and" ? "conjunction" : "disjunction",
+      }).format(parts);
+      return depth ? "(" + phrase + ")" : phrase;
     };
     const update = () => {
-      text.textContent = this.validCriteria(plan.criteria)
-        ? describe(plan.criteria)
-        : t(
-            "Completa cada condición y añade al menos una regla por grupo.",
-            "Complete each condition and add at least one rule per group.",
-          );
+      text.textContent =
+        t("Condiciones · ", "Conditions · ") +
+        (this.validCriteria(plan.criteria)
+          ? t("Se aplica ", "Applies ") + describe(plan.criteria) + "."
+          : t(
+              "Completa cada condición y añade al menos una regla por grupo.",
+              "Complete each condition and add at least one rule per group.",
+            ));
     };
+    fold.addEventListener("toggle", update);
+    area.addEventListener("change", update);
     const render = () => {
       area.replaceChildren();
       group(area, plan.criteria, 0);
@@ -959,7 +1327,7 @@ class GardenPanel extends HTMLElement {
           });
         } else if (n.mode === "calendar") {
           this.field(row, n, "calendar", t("Calendario", "Calendar"));
-          this.matchField(row,n);
+          this.matchField(row, n);
           this.field(
             row,
             n,
@@ -984,7 +1352,14 @@ class GardenPanel extends HTMLElement {
         } else group(row, n, depth + 1);
         this.button(
           row,
-          n.items ? t("Quitar grupo", "Remove group") : t("Quitar ","Remove ")+({calendar:t("calendario","calendar"),weekly:t("días","days"),date:t("fecha","date")})[n.mode],
+          n.items
+            ? t("Quitar grupo", "Remove group")
+            : t("Quitar ", "Remove ") +
+                {
+                  calendar: t("calendario", "calendar"),
+                  weekly: t("días", "days"),
+                  date: t("fecha", "date"),
+                }[n.mode],
           () => {
             g.items.splice(i, 1);
             edit();
@@ -995,17 +1370,29 @@ class GardenPanel extends HTMLElement {
         g.items.push(n);
         edit();
       };
-      const menu=this.node(section,"select",null,"add-condition");
-      menu.setAttribute("aria-label",t("Añadir condición","Add condition"));
-      menu.add(new Option(t("＋ Añadir condición","＋ Add condition"),""));
-      const choices=[[t("Días","Days"),{mode:"weekly",days:[]}],[t("Calendario","Calendar"),calendar()],[t("Fecha","Date"),{mode:"date",annual:false}]];
-      if(depth<6) choices.push([t("Grupo","Group"),{op:"or",items:[]}]);
-      choices.forEach(([label],i)=>menu.add(new Option(label,String(i))));
-      menu.onchange=()=>{if(menu.value!=="") add(choices[Number(menu.value)][1])};
+      const menu = this.node(section, "select", null, "add-condition");
+      menu.setAttribute("aria-label", t("Añadir condición", "Add condition"));
+      menu.add(new Option(t("＋ Añadir condición", "＋ Add condition"), ""));
+      const choices = [
+        [t("Días", "Days"), { mode: "weekly", days: [] }],
+        [t("Calendario", "Calendar"), calendar()],
+        [t("Fecha", "Date"), { mode: "date", annual: false }],
+      ];
+      if (depth < 6)
+        choices.push([t("Grupo", "Group"), { op: "or", items: [] }]);
+      choices.forEach(([label], i) => menu.add(new Option(label, String(i))));
+      menu.onchange = () => {
+        if (menu.value !== "") add(choices[Number(menu.value)][1]);
+      };
     };
     area.addEventListener("input", update);
-    const preset=this.node(editor,"details");
-    this.node(preset,"summary",t("Plantillas opcionales","Optional presets"));
+    const preset = this.node(fold, "details", null, "criteria-preset");
+    preset.glmOwner = plan;
+    this.node(
+      preset,
+      "summary",
+      t("Plantillas opcionales", "Optional presets"),
+    );
     this.button(
       preset,
       t("Plantilla · Noche prolongada", "Preset · Extended night"),
@@ -1076,6 +1463,14 @@ class GardenPanel extends HTMLElement {
     const t = this.t.bind(this),
       data = this.data,
       cfg = data.cfg;
+    // Keep disclosure state attached to draft objects across reordering and redraws.
+    const disclosures = new WeakMap();
+    for (const el of this.root.querySelectorAll(".schedule details")) {
+      if (!el.glmOwner) continue;
+      if (!disclosures.has(el.glmOwner))
+        disclosures.set(el.glmOwner, new Map());
+      disclosures.get(el.glmOwner).set(el.className, el.open);
+    }
     this.root.replaceChildren();
     this.node(
       this.root,
@@ -1091,14 +1486,25 @@ class GardenPanel extends HTMLElement {
 .page-content{width:100%;max-width:1160px;margin-inline:auto;padding-inline:16px}
 .page-content{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 dialog{background:var(--glm-card);color:inherit;border:1px solid var(--glm-line);border-radius:16px;width:min(520px,85vw);max-height:70vh}
-.planner{width:min(900px,90vw);overflow:auto;overflow-wrap:anywhere}
+.planner[open]{display:flex;flex-direction:column;width:min(940px,92vw);max-height:88dvh;overflow:hidden;overflow-wrap:anywhere;box-sizing:border-box}
+.planner .plan-head,.planner .plan-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.planner .plan-head{justify-content:space-between;flex-direction:row-reverse;flex-shrink:0}
+.planner .plan-head h2{margin:0;font-size:1.15em}
+.planner .plan-tools{max-height:48dvh;overflow:auto;flex-shrink:0;align-items:end}
+.planner .plan-tools label{flex:1 1 125px;min-width:0;margin:0}
+.planner .plan-tools :is(select,input){width:100%;min-width:0;box-sizing:border-box}
+.planner .plan-tools select,.planner .plan-tools option,.criteria select,.criteria option{color:var(--primary-text-color,CanvasText);background-color:var(--card-background-color,var(--primary-background-color,Canvas))}
+.planner article{min-height:0;overflow:auto;overscroll-behavior:contain}
+.planner p[role=status]{margin:5px 0;font-size:.88em}
+@media(max-width:600px){.planner[open]{padding:8px;max-height:96dvh}.planner .plan-head h2{font-size:1em}.planner .plan-tools button{flex:auto;min-height:36px;margin:0;padding:3px 6px;font-size:.85em}}
+
 .planner label{display:inline-flex;margin:5px;max-width:95%}.planner select{max-width:100%}
 .planner article>details{border-bottom:1px solid var(--glm-line);padding:10px 0}
 .planner strong{display:block;margin-top:12px}
 .planner .strip{display:flex;height:10px;gap:1px;border-radius:4px;overflow:hidden;margin:5px 0}
 .planner ha-icon{--mdc-icon-size:16px}
 dialog::backdrop{background:#0008}
-dialog div button{display:block;width:98%;text-align:left;overflow-wrap:anywhere}
+dialog:not(.planner) div button{display:block;width:98%;text-align:left;overflow-wrap:anywhere}
 .evaluation{padding:12px;background:var(--glm-soft);border-radius:10px;margin:10px 0}
 .evaluation:empty{display:none}
 .check{margin-top:5px;font-size:13px}.met{color:var(--success-color,var(--glm-ink))}
@@ -1222,6 +1628,7 @@ td:first-child{position:sticky;left:0;background:var(--glm-card);z-index:1;max-w
 .scope small{overflow-wrap:anywhere}
 .scope button[aria-pressed=true]{background:var(--glm-primary);color:var(--glm-on-primary)}
 .field-error,[aria-invalid=true]{color:var(--error-color)}.field-error{max-width:22em;white-space:normal}
+.conditions-fold>summary{cursor:pointer;overflow-wrap:anywhere;white-space:normal}
 .criteria section{border-inline-start:3px solid var(--primary-color);padding:10px;margin:6px 0;border-radius:10px}
 .criterion{border-top:1px solid var(--glm-line);padding:6px 0}
 @container(max-width:650px){.criteria section{padding:4px;border-width:0 0 0 2px}}
@@ -1455,6 +1862,14 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       }
     }
     this.drawContent(content, header);
+    for (const el of this.root.querySelectorAll(".schedule details")) {
+      const previous = disclosures.get(el.glmOwner)?.get(el.className);
+      if (
+        previous !== undefined &&
+        !(el.classList.contains("rule") && this.openRule === el.glmOwner)
+      )
+        el.open = previous;
+    }
   }
   drawContent(main, header) {
     const t = this.t.bind(this),
@@ -1528,6 +1943,8 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
                       " · Check groups, weekdays, dates and calendars.",
                     ),
                 );
+                const invalid=this.root.querySelector(".schedule[open] .conditions-fold");
+                if(invalid) invalid.open=true;
                 this.root
                   .querySelector(".schedule[open] .criteria")
                   ?.scrollIntoView?.({ block: "center" });
@@ -1976,7 +2393,8 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       update();
     };
     const participants = (parent, map, exclude, base) => {
-      const details = this.node(parent, "details");
+      const details = this.node(parent, "details",null,"scene-levels");
+      details.glmOwner=map;
       this.node(
         details,
         "summary",
@@ -3393,9 +3811,11 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           }
           plan.rules.forEach((r, i) => {
             const row = this.node(editor, "details", null, "rule");
-            row.open = this.openRule === r;
+            row.glmOwner=r;row.open = this.openRule === r;
             row.ontoggle = () => {
-              if (row.open && row.isConnected) this.openRule = r;
+              if(!row.isConnected) return;
+              if(row.open) this.openRule=r;
+              else if(this.openRule===r) this.openRule=null;
             };
             const head = this.node(row, "summary");
             const caption = this.node(head, "span");
@@ -3523,7 +3943,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
             );
             origin(general, " s", () => t("Por luz", "Per light"));
             participants(row, r.overrides, false, baseInput);
-            const fades = this.node(row, "details", null, "scene-fades");
+            const fades = this.node(row, "details", null, "scene-fades");fades.glmOwner=r;
             this.node(
               fades,
               "summary",

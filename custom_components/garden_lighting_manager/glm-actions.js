@@ -1114,31 +1114,99 @@ class DashboardCard extends HTMLElement {
     );
     for (const k of keys) this.light(list, k, a, t, grouped.get(k));
   }
-  async timeline(card,keys,t) {
-    const h=this.h,c=this.cfg;
-    const pending=element(card,"div",t("Calculando previsión…","Loading forecast…"));
+  async timeline(card, keys, t) {
+    const h = this.h,
+      c = this.cfg;
+    const pending = element(
+      card,
+      "div",
+      t("Calculando previsión…", "Loading forecast…"),
+    );
     try {
-      const {rows,zone}=await h.callWS({type:"garden_lighting_manager/plan",entry:c.entry_id,
-        lights:keys,hours:Number(c.hours||24)});
+      const { rows, zone } = await h.callWS({
+        type: "garden_lighting_manager/plan",
+        entry: c.entry_id,
+        lights: keys,
+        hours: Number(c.hours || 24),
+      });
       if (!this.shadowRoot.contains(card)) return;
-      pending.textContent=rows.length?t("Previsión horaria","Scheduled changes"):t("Sin escenas previstas","No scheduled scenes");
-      const clock=new Intl.DateTimeFormat(h.language,{timeZone:zone,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
-      const date=new Intl.DateTimeFormat(h.language,{timeZone:zone,weekday:"short",day:"numeric",month:"short"});
-      let previous="";
-      for (const r of rows) {
-        const day=date.format(r.start*1000);
-        if(day!==previous) element(card,"h4",day);
-        previous=day;
-        const row=element(card,"section");
-        glyph(row,r.icon||"mdi:calendar-clock",r.color||"var(--accent)");
-        const stamp=r.at<r.start?t("Ahora","Now"):clock.format(r.start*1000);
-        element(row,"strong",stamp+" · "+r.scene+" · "+r.level+" %"+(r.uncertain?" ⚠":""));
-        element(row,"div",r.lights.map(k=>lightName(h,k)).join(", "));
-        if(c.details!==false) element(row,"small",r.profile+" · "+(r.program||t("Predeterminada","Default")));
-        if(r.uncertain) element(row,"small",t("Calendario no disponible","Calendar unavailable"));
+      pending.textContent = rows.length
+        ? t("Previsión horaria", "Scheduled changes")
+        : t("Sin escenas previstas", "No scheduled scenes");
+      const clock = new Intl.DateTimeFormat(h.language, {
+        timeZone: zone,
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      });
+      const date = new Intl.DateTimeFormat(h.language, {
+        timeZone: zone,
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+      });
+      const intervals = new Map();
+      for (const row of rows) {
+        const id = JSON.stringify([
+          row.pid ?? row.profile,
+          row.origin,
+          row.program,
+          row.scene,
+          row.start,
+          row.end,
+          row.at,
+        ]);
+        if (!intervals.has(id)) intervals.set(id, []);
+        intervals.get(id).push(row);
+      }
+      let previous = "";
+      for (const parts of intervals.values()) {
+        const r = parts[0];
+        const day = date.format(r.start * 1000);
+        if (day !== previous) element(card, "h4", day);
+        previous = day;
+        const row = element(card, "section");
+        glyph(row, r.icon || "mdi:calendar-clock", r.color || "var(--accent)");
+        const stamp =
+          r.at < r.start ? t("Ahora", "Now") : clock.format(r.start * 1000);
+        element(
+          row,
+          "strong",
+          stamp +
+            " · " +
+            r.scene +
+            (parts.length === 1 ? " · " + r.level + " %" : "") +
+            (r.uncertain ? " ⚠" : ""),
+        );
+        element(
+          row,
+          "div",
+          parts
+            .map(
+              (part) =>
+                part.lights.map((k) => lightName(h, k)).join(", ") +
+                (parts.length === 1 ? "" : " " + part.level + " %"),
+            )
+            .join(" / "),
+        );
+        if (c.details !== false)
+          element(
+            row,
+            "small",
+            r.profile + " · " + (r.program || t("Predeterminada", "Default")),
+          );
+        if (r.uncertain)
+          element(
+            row,
+            "small",
+            t("Calendario no disponible", "Calendar unavailable"),
+          );
       }
     } catch {
-      pending.textContent=t("Previsión no disponible. Revisa los permisos.","Forecast unavailable. Check permissions.");
+      pending.textContent = t(
+        "Previsión no disponible. Revisa los permisos.",
+        "Forecast unavailable. Check permissions.",
+      );
     }
   }
   light(card, k, a, t, group) {
