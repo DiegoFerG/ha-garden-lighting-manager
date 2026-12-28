@@ -730,6 +730,7 @@ button{color:var(--primary-text-color);background:var(--secondary-background-col
 button:disabled{opacity:.55;cursor:default}
 ha-icon{display:inline-block;width:1.3em;height:1.3em;--mdc-icon-size:1.3em;vertical-align:middle;margin-right:.4em}
 .stats{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
+.stats span,ha-card>div,section small{overflow-wrap:anywhere;min-width:0}
 .stats strong{margin-inline-start:auto}
 .mode{border-radius:1em;font-size:.85em;font-weight:600;padding:3px 10px;color:white;background:#46566b}
 .control{background:#116347}.observe{background:#16599c}.inhibited{background:#913427}
@@ -798,6 +799,11 @@ function authorityLabel(group, t) {
   return t("Control bloqueado", "Control blocked");
 }
 
+function canControl(a, r, group) {
+  return a.mode === "control" && a.healthy === true && r.checks?.permitted === true &&
+    r.actual != null && r.gate === "ready" && !group && !r.checks.reasons?.includes("blocked");
+}
+
 function lightStatus(r, a, group, action, t) {
   if (r.actual == null)
     return ["mdi:lightbulb-alert-outline", t("Luz no disponible", "Light unavailable")];
@@ -806,6 +812,10 @@ function lightStatus(r, a, group, action, t) {
       authorityLabel(group, t)];
   if (a.mode !== "control" || ["inhibited", "observe"].includes(r.gate))
     return ["mdi:eye-outline", reason(a.mode === "control" ? r.gate : a.mode, t)];
+  if (a.healthy !== true)
+    return ["mdi:alert-circle-outline", t("Motor no disponible", "Engine unavailable")];
+  if (!r.checks?.permitted)
+    return ["mdi:lock-outline", t("Sin autorización", "Not authorized")];
   if (action) return [action.icon || "mdi:flash", action.name, action.icon_color];
   if (r.source === "manual" || r.source === "hold")
     return ["mdi:hand-back-right-outline", reason(r.source, t)];
@@ -981,9 +991,13 @@ class DashboardCard extends HTMLElement {
       const rows = keys.map((k) => a.decisions[k]);
       const stats = element(card, "div");
       stats.className = "stats";
-      const limited = grouped.size || rows.some(r => r.gate === "blocked");
+      const count = keys.filter(k => canControl(a, a.decisions[k], grouped.get(k))).length;
+      const limited = count < keys.length || !keys.length;
       element(stats, "span", t("Modo GLM · ", "GLM mode · ") + reason(a.mode, t))
         .className = "mode " + (limited && a.mode === "control" ? "limited" : a.mode);
+      if (keys.length && a.mode === "control")
+        element(stats, "span", t("Control efectivo · ", "Effective control · ") +
+          count + "/" + keys.length).className = "effective";
       element(
         stats,
         "span",
@@ -1279,7 +1293,7 @@ class DashboardCard extends HTMLElement {
             ? t("Sin autorización", "Not authorized")
             : r.gate !== "ready"
               ? reason(r.gate, t)
-              : external || r.actual == null || !Number.isFinite(info?.manual)
+              : !canControl(a, r, group) || !Number.isFinite(info?.manual)
                 ? t("Control bloqueado", "Control blocked")
                 : null;
     if (denied && !external && r.actual != null && denied !== label && !errors.length)

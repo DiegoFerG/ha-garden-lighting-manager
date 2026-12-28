@@ -15,7 +15,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from . import engine
-from .availability import Availability
+from .availability import Availability, authorized
 from .exceptions import Agenda
 from .exceptions import calendars as calendar_ids
 from .schedule import build, expiry
@@ -180,10 +180,7 @@ class Manager:
             reasons.append("no_target")
         if colors == {"onoff"} and target not in (0, 100, None):
             reasons.append("not_dimmable")
-        if light["guard"] and (
-            authority in (None, "unknown", "unavailable")
-            or authority != light["required"]
-        ):
+        if not authorized(light, authority):
             reasons.append("blocked")
         if problem:
             reasons.append(problem)

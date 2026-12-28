@@ -6,6 +6,11 @@ def missing(value):
     }
 
 
+def authorized(light, value):
+    """Only an explicit, available state grants a configured guard."""
+    return not light["guard"] or (not missing(value) and value == light["required"])
+
+
 class Availability:
     def __init__(self):
         self.started = {}
@@ -28,7 +33,7 @@ class Availability:
         for light in lights.values():
             if entity == light["guard"]:
                 required = light["required"]
-                self.record((entity, required), value != required and missing(value), now, log)
+                self.record((entity, required), missing(value), now, log)
 
     def update(self, lights, status, now, grace, log, external_states=()):
         # Labels explain denied access and never participate in the control gate.
@@ -50,7 +55,7 @@ class Availability:
                 failed.append(key)
             entity = light["guard"]
             value = row["authority"]
-            if not entity or value == light["required"]:
+            if authorized(light, value):
                 continue
             pair = (entity, light["required"])
             alias = aliases.get((*pair, value))

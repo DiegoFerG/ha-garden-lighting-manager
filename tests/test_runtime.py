@@ -242,6 +242,23 @@ class ManagerTests(IsolatedAsyncioTestCase):
             m.stop()
             cancel.assert_called_once()
 
+    async def test_unavailable_required_state_never_grants_control(self):
+        m = self.m
+        cfg = deepcopy(m.cfg)
+        cfg["lights"][LIGHT].update(live=True, guard="sensor.shared", required="HA")
+        self.hass.states["sensor.shared"] = NS(state="HA")
+        await m.run("save", 0, cfg)
+        await m.run("mode", "control")
+        for value in ["No disponible", " UNKNOWN ", "Desconocido", "Unavailable"]:
+            m.cfg["lights"][LIGHT]["required"] = value
+            self.hass.states["sensor.shared"].state = value
+            self.call.reset_mock()
+            await m.run("manual", LIGHT, 87)
+            self.call.assert_not_called()
+            self.assertEqual(m.status[LIGHT]["gate"], "blocked")
+            self.assertIn("blocked", m.status[LIGHT]["checks"]["reasons"])
+            self.assertEqual(m.availability.details["authorities"][0]["kind"], "unknown")
+
     async def test_shared_guard_and_independent_control(self):
         m = self.m
         cfg = deepcopy(m.cfg)

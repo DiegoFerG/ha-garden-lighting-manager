@@ -4,7 +4,7 @@ import re
 from datetime import datetime, time, timedelta
 from math import isfinite
 
-from .availability import missing
+from .availability import authorized, missing
 from .exceptions import combine, program_for, validate_exception
 
 
@@ -586,9 +586,7 @@ def resolve(cfg, state, key, events, now):
 def gate(light, actual, authority):
     if not light["live"]:
         return "observe"
-    if light["guard"] and (
-        authority in (None, "unavailable", "unknown") or authority != light["required"]
-    ):
+    if not authorized(light, authority):
         return "blocked"
     return "unavailable" if actual is None else "ready"
 

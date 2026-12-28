@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.19.0-beta.6
+
+- #14. Show effective control counts in the panel and filtered dashboard summary. Verify live handover and recovery in all four layouts.
+- #15. List linked lights per controller and required state. Treat missing authority consistently in readiness, command gating and availability, including localized unavailable states.
+- [Spanish test guide](docs/beta6.md).
+
 ## 0.19.0-beta.5
 
 - #25, #28, #30. Keep date, filters and close controls visible in the scene calendar. Add week navigation, program names in day headings and theme-aware dropdowns. Show calendar warnings only for unavailable lookups, with the calendar and date.

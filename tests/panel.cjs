@@ -716,6 +716,7 @@ async function test() {
   light.guard = "sensor.shared";
   light.required = "HA";
   monitor.draw();
+  assert.match(monitor.root.textContent, /Luces vinculadas/);
   aliasButton("＋ Estado externo").click();
   for (const [label, value] of [["Estado externo", "Backup"], ["Nombre visible", "Exterior"]]) {
     const field = [...monitor.root.querySelectorAll("label")]
@@ -1207,6 +1208,31 @@ async function test() {
       assert.ok(!sections[1].querySelector("button").disabled);
       assert.match(sections[1].textContent, /Automático/);
     }
+    const mixed = mount("summary", { zone: "" });
+    assert.match(content(mixed), /Control efectivo · 1\/2/);
+    assert.match(content(summary), /Control efectivo · 0\/1/);
+    const cards = ["list", "grid", "compact", "ultra"].map(view => mount("lights", {zone:"", view}));
+    group.kind = "unknown";
+    group.pending = true;
+    for (const card of cards) {
+      card.hass = h;
+      assert.match(content(card), /Autoridad no disponible/);
+      assert.ok(card.shadowRoot.querySelector("button").disabled);
+    }
+    attrs.availability.authorities = [];
+    decision.gate = "ready";
+    mixed.hass = h;
+    assert.match(content(mixed), /Control efectivo · 2\/2/);
+    assert.doesNotMatch(content(mixed), /Control externo/);
+    for (const card of cards) {
+      card.hass = h;
+      assert.doesNotMatch(content(card), /Autoridad no disponible/);
+      assert(!card.shadowRoot.querySelector("button").disabled);
+    }
+    attrs.availability.authorities = [group];
+    group.kind = "external";
+    group.pending = false;
+    decision.gate = "blocked";
     const compare=(view)=>mount("lights",{zone:"",view}).shadowRoot.querySelector("section").textContent;
     assert.equal(compare("ultra"),compare("compact"));
     for(const n of [3,16]){

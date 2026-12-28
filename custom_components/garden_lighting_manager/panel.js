@@ -2511,9 +2511,13 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       );
       this.node(bar, "strong", modes[current]);
       if (!health) return;
+      const delegated = new Set(health.availability?.authorities?.flatMap(g => g.lights) || []);
+      const effective = permitted.filter(k => health.healthy && !delegated.has(k) &&
+        data.status?.[k]?.gate === "ready" && data.status[k].actual != null);
       const info =
         current === "control"
-          ? permitted.length + t(" luces autorizadas", " authorized lights")
+          ? permitted.length + t(" luces autorizadas", " authorized lights") +
+            t(" · Control efectivo · ", " · Effective control · ") + effective.length + "/" + lights.length
           : current === "observe"
             ? t(
                 "Se simulan las acciones sin enviar órdenes.",
@@ -2809,7 +2813,8 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           const b = this.button(controls, label, () =>
             this.request("manual", k, v),
           );
-          b.disabled = Boolean(locked || r.actual == null || data.mode === "inhibited");
+          b.disabled = Boolean(locked || r.actual == null || data.mode === "inhibited" ||
+            (data.mode === "control" && (!data.health?.healthy || !cfg.lights[k].live || r.gate !== "ready")));
           b.setAttribute("aria-label", label + " · " + friendly(k));
           b.setAttribute(
             "aria-pressed",
@@ -3381,6 +3386,12 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           box.open = true;
           this.node(box, "summary", entity + " · " + required + " · " +
             (count ? t("Luces", "Lights") + " " + count : t("Sin uso", "Unused")));
+          if (count) {
+            const members = Object.keys(cfg.lights).filter(k =>
+              cfg.lights[k].guard === entity && cfg.lights[k].required === required);
+            this.node(box, "p", t("Luces vinculadas · ", "Linked lights · ") +
+              members.map(friendly).join(", "));
+          }
           for (const item of cfg.external_states || []) {
             if (item.entity !== entity || item.required !== required) continue;
             const row = this.node(box, "div", null, "editor");
