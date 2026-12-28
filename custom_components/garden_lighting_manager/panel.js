@@ -430,7 +430,15 @@ class GardenPanel extends HTMLElement {
       if (refresh) this.refreshContent(current);
       else this.draw();
     } catch (error) {
-      this.notice(error.message || String(error));
+      const t=this.t.bind(this);
+      const errors={
+        time:this.hourError(),"HH:MM":this.hourError(),
+        Calendar:t("Selecciona una entidad de calendario válida.","Select a valid calendar."),
+        "clock order":t("Revisa el orden de las horas y los días de aplicación.","Check the time and day order."),
+        "Date range":t("La fecha final debe ser igual o posterior al inicio.","End must be on or after start."),
+        "Priority 1–100":t("La prioridad debe estar entre 1 y 100.","Priority must be between 1 and 100."),
+      };
+      this.notice(errors[error.message] || (op==="save"?t("No se pudo guardar. Revisa los datos. ","Save failed. Check your settings. "):"")+(error.message||String(error)));
     } finally {
       this.busy = --this.inflight > 0;
     }
@@ -496,6 +504,13 @@ class GardenPanel extends HTMLElement {
   field(parent, obj, key, title, options, change) {
     const label = this.node(parent, "label", title);
     const input = this.node(label, options ? "select" : "input");
+    input.glmObject=obj;
+    input.dataset.field=key;
+    if(key==="value"&&obj.trigger==="time") input.onblur=()=>{
+      const v=input.value.trim().replace(/^(\d):/,"0$1:");
+      if(v!==input.value){input.value=v;input.dispatchEvent(new Event("input",{bubbles:true}))}
+      if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) this.showError(input,this.hourError(),false);
+    };
     if (options) {
       for (const [id, name] of Object.entries(options))
         input.add(new Option(name, id));
@@ -650,6 +665,212 @@ class GardenPanel extends HTMLElement {
       ) && !items.some(x => x !== item && x.entity === item.entity &&
         x.required === item.required && x.value === item.value);
   }
+  planning(mode) {
+    const t=this.t.bind(this), data=this.data, cfg=data.cfg, zone=this.h.config?.time_zone;
+    const dialog=this.node(this.root,"dialog",null,"planner");
+    dialog.onclose=()=>dialog.remove();
+    this.button(dialog,t("Cerrar","Close"),()=>dialog.close());
+    const support=mode==="support", explain=mode==="why";
+    const title=support?t("Diagnóstico anonimizado","Anonymized diagnostics"):
+      explain?t("Selección de programación","Schedule selection"):t("Calendario de escenas","Scene calendar");
+    dialog.setAttribute("aria-label",title);
+    this.node(dialog,"h2",title);
+    const dayOf=stamp=>new Intl.DateTimeFormat("sv-SE",{timeZone:zone}).format(stamp);
+    const clock=new Intl.DateTimeFormat(this.h.language,{timeZone:zone,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+    const today=dayOf(Date.now());
+    const field=(label,kind)=>{
+      const el=this.node(this.node(dialog,"label",label),"input");
+      el.type=kind;el.value=today;
+      return el;
+    };
+    const start=field(support?t("Desde","From"):t("Inicio de semana","Week starting"),"date");
+    const end=support?field(t("Hasta inclusive","Through"),"date"):null;
+    const status=this.node(dialog,"p");
+    const out=this.node(dialog,"article");
+    const name=k=>this.h.states[k]?.attributes?.friendly_name||k;
+    const filters={};
+    const select=(key,label,options)=>{
+      const box=this.node(this.node(dialog,"label",label),"select");
+      box.add(new Option(t("Todos","All"),""));
+      for(const [id,n] of options) box.add(new Option(n,id));
+      filters[key]=box;
+      box.onchange=render;
+    };
+    let result,seq=0;
+    const verdict=x=>x==null?"?":x?"✓":"×";
+    const describe=r=>{
+      let value;
+      if(r.items) value=({or:t("Alguna","Any"),and:t("Todas","All"),not:t("Ninguna","None")})[r.op]+
+        " ("+r.items.map(describe).join(" · ")+")";
+      else if(r.mode==="weekly") value=r.days.map(i=>t("L M X J V S D","Mo Tu We Th Fr Sa Su").split(" ")[i]).join("/");
+      else if(r.mode==="date") value=[r.start,r.until,r.annual?t("Anual","Annual"):""].filter(Boolean).join(" – ");
+      else value=[name(r.calendar),r.day,r.eve?t("día siguiente","next day"):"",
+        ({any:t("cualquier título","any title"),contains:t("contiene","contains"),prefix:t("empieza por","starts with"),suffix:t("termina en","ends with"),exact:t("exacto","exact")})[r.match],
+        r.absent?t("sin evento","absence"):"",
+        r.found==null?t("inaccesible","unavailable"):r.found?t("coincidencia","match"):t("sin coincidencia","no match")].filter(Boolean).join(" · ");
+      return verdict(r.result)+" "+value;
+    };
+    const why=(parent,pid,d)=>{
+      const item=result.choices[pid]?.[d];
+      if(!item) return;
+      const box=this.node(parent,"details");
+      this.node(box,"summary",d+" · "+(item.winner||t("Predeterminada","Default"))+(item.uncertain?" ⚠":""));
+      this.node(box,"small",item.winner?t("Gana la mayor prioridad. En empate gana la primera coincidencia.","Highest priority wins, then first match."):
+        t("No hay otra programación activa que coincida.","No active alternative matches."));
+      for(const c of item.candidates)
+        this.node(box,"p",(c.selected?"✓ ":"")+c.name+" · "+(c.enabled?"P"+c.priority:t("Deshabilitada","Disabled"))+" · "+describe(c.rule));
+    };
+    const render=()=>{
+      if(!result) return;
+      out.replaceChildren();
+      const f=Object.fromEntries(Object.entries(filters).map(([k,v])=>[k,v.value]));
+      const keys=Object.keys(cfg.lights).filter(k=>(!f.light||k===f.light)&&(!f.profile||cfg.lights[k].profile===f.profile)&&
+        (!f.group||cfg.groups[f.group].members.includes(k)));
+      if(explain) {
+        for(const k of keys) {
+          const pid=cfg.lights[k].profile,r=data.status[k]||{};
+          this.node(out,"h3",name(k)+" · "+(cfg.profiles[pid]?.name||"—"));
+          this.node(out,"p",t("Ahora · Programa / objetivo / real","Now · Scheduled / target / actual")+" · "+
+            [r.scheduled,r.level,r.actual].map(v=>v==null?"—":v+" %").join(" / ")+" · "+(cfg.effects[r.source]?.name||r.source||"—")+" · "+(r.gate||"—"));
+          const current=result.rows.find(x=>x.lights.includes(k)&&x.start<=Date.now()/1000&&x.end>Date.now()/1000);
+          const dates=Object.keys(result.choices[pid]||{}).sort().filter(d=>d>=(current?.origin||start.value));
+          for(const d of dates.slice(0,2)) why(out,pid,d);
+        }
+        return;
+      }
+      for(let i=0;i<7;i++){
+        const d=new Date(Date.parse(result.start)+i*86400000).toISOString().slice(0,10);
+        const box=this.node(out,"details");
+        box.open=i===0;
+        this.node(box,"summary",new Intl.DateTimeFormat(this.h.language,{dateStyle:"full",timeZone:"UTC"}).format(Date.parse(d)));
+        for(const k of keys){
+          this.node(box,"strong",name(k));
+          const strip=this.node(box,"div",null,"strip");
+          const rows=result.rows.filter(x=>x.lights.includes(k)&&dayOf(x.start*1000)<=d&&dayOf(x.end*1000-1)>=d);
+          if(!rows.length) this.node(box,"small",t("Sin programación","No schedule"));
+          for(const r of rows){
+            const from=dayOf(r.start*1000)<d?"00:00":clock.format(r.start*1000);
+            const to=dayOf(r.end*1000)>d?"24:00":clock.format(r.end*1000);
+            const minutes=s=>Number(s.slice(0,2))*60+Number(s.slice(3));
+            const label=from+"–"+to+" · "+r.scene+" · "+r.level+" % · "+r.profile+" · "+(r.program||t("Predeterminada","Default"))+(r.uncertain?" ⚠":"");
+            const bar=this.node(strip,"span");
+            bar.style.flex=String(Math.max(1,minutes(to)-minutes(from)));
+            bar.title=label;
+            bar.style.background=r.level===0?"var(--divider-color)":r.color||"var(--primary-color)";
+            const line=this.node(box,"div");
+            const icon=this.node(line,"ha-icon");
+            icon.icon=r.icon||"mdi:calendar-clock";
+            icon.style.color=r.color||"var(--primary-color)";
+            line.append(" "+label);
+          }
+        }
+        const origins=new Set();
+        for(const r of result.rows) if(dayOf(r.start*1000)<=d&&dayOf(r.end*1000-1)>=d&&r.lights.some(k=>keys.includes(k))){
+          const id=r.pid+"/"+r.origin;
+          if(!origins.has(id)) why(box,r.pid,r.origin);
+          origins.add(id);
+        }
+      }
+    };
+    const load=async()=>{
+      const turn=++seq,first=start.value;
+      out.replaceChildren();result=null;
+      if(!first||(support&&(!end.value||end.value<first||Date.parse(end.value)-Date.parse(first)>30*86400000))){
+        status.textContent=t("Selecciona entre 1 y 31 días.","Select 1–31 days.");return;
+      }
+      status.textContent=t("Consultando…","Loading…");
+      try{
+        const reply=await this.h.callWS({type:"garden_lighting_manager/plan",entry:data.entry,op:support?"support":"week",
+          start:first,...(support?{end:end.value}:{})});
+        if(!dialog.isConnected||turn!==seq) return;
+        if(support){
+          const a=document.createElement("a");
+          a.href=URL.createObjectURL(new Blob([JSON.stringify(reply,null,2)],{type:"application/json"}));
+          a.download="glm-"+first+"-"+end.value+".json";a.click();
+          setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+          status.textContent="Recorder · "+reply.recorder;
+        }else{
+          status.textContent=t("Previsión según ajustes guardados. ⚠ Calendario inaccesible.","Saved schedule forecast. ⚠ Calendar unavailable.");
+          result={...reply,start:first};render();
+        }
+      }catch{status.textContent=t("No se pudo completar la consulta. Revisa las fechas y permisos.","Check dates and permissions.");}
+    };
+    if(support){
+      this.node(dialog,"p",t("Descarga local. Revisa los horarios antes de compartir el archivo.","Local download. Review times before sharing."));
+    }else{
+      select("light",t("Luz","Light"),Object.keys(cfg.lights).map(k=>[k,name(k)]));
+      for(const [key,label] of [["profile",t("Perfil","Profile")],["group",t("Grupo","Group")]])
+        select(key,label,Object.entries(cfg[key+"s"]||{}).map(([k,v])=>[k,v.name]));
+      start.onchange=load;
+    }
+    const button=this.button(dialog,support?t("Descargar JSON","Download JSON"):t("Recalcular","Refresh"),load);
+    dialog.append(button,status,out);
+    dialog.showModal();
+    if(!support) load();
+  }
+  matchField(parent,obj) {
+    const t=this.t.bind(this);
+    obj.match ??="contains";
+    this.field(parent,obj,"match",t("Comparar título","Title match"),{
+      contains:t("Contiene","Contains"),exact:t("Es exactamente","Equals"),
+      prefix:t("Empieza por","Starts with"),suffix:t("Termina en","Ends with"),
+    });
+    this.field(parent,obj,"contains",t("Título (opcional)","Title (optional)"));
+  }
+  showError(input,message,focus=true) {
+    if (!input) return this.notice(message);
+    input.parentElement.querySelector(".field-error")?.remove();
+    const label=this.node(input.parentElement,"small",message,"field-error");
+    label.setAttribute("role","alert");
+    input.setAttribute("aria-invalid","true");
+    input.addEventListener("input",()=>{label.remove();input.removeAttribute("aria-invalid")},{once:true});
+    if(!focus) return;
+    for(let n=input.parentElement;n;n=n.parentElement) if(n.tagName==="DETAILS") n.open=true;
+    input.focus();
+    input.scrollIntoView?.({block:"center"});
+    this.notice(message);
+  }
+  validateScenes(cfg) {
+    const t=this.t.bind(this);
+    for(const p of Object.values(cfg.profiles)) for(const plan of [p,...(p.variants||[])]) {
+      let last=-1,offset=0;
+      const seen=new Set();
+      for(const rule of plan.rules) {
+        let msg,key="value";
+        if(!rule.name?.trim()) {key="name";msg=t("Escribe un nombre de escena.","Enter a scene name.")}
+        else if(!Number.isFinite(rule.level)||rule.level<0||rule.level>100) {
+          key="level";msg=t("Introduce un porcentaje entre 0 y 100.","Enter a percentage from 0 to 100.");
+        } else if(rule.trigger==="time") {
+          rule.value=String(rule.value).trim().replace(/^(\d):/,"0$1:");
+          if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(rule.value)) msg=this.hourError();
+          else if(rule.enabled!==false) {
+            const minutes=Number(rule.value.slice(0,2))*60+Number(rule.value.slice(3));
+            const auto=!rule.day||rule.day==="auto";
+            if(!auto) offset=rule.day==="next"?1:0;
+            else if(minutes<last%1440) offset++;
+            if(offset>1||minutes+offset*1440<=last||(auto&&seen.has(minutes)))
+              msg=t("Revisa el orden de las horas y el día de aplicación.","Check time order and application day.");
+            last=minutes+offset*1440;
+            seen.add(minutes);
+          }
+        } else {
+          const limit=rule.trigger.startsWith("sun")?720:90;
+          if(!Number.isFinite(rule.value)||Math.abs(rule.value)>limit)
+            msg=t("Introduce un valor entre ","Enter a value between ")+(-limit)+" … "+limit;
+        }
+        if(msg) {
+          this.page="profiles";this.openPlan=plan;this.openRule=rule;this.draw();
+          const input=[...this.root.querySelectorAll(".rule input")].find(el=>el.glmObject===rule&&el.dataset.field===key);
+          this.showError(input,[p.name,plan===p?t("Predeterminada","Default"):plan.name,rule.name,msg].join(" · "));
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+  hourError() {
+    return this.t("Introduce una hora entre 00:00 y 23:59.","Enter a time between 00:00 and 23:59.");
+  }
   validCriteria(n) {
     if (n.mode === "weekly") return n.days.length > 0;
     if (n.mode === "calendar")
@@ -680,7 +901,7 @@ class GardenPanel extends HTMLElement {
             ? t(" sin evento en ", " without an event in ")
             : t(" con evento en ", " with an event in ")) +
           friendly(n.calendar) +
-          (n.contains ? " «" + n.contains + "»" : "")
+          (n.contains ? " "+({exact:"=",prefix:"↑",suffix:"↓"}[n.match]||"⊃")+" «" + n.contains + "»" : "")
         );
       if (n.mode === "date")
         return (
@@ -688,6 +909,7 @@ class GardenPanel extends HTMLElement {
           (n.until ? " – " + n.until : "") +
           (n.annual ? t(" cada año", " yearly") : "")
         );
+      if (n.items.length===1 && n.op!=="not") return describe(n.items[0]);
       return (
         (n.op === "not" ? t("ninguna de ", "none of ") : "") +
         "(" +
@@ -717,9 +939,9 @@ class GardenPanel extends HTMLElement {
     const group = (parent, g, depth) => {
       const section = this.node(parent, "section");
       this.field(section, g, "op", t("Condiciones", "Conditions"), {
-        and: t("Y · Todas", "AND · All"),
-        or: t("O · Alguna", "OR · Any"),
-        not: t("NO · Ninguna", "NOT · None"),
+        and: t("Se cumplen todas", "All match"),
+        or: t("Se cumple al menos una", "Any match"),
+        not: t("No se cumple ninguna", "None match"),
       });
       g.items.forEach((n, i) => {
         const row = this.node(section, "div", null, "criterion");
@@ -737,12 +959,7 @@ class GardenPanel extends HTMLElement {
           });
         } else if (n.mode === "calendar") {
           this.field(row, n, "calendar", t("Calendario", "Calendar"));
-          this.field(
-            row,
-            n,
-            "contains",
-            t("El título contiene (opcional)", "Title contains (optional)"),
-          );
+          this.matchField(row,n);
           this.field(
             row,
             n,
@@ -767,7 +984,7 @@ class GardenPanel extends HTMLElement {
         } else group(row, n, depth + 1);
         this.button(
           row,
-          n.items ? t("Quitar grupo", "Remove group") : t("Quitar", "Remove"),
+          n.items ? t("Quitar grupo", "Remove group") : t("Quitar ","Remove ")+({calendar:t("calendario","calendar"),weekly:t("días","days"),date:t("fecha","date")})[n.mode],
           () => {
             g.items.splice(i, 1);
             edit();
@@ -778,23 +995,19 @@ class GardenPanel extends HTMLElement {
         g.items.push(n);
         edit();
       };
-      this.button(section, t("+ Días", "+ Days"), () =>
-        add({ mode: "weekly", days: [] }),
-      );
-      this.button(section, t("+ Calendario", "+ Calendar"), () =>
-        add(calendar()),
-      );
-      this.button(section, t("+ Fecha", "+ Date"), () =>
-        add({ mode: "date", annual: false }),
-      );
-      if (depth < 6)
-        this.button(section, t("+ Grupo", "+ Group"), () =>
-          add({ op: "or", items: [] }),
-        );
+      const menu=this.node(section,"select",null,"add-condition");
+      menu.setAttribute("aria-label",t("Añadir condición","Add condition"));
+      menu.add(new Option(t("＋ Añadir condición","＋ Add condition"),""));
+      const choices=[[t("Días","Days"),{mode:"weekly",days:[]}],[t("Calendario","Calendar"),calendar()],[t("Fecha","Date"),{mode:"date",annual:false}]];
+      if(depth<6) choices.push([t("Grupo","Group"),{op:"or",items:[]}]);
+      choices.forEach(([label],i)=>menu.add(new Option(label,String(i))));
+      menu.onchange=()=>{if(menu.value!=="") add(choices[Number(menu.value)][1])};
     };
     area.addEventListener("input", update);
+    const preset=this.node(editor,"details");
+    this.node(preset,"summary",t("Plantillas opcionales","Optional presets"));
     this.button(
-      editor,
+      preset,
       t("Plantilla · Noche prolongada", "Preset · Extended night"),
       () => {
         if (
@@ -822,7 +1035,7 @@ class GardenPanel extends HTMLElement {
       },
     );
     this.node(
-      editor,
+      preset,
       "small",
       t(
         "Plantilla para viernes, sábado o víspera de festivo. Elige, por orden, festivos y dos calendarios laborales. Solo se prolonga la noche si nadie trabaja al día siguiente. Un calendario inaccesible no acredita un día libre.",
@@ -878,6 +1091,12 @@ class GardenPanel extends HTMLElement {
 .page-content{width:100%;max-width:1160px;margin-inline:auto;padding-inline:16px}
 .page-content{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 dialog{background:var(--glm-card);color:inherit;border:1px solid var(--glm-line);border-radius:16px;width:min(520px,85vw);max-height:70vh}
+.planner{width:min(900px,90vw);overflow:auto;overflow-wrap:anywhere}
+.planner label{display:inline-flex;margin:5px;max-width:95%}.planner select{max-width:100%}
+.planner article>details{border-bottom:1px solid var(--glm-line);padding:10px 0}
+.planner strong{display:block;margin-top:12px}
+.planner .strip{display:flex;height:10px;gap:1px;border-radius:4px;overflow:hidden;margin:5px 0}
+.planner ha-icon{--mdc-icon-size:16px}
 dialog::backdrop{background:#0008}
 dialog div button{display:block;width:98%;text-align:left;overflow-wrap:anywhere}
 .evaluation{padding:12px;background:var(--glm-soft);border-radius:10px;margin:10px 0}
@@ -1002,7 +1221,8 @@ td:first-child{position:sticky;left:0;background:var(--glm-card);z-index:1;max-w
 .scope{padding:10px 14px;background:var(--glm-soft);border-radius:12px;margin:12px 0}
 .scope small{overflow-wrap:anywhere}
 .scope button[aria-pressed=true]{background:var(--glm-primary);color:var(--glm-on-primary)}
-.criteria section{padding:10px;margin:6px 0;border-radius:10px}
+.field-error,[aria-invalid=true]{color:var(--error-color)}.field-error{max-width:22em;white-space:normal}
+.criteria section{border-inline-start:3px solid var(--primary-color);padding:10px;margin:6px 0;border-radius:10px}
 .criterion{border-top:1px solid var(--glm-line);padding:6px 0}
 @container(max-width:650px){.criteria section{padding:4px;border-width:0 0 0 2px}}
 .week{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}.week button{margin:0;min-width:42px}.week button:disabled{opacity:.45;cursor:default}.week [aria-pressed=true]{background:var(--glm-primary);color:var(--glm-on-primary)}
@@ -1257,6 +1477,8 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         footer,
         t("Guardar", "Save"),
         () => {
+          const bad=this.root.querySelector("input:invalid:not(.appearance input)");
+          if(bad) return this.showError(bad,bad.validationMessage||t("Revisa este valor.","Check this value."));
           const invalidColor = this.root.querySelector(".appearance input:invalid");
           if (invalidColor) {
             for (let el = invalidColor.parentElement; el; el = el.parentElement)
@@ -1362,6 +1584,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
               return this.notice(id + " · " + error);
             }
           }
+          if(!this.validateScenes(cfg)) return;
           const live = Object.keys(cfg.lights).filter(
             (k) => cfg.lights[k].live,
           );
@@ -2216,6 +2439,8 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       }
     }
     if (this.page === "log") {
+      this.button(main,t("Por qué se eligió esta programación","Explain schedule"),()=>this.planning("why"));
+      if(this.h.user?.is_admin) this.button(main,t("Descargar diagnóstico anonimizado","Download anonymized diagnostics"),()=>this.planning("support"));
       if (data.health) {
         master();
         const h = data.health;
@@ -2818,6 +3043,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       );
     }
     if (this.page === "profiles") {
+      this.button(main,t("Calendario de escenas","Scene calendar"),()=>this.planning("week"));
       this.button(main, t("＋ Perfil", "＋ Profile"), () => {
         cfg.profiles[this.uid()] = { name: "Profile", rules: [] };
         this.redraw();
@@ -2857,7 +3083,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
                     "until",
                     "calendar",
                     "eve",
-                    "contains",
+                    "contains","match","absent",
                     "priority",
                   ]
                     .filter((k) => k in source)
@@ -2991,9 +3217,9 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
                     items.push({
                       mode: "calendar",
                       calendar: plan.calendar,
-                      contains: plan.contains || "",
+                      contains: plan.contains || "",match:plan.match||"contains",
                       eve: !!plan.eve,
-                      absent: false,
+                      absent: !!plan.absent,
                     });
                   else if (plan.start)
                     items.push({
@@ -3011,7 +3237,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
                 if (mode !== "date")
                   for (const k of ["annual", "start", "until"]) delete plan[k];
                 if (mode !== "calendar")
-                  for (const k of ["calendar", "contains", "eve"])
+                  for (const k of ["calendar", "contains", "eve","match","absent"])
                     delete plan[k];
                 if (mode === "date") plan.annual ??= false;
                 if (mode === "calendar") plan.eve ??= false;
@@ -3052,15 +3278,9 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
                   "calendar",
                   t("Calendario", "Calendar"),
                 );
-                this.field(
-                  editor,
-                  plan,
-                  "contains",
-                  t(
-                    "El título contiene (opcional)",
-                    "Title contains (optional)",
-                  ),
-                );
+                this.matchField(editor,plan);
+                plan.absent ??= false;
+                this.field(editor,plan,"absent",t("Sin evento coincidente","No matching event"));
                 plan.eve ??= false;
                 this.field(
                   editor,
@@ -3664,9 +3884,9 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           const group = (parent, g) => {
             const section = this.node(parent, "section");
             this.field(section, g, "op", t("Condiciones", "Conditions"), {
-              and: t("Y · Todas", "AND · All"),
-              or: t("O · Alguna", "OR · Any"),
-              not: t("NO · Ninguna", "NOT · None"),
+              and: t("Se cumplen todas", "All match"),
+              or: t("Se cumple al menos una", "Any match"),
+              not: t("No se cumple ninguna", "None match"),
             });
             for (const [i, c] of g.items.entries()) {
               const row = this.node(section, "div");

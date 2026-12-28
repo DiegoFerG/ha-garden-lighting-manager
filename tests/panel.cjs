@@ -249,6 +249,16 @@ async function test() {
   assert.equal(root.querySelector("svg"), null);
   click("＋ Escena");
   assert.equal(app.data.cfg.profiles.demo.rules.length, 2);
+  const second=app.data.cfg.profiles.demo.rules[1];
+  second.value="25:00";
+  click("Guardar");
+  assert.match(root.querySelector(".field-error").textContent,/23:59/);
+  assert.equal(root.activeElement.dataset.field,"value");
+  second.value="1:00";
+  second.day="next";
+  assert.ok(app.validateScenes(app.data.cfg));
+  assert.equal(second.value,"01:00");
+  assert.equal(second.day,"next");
   click("＋ Nueva programación");
   const profile = app.data.cfg.profiles.demo;
   const variant = profile.variants[0];
@@ -1090,7 +1100,7 @@ async function test() {
     assert.doesNotMatch(content(summary), /sensor.owner|≠/);
     group.lights = ["light.a"];
     attrs.light_details["light.b"] = { manual: 50 };
-    for (const view of ["list", "grid", "compact"]) {
+    for (const view of ["list", "grid", "compact","ultra"]) {
       const both = mount("lights", { zone: "", view });
       const sections = both.shadowRoot.querySelectorAll("section");
       assert.equal(sections.length, 2);
@@ -1100,6 +1110,22 @@ async function test() {
       assert.ok(!sections[1].querySelector("button").disabled);
       assert.match(sections[1].textContent, /Automático/);
     }
+    const compare=(view)=>mount("lights",{zone:"",view}).shadowRoot.querySelector("section").textContent;
+    assert.equal(compare("ultra"),compare("compact"));
+    for(const n of [3,16]){
+      const dense=win.document.createElement("glm-lights");
+      dense.setConfig({entry_id:"garden",view:"ultra",controls:false});
+      dense.hass={...h,states:{"sensor.garden":{state:"1",attributes:{...attrs,decisions:Object.fromEntries(Array.from({length:n},(_,i)=>["light.test"+i,decision]))}}}};
+      assert.equal(dense.shadowRoot.querySelectorAll(".ultra section").length,n);
+    }
+    h.callWS=async msg=>{
+      assert.equal(msg.hours,48);
+      return {zone:"Europe/Madrid",rows:[{at:100,start:100,end:200,level:0,scene:"Dawn",profile:"Garden",lights:["light.a"]}]};
+    };
+    const timeline=mount("timeline",{hours:48});
+    await wait();
+    assert.match(content(timeline),/Dawn · 0 %/);
+    timeline.remove();
     decision.actual = null;
     diag.hass = h;
     assert.doesNotMatch(content(diag), /Sin incidencias/);

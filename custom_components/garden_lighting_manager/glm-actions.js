@@ -416,6 +416,7 @@ if (!customElements.get("glm-actions"))
   customElements.define("glm-actions", GLMActions);
 // Dashboard cards share the existing Lovelace resource and public sensor.
 const views = {
+  timeline: ["Cronología","Timeline"],
   summary: ["Resumen", "Summary"],
   "next-change": ["Próximo cambio", "Next change"],
   lights: ["Luces", "Lights"],
@@ -579,6 +580,7 @@ class DashboardEditor extends HTMLElement {
       "14",
     );
     field("color", t("Color", "Color"), null, "#03a9f4", "color");
+    if(this.kind==="timeline") field("hours",t("Horizonte","Time span"),["12","24","48"].map(x=>[x,x+" h"]),"24");
     field("details", t("Mostrar detalles", "Show details"), null, true);
     if (this.kind === "lights") {
       field(
@@ -588,10 +590,11 @@ class DashboardEditor extends HTMLElement {
           ["list", t("Lista", "List")],
           ["grid", t("Cuadrícula", "Grid")],
           ["compact", t("Compacto", "Compact")],
+          ["ultra", t("Ultracompacto", "Ultra compact")],
         ],
         "list",
       );
-      if (c.view === "grid")
+      if (["grid","ultra"].includes(c.view))
         field(
           "columns",
           t("Columnas máximas", "Maximum columns"),
@@ -740,6 +743,14 @@ time{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--secondary-
 .dial ha-icon{margin:0;width:24px;height:24px;--mdc-icon-size:24px}
 .list section>span,.list section>strong{display:block}.target{font-weight:600;color:var(--accent)}
 .power{font-size:1.12em;font-weight:bold}
+.compact.ultra{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(10.5em,calc((100% + 4px)/var(--cols) - 4px))),1fr));gap:4px;margin-top:6px}
+.compact.ultra section{min-width:0;box-sizing:border-box;align-content:start;line-height:1.24;font-size:max(12px,.9em);padding:4px;gap:2px 4px;border:1px solid var(--divider-color);border-radius:6px;overflow-wrap:anywhere}
+.ultra section>strong{flex:1 1 calc(100% - 2em);min-width:0}
+.ultra section>ha-icon{margin:0;--mdc-icon-size:1.2em;width:1.2em;height:1.2em}
+.ultra section .origin{flex:1 1 50%;font-size:1em}
+.ultra section .power{margin-inline-start:auto;font-size:1em}
+.ultra section summary{padding:2px 0;font-size:.95em}
+.ultra section nav{flex-wrap:wrap}
 .compact section{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:8px 0}
 .compact strong{flex:1;min-width:4em}
 .compact nav{flex-basis:100%;margin:0}
@@ -833,8 +844,10 @@ class DashboardCard extends HTMLElement {
   }
   connectedCallback() {
     this.scheduleClock();
+    if(this.kind==="timeline") this.poll=setInterval(()=>{this.sig=null;this.draw()},60000);
   }
   disconnectedCallback() {
+    clearInterval(this.poll);
     clearInterval(this.clock);
   }
   scheduleClock() {
@@ -896,6 +909,7 @@ class DashboardCard extends HTMLElement {
       return line(t("Selecciona una instalación", "Select an installation"));
     if (!a || sensor.state === "unavailable")
       return line(t("GLM no disponible", "GLM unavailable"));
+    if(this.kind==="timeline") return this.timeline(card,keys,t);
     const detail = c.details !== false,
       warnings = [];
     if (a.healthy !== true)
@@ -1089,7 +1103,7 @@ class DashboardCard extends HTMLElement {
     }
     if (this.failure) line(this.failure).setAttribute("role", "alert");
     const list = element(card, "div");
-    list.className = ["grid", "compact"].includes(c.view) ? c.view : "list";
+    list.className = c.view==="ultra" ? "compact ultra" : ["grid", "compact"].includes(c.view) ? c.view : "list";
     list.style.setProperty(
       "--cols",
       String(Math.max(1, Math.min(6, Math.round(Number(c.columns) || 3)))),
@@ -1100,6 +1114,33 @@ class DashboardCard extends HTMLElement {
     );
     for (const k of keys) this.light(list, k, a, t, grouped.get(k));
   }
+  async timeline(card,keys,t) {
+    const h=this.h,c=this.cfg;
+    const pending=element(card,"div",t("Calculando previsión…","Loading forecast…"));
+    try {
+      const {rows,zone}=await h.callWS({type:"garden_lighting_manager/plan",entry:c.entry_id,
+        lights:keys,hours:Number(c.hours||24)});
+      if (!this.shadowRoot.contains(card)) return;
+      pending.textContent=rows.length?t("Previsión horaria","Scheduled changes"):t("Sin escenas previstas","No scheduled scenes");
+      const clock=new Intl.DateTimeFormat(h.language,{timeZone:zone,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+      const date=new Intl.DateTimeFormat(h.language,{timeZone:zone,weekday:"short",day:"numeric",month:"short"});
+      let previous="";
+      for (const r of rows) {
+        const day=date.format(r.start*1000);
+        if(day!==previous) element(card,"h4",day);
+        previous=day;
+        const row=element(card,"section");
+        glyph(row,r.icon||"mdi:calendar-clock",r.color||"var(--accent)");
+        const stamp=r.at<r.start?t("Ahora","Now"):clock.format(r.start*1000);
+        element(row,"strong",stamp+" · "+r.scene+" · "+r.level+" %"+(r.uncertain?" ⚠":""));
+        element(row,"div",r.lights.map(k=>lightName(h,k)).join(", "));
+        if(c.details!==false) element(row,"small",r.profile+" · "+(r.program||t("Predeterminada","Default")));
+        if(r.uncertain) element(row,"small",t("Calendario no disponible","Calendar unavailable"));
+      }
+    } catch {
+      pending.textContent=t("Previsión no disponible. Revisa los permisos.","Forecast unavailable. Check permissions.");
+    }
+  }
   light(card, k, a, t, group) {
     const h = this.h,
       r = a.decisions[k],
@@ -1108,7 +1149,7 @@ class DashboardCard extends HTMLElement {
     const box = element(card, "section");
     const c = this.cfg,
       grid = c.view === "grid",
-      compact = c.view === "compact";
+      compact = ["compact","ultra"].includes(c.view);
     const name = c.light_names?.[k] || lightName(h, k);
     const icon = c.light_icons?.[k] || attr.icon || "mdi:lightbulb";
     const color = r.actual > 0 ? "var(--lit)" : "var(--secondary-text-color)";
