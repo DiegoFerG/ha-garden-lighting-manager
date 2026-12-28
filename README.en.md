@@ -2,7 +2,7 @@
 
 [Español](README.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
-**0.18.0 stable release.** A custom Home Assistant integration for time and solar profiles, temporary effects and individual light decisions. Local checks use simulated devices. Zones and groups were tested in HA in observation mode in 0.6.0. Field tests covered three lights, HA restart, control handover and an extended night selected by calendar.
+**0.19.0 stable release.** A custom Home Assistant integration for time and solar profiles, temporary effects and individual light decisions. Local checks use simulated devices. Zones and groups were tested in HA in observation mode in 0.6.0. Field tests covered three lights, HA restart, control handover and an extended night selected by calendar.
 Configure retries, initial delay and persistent alerts under Lights. Diagnostics tracks HA brightness confirmation. Administrators can use garden_lighting_manager.set_light, retry_light and set_panel_visible. Direct panel access at /garden-lighting remains available when hidden. The [guide](docs/Guia.md) includes dashboard examples and a commissioning checklist.
 
 Overview and Diagnostics offer Observation, Control and Inhibited. New installations start in observation. Existing live installations keep control. Authorize lights individually before activating control, which can send commands immediately. External authority is optional. Dashboards can use the Mode selector (observe, control, inhibited), Healthy, Ready, Last cycle, Cycle duration and Errors.
@@ -49,7 +49,7 @@ In **Actions**, use **Find** to search by entity name or ID. The open editor che
 
 In Actions choose an MDI icon, optional color, display order (0–9999 ascending) and visibility. Hiding an action preserves its switch and triggers. Display order is independent of priority. Profiles support per-scene icons and colors. Use theme removes the override. Sensor decisions expose scene_icon, scene_icon_color, next_icon and next_icon_color per light.
 
-After restarting HA add `/garden_lighting_manager/glm-actions.js?v=0.18.0` as a JavaScript module dashboard resource. Copy the entry_id attribute from a GLM switch. Add one manual card per instance. Tapping starts or cancels an action and can control real lights.
+If the module is missing after restarting HA, add `/garden_lighting_manager/glm-actions.js?v=0.19.0` as a JavaScript module dashboard resource. Copy the entry_id attribute from a GLM switch. Add one manual card per instance. Tapping starts or cancels an action and can control real lights.
 
 ```yaml
 type: custom:glm-actions
@@ -60,13 +60,13 @@ entry_id: "YOUR_ENTRY_ID"
 
 From Overview choose **All actions** to access enabled actions temporarily. **Quick only** keeps hidden running sessions separately available for cancellation. In Actions, the crossed-out eye indicates a hidden action. Save or discard edits before starting, testing or cancelling from a collapsed row.
 
-After restarting, edit the existing resource URL to use `?v=0.18.0` and refresh the browser. Edit your existing card or search for **GLM · Garden Lighting Manager** in the picker. Select an instance by name. Duplicate names include the entry ID. Optional per-card settings are `columns` (1–6), `button_height` (minimum, 64–300 px), `icon_size` (16–96 px), `name_size` (10–36 px), `status_size` (10–32 px) and `active_background` (boolean). Reset layout keeps the entry and dashboard grid settings.
+After restarting, GLM updates existing UI-managed resources. For YAML resources, change the suffix to `?v=0.19.0` and refresh the browser. Edit your existing card or search for **GLM · Garden Lighting Manager** in the picker. Select an instance by name. Duplicate names include the entry ID. Optional per-card settings are `columns` (1–6), `button_height` (minimum, 64–300 px), `icon_size` (16–96 px), `name_size` (10–36 px), `status_size` (10–32 px) and `active_background` (boolean). Reset layout keeps the entry and dashboard grid settings.
 
 ## Lovelace cards
 
 Summary, next change, lights and diagnostics use the same JavaScript resource as quick actions. [Setup guide in Spanish](docs/tarjetas-glm.md).
 
-Install `v0.18.0`, restart Home Assistant and update the existing JavaScript module to `/garden_lighting_manager/glm-actions.js?v=0.18.0`. Reload each client. Existing dashboards keep their settings. The lights card defaults to list view. Choose grid or compact in the visual editor. A partial power reading covers only the meters reporting data.
+Install `v0.19.0`, restart Home Assistant and verify the existing JavaScript module URL is `/garden_lighting_manager/glm-actions.js?v=0.19.0`. Reload each client. Existing dashboards keep their settings. The lights card defaults to list view. Choose grid, compact or ultra compact in the visual editor. A partial power reading covers only the meters reporting data.
 
 ## Diagnostics in development (#10 and #11)
 

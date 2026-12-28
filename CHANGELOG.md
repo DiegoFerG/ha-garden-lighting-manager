@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.19.0
+
+Stable release of the validated beta.6 with unchanged runtime and frontend. Includes scene forecasts, timeline and ultra-compact cards, clearer scheduling and diagnostics, resource synchronization and effective control for mixed installations. See the six beta entries below for details.
+
 ## 0.19.0-beta.6
 
 - #14. Show effective control counts in the panel and filtered dashboard summary. Verify live handover and recovery in all four layouts.
