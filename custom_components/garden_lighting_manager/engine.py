@@ -332,7 +332,9 @@ def validate_rules(p, levels):
             "scene",
         )
         if t == "time":
-            check(re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v), "time")
+            if isinstance(v, str) and re.fullmatch(r"[0-9]:[0-5][0-9]", v):
+                v = r["value"] = "0" + v
+            check(isinstance(v, str) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v), "time")
             mode = r.get("day", "auto")
             check(mode in ("auto", "same", "next"), "day")
             if r.get("enabled", True):
@@ -436,7 +438,7 @@ def timeline(profile, now, solar, agenda=None):
                 (
                     at,
                     dict(
-                        r, program=program["name"] if program is not profile else None
+                        r, origin=origin.isoformat(), program=program["name"] if program is not profile else None
                     ),
                 )
             )
@@ -636,7 +638,10 @@ def validate_filter(node):
         return
     if op == "clock":
         for key in ("from", "to"):
-            check(re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", node[key]), "HH:MM")
+            v = node[key]
+            if isinstance(v, str) and re.fullmatch(r"[0-9]:[0-5][0-9]", v):
+                v = node[key] = "0" + v
+            check(isinstance(v, str) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", node[key]), "HH:MM")
         return
     if op == "last_on":
         check(

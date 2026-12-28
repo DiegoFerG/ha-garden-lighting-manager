@@ -2,7 +2,7 @@
 
 import asyncio
 import logging
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 
 import voluptuous as vol
@@ -20,16 +20,18 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 
+from .forecast import forecast, midnight
 from .resources import sync_module
 from .runtime import DOMAIN, Manager
 
-PLATFORMS = [Platform.SENSOR, Platform.SWITCH, Platform.SELECT, Platform.BINARY_SENSOR]
+PLATFORMS = [Platform.SENSOR, Platform.SWITCH, Platform.SELECT, Platform.BINARY_SENSOR, Platform.CALENDAR]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass, config):
     hass.data[DOMAIN] = {}
     websocket_api.async_register_command(hass, ws)
+    websocket_api.async_register_command(hass, ws_plan)
     from homeassistant.loader import async_get_integration
 
     version = str((await async_get_integration(hass, DOMAIN)).version)
@@ -276,3 +278,47 @@ async def async_unload_entry(hass, entry):
 async def async_remove_entry(hass, entry):
     persistent_notification.async_dismiss(hass, DOMAIN + "_" + entry.entry_id)
     await Manager(hass, entry).store.async_remove()
+
+@websocket_api.websocket_command({
+    vol.Required("type"):"garden_lighting_manager/plan",
+    vol.Required("entry"):str,
+    vol.Optional("op",default="timeline"):vol.In(["timeline","week","support"]),
+    vol.Optional("start"):str,vol.Optional("end"):str,
+    vol.Optional("hours",default=24):vol.In([12,24,48]),
+    vol.Optional("lights"):[cv.entity_id],
+})
+@websocket_api.async_response
+async def ws_plan(hass,connection,msg):
+    from homeassistant.auth.permissions.const import POLICY_READ
+    from homeassistant.helpers import entity_registry as er
+    from homeassistant.util import dt as dt_util
+
+    from .support import export
+    m=hass.data[DOMAIN].get(msg["entry"])
+    user=connection.user
+    op=msg["op"]
+    if m is None or (op!="timeline" and not user.is_admin):
+        connection.send_error(msg["id"],"unauthorized","Acceso denegado")
+        return
+    sensor=er.async_get(hass).async_get_entity_id("sensor",DOMAIN,m.entry.entry_id+"_on")
+    keys=list(dict.fromkeys(msg.get("lights",m.cfg["lights"])))
+    if any(k not in m.cfg["lights"] for k in keys) or (not user.is_admin and
+        (not sensor or not all(user.permissions.check_entity(k,POLICY_READ) for k in [sensor,*keys]))):
+        connection.send_error(msg["id"],"unauthorized","Acceso denegado")
+        return
+    try:
+        now=dt_util.now()
+        if op=="timeline":
+            end=dt_util.as_local(dt_util.utcnow()+timedelta(hours=msg["hours"]))
+            data=await forecast(m,now,end,keys)
+            data.pop("choices")
+        else:
+            start=midnight(date.fromisoformat(msg.get("start",now.date().isoformat())),now.tzinfo)
+            if op=="week":
+                data=await forecast(m,start,start+timedelta(days=7),keys)
+            else:
+                end=midnight(date.fromisoformat(msg["end"]),now.tzinfo)+timedelta(days=1)
+                data=await export(m,start,end,sensor)
+        connection.send_result(msg["id"],data)
+    except (ValueError,KeyError,OverflowError):
+        connection.send_error(msg["id"],"invalid_data","Revisa las fechas del intervalo.")

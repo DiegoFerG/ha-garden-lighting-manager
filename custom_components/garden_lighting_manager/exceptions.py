@@ -65,6 +65,8 @@ def validate_leaf(v):
     if v["mode"] == "calendar":
         if (
             not fullmatch(r"calendar\.[a-z0-9_]+", v.get("calendar", ""))
+            or v.get("match", "contains") not in ("contains","exact","prefix","suffix")
+            or type(v.get("absent",False)) is not bool
             or not isinstance(v.get("contains", ""), str)
             or type(v.get("eve", False)) is not bool
         ):
@@ -95,6 +97,8 @@ def evaluate(node, day, agenda):
     if node["mode"] == "calendar" and node["calendar"] not in agenda:
         return None
     match = applies(node, day, agenda)
+    if node["mode"] == "calendar":
+        return match
     return not match if node.get("absent") else match
 
 
@@ -104,9 +108,13 @@ def applies(v, day, agenda):
     if v["mode"] == "calendar":
         key = day + timedelta(days=int(v.get("eve", False)))
         needle = v.get("contains", "").strip().casefold()
-        return any(
-            needle in title for title in agenda.get(v["calendar"], {}).get(key, ())
-        )
+        if v["calendar"] not in agenda:
+            return False
+        compare = {"contains": str.__contains__, "exact": str.__eq__,
+                   "prefix": str.startswith, "suffix": str.endswith}[v.get("match","contains")]
+        found = any(not needle or compare(title.casefold(), needle)
+                    for title in agenda[v["calendar"]].get(key, ()))
+        return not found if v.get("absent") else found
     a, b = v["start"], v.get("until") or v["start"]
     d = day.isoformat()
     if v.get("annual"):
@@ -176,12 +184,12 @@ class Agenda:
         self.failed = set()
         self.lock = asyncio.Lock()
 
-    async def refresh(self, hass, ids, now):
+    async def refresh(self, hass, ids, now, span=20):
         async with self.lock:
             start = datetime.combine(now.date(), time.min, now.tzinfo) - timedelta(
                 days=9
             )
-            end = start + timedelta(days=20)
+            end = start + timedelta(days=span)
 
             async def fetch(key):
                 if self.retry.get(key, 0) > now.timestamp():
