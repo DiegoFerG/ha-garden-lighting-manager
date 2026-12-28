@@ -1,6 +1,6 @@
 # GLM 0.19.0-beta.5 · Guía de pruebas
 
-Versión en preparación. Los cambios afectan al panel y a la tarjeta de cronología. Se mantienen los horarios, prioridades y permisos de las luces. Conserva una copia de la configuración antes de actualizar.
+Los cambios afectan al panel y a la tarjeta de cronología. Se mantienen los horarios, prioridades y permisos de las luces. Conserva una copia de la configuración antes de actualizar.
 
 ## Al instalar la beta
 

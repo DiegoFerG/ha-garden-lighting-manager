@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.19.0-beta.5 (unreleased)
+## 0.19.0-beta.5
 
 - #25, #28, #30. Keep date, filters and close controls visible in the scene calendar. Add week navigation, program names in day headings and theme-aware dropdowns. Show calendar warnings only for unavailable lookups, with the calendar and date.
 - #27. Group matching schedules in the timeline and weekly preview while preserving per-light levels, including zero.
