@@ -1,20 +1,15 @@
 # Garden Lighting Manager · GLM
 
+[Validación unificada de la RC1](docs/rc1-020.md) · [Datos públicos](docs/datos-publicos.md) · [Energía](docs/energia.md)
+
 [0.20.0-rc.1 · Candidata a estable, validación y regreso a versiones anteriores](docs/rc1-020.md)
 
-[0.20.0-beta.6 · Estabilidad del control y de las mediciones](docs/beta6-020.md)
 
-[0.20.0-beta.5 · Energía y anomalías de consumo](docs/beta5-020.md)
 
-[0.20.0-beta.4 · Permisos individuales, exclusiones y respuesta del control](docs/beta4-020.md)
 
-[0.20.0-beta.3 · Historial, revisión de cambios y datos públicos](docs/beta3-020.md)
 
-[0.20.0-beta.2 · Detección de gestos y control por luminosidad](docs/beta2-020.md)
 
-[0.20.0-beta.1 · Entradas físicas y pruebas](docs/beta1-020.md)
 
-[Guía de pruebas de la beta.6](docs/beta6.md) · [Guía de pruebas de la beta.5](docs/beta5.md) · [Guía de la beta.4](docs/beta4.md)
 
 [Acciones y condiciones de activación](docs/Acciones.md)
 
@@ -22,7 +17,7 @@
 
 Integración personalizada para Home Assistant con perfiles solares y horarios, ambientes y acciones temporales. Las luces se gestionan individualmente mediante entidades `light`. No exige una marca concreta ni un servidor adicional.
 
-**0.19.0 · Versión estable.** Empieza en observación. En ese modo el panel muestra objetivos y permite simular sesiones sin enviar órdenes. Las pruebas locales usan dispositivos simulados. Las pruebas de campo cubren el control de tres luces, el reinicio de HA, la recuperación de autoridad y una jornada prolongada por calendario.
+**0.20.0 RC1 · Candidata en validación.** Empieza en observación. En ese modo el panel muestra objetivos y permite simular sesiones sin enviar órdenes. Las pruebas locales usan dispositivos simulados. Las pruebas de campo cubren el control de tres luces, el reinicio de HA, la recuperación de autoridad y una jornada prolongada por calendario.
 En **Luces → Confirmación y avisos** configura la espera, los reintentos y las notificaciones. Consulta la [guía de paneles externos y pruebas](docs/Guia.md#control-desde-otro-panel) antes de activar Control.
 
 En **Estado** y **Diagnóstico** elige Observación, Control o Inhibido. Control requiere permisos individuales y puede actuar de inmediato. Al actualizar, las instalaciones con luces ya autorizadas conservan el control. El respaldo es opcional. Para integrar otro panel, consulta el selector de modo y los sensores en la [guía](docs/Guia.md).
@@ -109,11 +104,11 @@ El panel GLM es administrativo. Se pueden usar los interruptores de efecto desde
 
 ## Acciones rápidas dinámicas y escenas
 
-Desde 0.18.0-beta.2, en **Acciones → Editar** puedes cambiar el nombre, icono MDI, color, orden visual (0–9999, menor primero) y visibilidad. A igualdad de orden se mantiene la secuencia de configuración. Ocultar conserva el interruptor, las sesiones y los disparadores. La prioridad sigue siendo independiente. En **Perfiles**, cada escena admite su propio icono y color. **Usar tema** quita el color personalizado.
+En **Acciones → Editar** puedes cambiar el nombre, icono MDI, color, orden visual (0–9999, menor primero) y visibilidad. A igualdad de orden se mantiene la secuencia de configuración. Ocultar conserva el interruptor, las sesiones y los disparadores. La prioridad sigue siendo independiente. En **Perfiles**, cada escena admite su propio icono y color. **Usar tema** quita el color personalizado.
 
 Para probar la tarjeta en paralelo, conserva las tarjetas anteriores. Tras actualizar y reiniciar Home Assistant, registra una vez el recurso de tipo **Módulo JavaScript** en los recursos de los paneles.
 
-`/garden_lighting_manager/glm-actions.js?v=0.19.0`
+`/garden_lighting_manager/glm-actions.js?v=0.20.0-rc.1`
 
 En Herramientas de desarrollador → Estados, copia el atributo `entry_id` de un interruptor de GLM. Añade una tarjeta manual por instalación.
 
@@ -126,11 +121,11 @@ La tarjeta descubre los interruptores con `glm_action` y muestra los habilitados
 
 El atributo `decisions` del sensor incluye por luz `scene_icon`, `scene_icon_color`, `next_icon` y `next_icon_color`. Los valores vacíos o nulos indican el aspecto predeterminado. Se conserva el formato de `upcoming`.
 
-### Beta 4 · Acciones ocultas y editor visual
+### Acciones ocultas y editor visual
 
 En Estado, pulsa **Todas las acciones** para acceder temporalmente a las habilitadas. **Solo rápidas** recupera la vista habitual. Una acción oculta que esté activa aparece aparte hasta que se cancele o caduque. En **Acciones**, el ojo tachado identifica las ocultas. La fila plegada permite activar, probar durante 30 segundos o cancelar. Guarda o descarta las ediciones pendientes antes de ejecutar. En modo Control estos botones pueden actuar sobre las luces.
 
-Tras actualizar, reinicia Home Assistant. GLM actualiza el recurso existente gestionado desde la interfaz. Si usas YAML, cambia el sufijo a `?v=0.19.0`. Recarga el navegador. Conserva el YAML de la tarjeta y abre su editor visual. Para crear una nueva, busca **GLM · Garden Lighting Manager** en el selector de tarjetas. Selecciona la instalación por nombre. Si hay nombres repetidos, comprueba el identificador que aparece junto al nombre.
+Tras actualizar, reinicia Home Assistant. GLM actualiza el recurso existente gestionado desde la interfaz. Si usas YAML, cambia el sufijo a `?v=0.20.0-rc.1`. Recarga el navegador. Conserva el YAML de la tarjeta y abre su editor visual. Para crear una nueva, busca **GLM · Garden Lighting Manager** en el selector de tarjetas. Selecciona la instalación por nombre. Si hay nombres repetidos, comprueba el identificador que aparece junto al nombre.
 
 Cada tarjeta conserva su propio diseño. **Restablecer diseño** mantiene la instalación y las opciones de la cuadrícula. La altura es mínima para que quepan los nombres largos. Si omites los tamaños de texto, se usan los del tema. Ejemplo opcional de diseño con fondo de acción activa en el color principal del tema.
 
@@ -147,10 +142,10 @@ active_background: true
 
 ## Tarjetas de Lovelace
 
-[Guía de resumen, próximo cambio, luces y diagnóstico](docs/tarjetas-glm.md). Las cuatro tarjetas comparten recurso con Acciones rápidas. Para renovar la caché, utiliza `?v=0.19.0`.
+[Guía de tarjetas Lovelace](docs/tarjetas-glm.md). Las tarjetas comparten recurso con Acciones rápidas. Para renovar la caché, utiliza `?v=0.20.0-rc.1`.
 
 [Actualización y validación de la versión estable](docs/tarjetas-glm.md#actualizar-a-la-versión-estable).
 
-## Diagnóstico en desarrollo (#10 y #11)
+## Disponibilidad y autoridad
 
 En **Luces → Confirmación y avisos**, la tolerancia de avisos controla la espera por indisponibilidad. El bloqueo sigue siendo inmediato. Consulta la [guía de disponibilidad y autoridad](docs/disponibilidad.md) para interpretar los grupos, sensores y registros.
