@@ -157,6 +157,7 @@ def validate(cfg):
     contacts = set()
     bridges = set()
     for key, l in cfg["lights"].items():
+        check(type(l.get("exclude_global", False)) is bool, "exclude_global")
         check(l["profile"] == "" or l["profile"] in cfg["profiles"], "profile")
         check(
             number(l["minimum"], 1, 100) and number(l["maximum"], l["minimum"], 100),
@@ -503,6 +504,8 @@ def action_level(cfg, effect, key):
             for axis, ids in scope.items()
         ):
             return -1
+    if effect["all"] and cfg["lights"][key].get("exclude_global"):
+        return -1
     default = effect["level"] if scope or effect["all"] else -1
     return effect["targets"].get(key, default)
 

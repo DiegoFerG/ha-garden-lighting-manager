@@ -50,7 +50,7 @@ async def smoke(folder):
         manager = hass.data[DOMAIN][entry.entry_id]
         assert hass.services.has_service(DOMAIN, "run_input")
         assert manager.status["light.preview"]["gate"] == "observe"
-        from custom_components.garden_lighting_manager import ws_plan
+        from custom_components.garden_lighting_manager import ws, ws_plan
         from custom_components.garden_lighting_manager.calendar import SceneCalendar
 
         calendar = SceneCalendar(manager)
@@ -68,6 +68,11 @@ async def smoke(folder):
         await unwrap(ws_plan)(hass, conn, msg)
         assert errors == ["unauthorized"] and not replies
         conn.user.is_admin = True
+        draft = json.loads(json.dumps(manager.cfg))
+        draft["lights"]["light.preview"].update(live=True, exclude_global=True)
+        await unwrap(ws)(hass, conn, dict(msg, op="review", key=manager.data["revision"], value=draft))
+        assert not replies[-1]["grants"]["light.preview"]["send"]
+        assert not manager.cfg["lights"]["light.preview"]["live"]
         await unwrap(ws_plan)(hass, conn, msg)
         assert "light.preview" not in json.dumps(replies[-1])
         assert replies[-1]["lights"]["light1"]["decision"]["actual"] == 0

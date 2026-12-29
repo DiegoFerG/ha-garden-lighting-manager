@@ -147,13 +147,32 @@ class GardenPanel extends HTMLElement {
     d.showModal();
     return {d,tools,body};
   }
+  actionLevel(cfg,e,k) {
+    if(e.all&&cfg.lights[k]?.exclude_global)return -1;
+    if(e.scope&&(!Object.values(e.scope).some(ids=>ids.length)||Object.entries(e.scope).some(([axis,ids])=>
+      ids.length&&!ids.some(i=>cfg[axis]?.[i]?.members.includes(k)))))return -1;
+    return e.targets?.[k]??(e.all||e.scope?e.level:-1);
+  }
+  lightImpact(cfg,k) {
+    const l=cfg.lights?.[k];
+    if(!l?.live)return {};
+    const effects={};
+    for(const [id,e] of Object.entries(cfg.effects||{})){
+      const level=this.actionLevel(cfg,e,k);
+      if(e.enabled&&level>=0)effects[id]={...e,targets:level};
+    }
+    const inputs=(cfg.inputs||[]).filter(b=>b.effect?effects[b.effect]:
+      b.axis==="light"?b.target===k:cfg[b.axis+"s"]?.[b.target]?.members.includes(k));
+    return {lights:l,profiles:l.enabled?cfg.profiles?.[l.profile]:null,effects,inputs,delivery:cfg.delivery};
+  }
   configWarnings(cfg) {
     const t=this.t.bind(this), warnings=new Set();
     const warn=(field,msg)=>warnings.add(field+" · "+msg);
     const binary=(id,n,field)=>{
       const modes=this.h.states[id]?.attributes?.supported_color_modes;
       if(n>0&&n<100&&modes?.length===1&&modes[0]==="onoff")
-        warn(field+" · "+id,t("Luz binaria. Elige 0 o 100 %.","Binary light. Choose 0 or 100%."));
+        warn((cfg.lights[id]?.live?t("Control autorizado","Authorized"):t("Observación","Observation"))+" · "+field+" · "+id,
+          t("Luz binaria. Elige 0 o 100 % o excluye la luz de la acción.","Binary light. Choose 0 or 100% or exclude the light."));
     };
     for(const [pid,p] of Object.entries(cfg.profiles)){
       const priorities=new Set();
@@ -188,9 +207,7 @@ class GardenPanel extends HTMLElement {
       if(!e.enabled)continue;
       let count=0;
       for(const k of Object.keys(cfg.lights)){
-        if(e.scope&&(!Object.values(e.scope).some(ids=>ids.length)||Object.entries(e.scope).some(([axis,ids])=>
-          ids.length&&!ids.some(i=>cfg[axis]?.[i]?.members.includes(k)))))continue;
-        const level=e.targets?.[k]??(e.all||e.scope?e.level:-1);
+        const level=this.actionLevel(cfg,e,k);
         if(level<0)continue;
         count++;binary(k,level,e.name);
         if(feeds(e.trigger,k))warn(e.name+" / "+k,loop);
@@ -220,7 +237,9 @@ class GardenPanel extends HTMLElement {
     const t=this.t.bind(this);
     const {d,tools,body}=this.inspectDialog(t("Revisar cambios","Review changes"));
     const old=JSON.parse(this.savedConfig||"{}");
-    const labels={lights:t("Luces","Lights"),profiles:t("Perfiles","Profiles"),inputs:t("Entradas","Inputs"),
+    const labels={minimum:t("Mínimo","Minimum"),maximum:t("Máximo","Maximum"),manual:t("Intensidad manual","Manual brightness"),
+      contact:t("Sensor de contacto","Contact sensor"),bridge:t("Orden REST","REST command"),
+      exclude_global:t("Excluir de acciones globales","Exclude from global actions"),lights:t("Luces","Lights"),profiles:t("Perfiles","Profiles"),inputs:t("Entradas","Inputs"),
       effects:t("Acciones","Actions"),rules:t("Escenas","Scenes"),variants:t("Programaciones","Schedules"),
       live:t("Permitir control real","Allow control"),value:t("Inicio","Start"),trigger:t("Disparo","Trigger"),
       enabled:t("Habilitada","Enabled"),level:t("Intensidad","Level"),guard:t("Controlador","Controller"),
@@ -235,12 +254,31 @@ class GardenPanel extends HTMLElement {
         for(const k of new Set([...Object.keys(a||{}),...Object.keys(b||{})])){
           const x=a?.[k],y=b?.[k];
           const title=y?.name||x?.name||y?.entity||x?.entity||this.h.states[k]?.attributes?.friendly_name||labels[k]||k;
+          if(section==="lights"&&path.length===1&&!x&&y){
+            const modes=this.h.states[k]?.attributes?.supported_color_modes||[];
+            const type=modes.length===1&&modes[0]==="onoff"?t("Binaria","Binary"):
+              modes.length?t("Regulable","Dimmable"):t("Tipo desconocido","Unknown type");
+            changes.push({section,light:y,text:[t("Nueva luz","New light"),title,type,
+              cfg.profiles[y.profile]?.name||t("Manual","Manual"),
+              y.enabled?t("Con horario","Scheduled"):t("Sin horario","Unscheduled"),
+              y.live?t("Autorizada","Authorized"):t("Observación","Observation")].join(" · ")});
+            continue;
+          }
           walk(x,y,[...path,title],section||k);
         }
       }else changes.push({section,text:path.join(" / ")+" · "+pretty(a)+" → "+pretty(b)});
     };
     walk(old,cfg,[]);
-    const warnings=this.configWarnings(cfg);
+    const previous=new Set(old.lights&&old.profiles&&old.effects?this.configWarnings(old):[]);
+    const all=this.configWarnings(cfg);
+    const warnings=all.filter(w=>!previous.has(w)), existing=all.filter(w=>previous.has(w));
+    const affected=[],added=[];
+    for(const k of new Set([...Object.keys(old.lights||{}),...Object.keys(cfg.lights)])){
+      if(!old.lights?.[k]?.live&&cfg.lights[k]?.live){added.push(k);continue}
+      const before=this.lightImpact(old,k),after=this.lightImpact(cfg,k);
+      const reasons=Object.keys(before).filter(key=>JSON.stringify(before[key])!==JSON.stringify(after[key]));
+      if(reasons.length)affected.push(k+" · "+(!after.lights?t("Retirar permiso","Revoke permission"):reasons.map(key=>labels[key]).join(", ")));
+    }
     const select=this.node(tools,"select");
     select.setAttribute("aria-label",t("Sección","Section"));
     select.add(new Option(t("Todos los cambios","All changes")+" ("+changes.length+")",""));
@@ -249,10 +287,55 @@ class GardenPanel extends HTMLElement {
       body.replaceChildren();
       if(warnings.length)this.node(body,"strong",t("Avisos para revisar","Review warnings"));
       for(const w of warnings)this.node(body,"p","⚠ "+w);
-      for(const r of changes)if(!select.value||r.section===select.value)this.node(body,"p",r.text);
+      if(existing.length){
+        const details=this.node(body,"details");
+        this.node(details,"summary",t("Avisos anteriores","Existing warnings")+" ("+existing.length+")");
+        for(const w of existing)this.node(details,"p",w);
+      }
+      for(const r of changes)if(!select.value||r.section===select.value){
+        this.node(body,"p",r.text);
+        if(r.light){
+          const details=this.node(body,"details");
+          this.node(details,"summary",t("Mostrar configuración detallada","Show detailed settings"));
+          for(const [key,v] of Object.entries(r.light))
+            this.node(details,"p",(labels[key]||key)+" · "+pretty(v));
+        }
+      }
     };
     select.onchange=show;show();
-    this.button(tools,t("Confirmar guardado","Confirm save"),()=>{d.remove();save()},"active");
+    let grants;
+    const commit=this.button(tools,t("Confirmar guardado","Confirm save"),()=>{
+      if(affected.length&&!confirm(t("Revisa las automatizaciones externas. Cambios que afectan al control real",
+        "Review external automations. Changes affecting real control")+"\n"+affected.join("\n")))return;
+      d.remove();save(grants);
+    },"active");
+    if(!added.length)return;
+    commit.disabled=true;
+    // Keep permission checks inside the scrollable body across section filters.
+    const permissions=this.node(body,"section");
+    select.onchange=()=>{show();body.prepend(permissions)};
+    body.prepend(permissions);
+    permissions.textContent=t("Comprobando permisos…","Checking permissions…");
+    this.h.callWS({type:"garden_lighting_manager/control",entry:this.entry,op:"review",
+      key:this.data.revision,value:cfg}).then(reply=>{
+      grants=reply.grants;
+      permissions.replaceChildren();
+      const checks=[];
+      for(const id of added){
+        const plan=grants[id];
+        const pct=v=>v==null?"—":v+" %";
+        this.node(permissions,"strong",id+" · "+pct(plan.actual)+" → "+pct(plan.target)+" · "+
+          (plan.send?t("Se enviará una orden al guardar","Will send on save"):t("Sin orden al guardar","No command on save")));
+        this.node(permissions,"p",labels.effects+" · "+(plan.actions.map(k=>cfg.effects[k]?.name||k).join(", ")||"—"));
+        const label=this.node(permissions,"label",t("He revisado las automatizaciones externas y autorizo esta luz","I reviewed external automations and authorize this light"));
+        const check=this.node(label,"input");
+        check.type="checkbox";
+        checks.push(check);
+        check.onchange=()=>{commit.disabled=!checks.every(c=>c.checked)};
+      }
+    }).catch(err=>{
+      permissions.textContent=t("No se pudo autorizar. Revisa la disponibilidad y el controlador. ","Authorization failed. Check availability and controller. ")+(err.message||err);
+    });
   }
   async openJournal() {
     const t=this.t.bind(this),entry=this.entry;
@@ -638,7 +721,7 @@ class GardenPanel extends HTMLElement {
   t(es, en) {
     return this.h.language?.startsWith("es") ? es : en;
   }
-  async request(op = "read", key, value) {
+  async request(op = "read", key, value, grants) {
     if (this.busy && !(op === "mode" && ["observe", "inhibited"].includes(key)))
       return;
     this.inflight = (this.inflight || 0) + 1;
@@ -651,6 +734,7 @@ class GardenPanel extends HTMLElement {
         op,
         key,
         value,
+        ...(grants ? {grants} : {}),
       });
       if (seq !== this.requestSeq) return;
       if (
@@ -702,6 +786,7 @@ class GardenPanel extends HTMLElement {
         input_duplicate:t("Hay dos asociaciones para el mismo gesto o cambio.","Duplicate gesture or edge."),
         input_source:t("Revisa la entidad y el gesto exacto de la entrada.","Check the input entity and gesture."),
         input_scene:t("Elige una escena común a los destinos.","Choose a scene shared by all targets."),
+        review_permissions:t("Ha cambiado la previsión. Revisa de nuevo los permisos.","Forecast changed. Review permissions again."),
         input_action:t("Selecciona una acción existente.","Select an existing action."),
         input_lux:t("Revisa el sensor, el umbral superior (≥ inferior) y la espera de 0 a 3600 s.","Check sensor, upper threshold (≥ lower) and delay (0–3600 s)."),
         time:this.hourError(),"HH:MM":this.hourError(),
@@ -1766,7 +1851,10 @@ dialog{background:var(--glm-card);color:inherit;border:1px solid var(--glm-line)
 .planner .plan-tools{max-height:48dvh;overflow:auto;flex-shrink:0;align-items:end}
 .planner .plan-tools label{flex:1 1 125px;min-width:0;margin:0}
 .planner .plan-tools :is(select,input){width:100%;min-width:0;box-sizing:border-box}
-.planner .plan-tools select,.planner .plan-tools option,.criteria select,.criteria option{color:var(--primary-text-color,CanvasText);background-color:var(--card-background-color,var(--primary-background-color,Canvas))}
+select,select option,select optgroup,datalist option{color:var(--primary-text-color,CanvasText);background-color:var(--card-background-color,var(--primary-background-color,Canvas))}
+select option:checked,select option:hover,select option:focus{background-color:Highlight;color:HighlightText}
+select option:disabled{color:GrayText;background-color:Canvas}
+select:focus-visible{outline:2px solid var(--primary-color,Highlight)}
 .planner article{min-height:0;overflow:auto;overscroll-behavior:contain}
 .planner p[role=status]{margin:5px 0;font-size:.88em}
 @media(max-width:600px){.planner[open]{padding:8px;max-height:96dvh}.planner .plan-head h2{font-size:1em}.planner .plan-tools button{flex:auto;min-height:36px;margin:0;padding:3px 6px;font-size:.85em}}
@@ -2286,27 +2374,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
             this.page="lights";this.openInput=missing.id;this.draw();
             return this.notice(t("Completa la entrada y el gesto en Pulsadores e interruptores.","Complete input and gesture in Buttons and switches."));
           }
-          const live = Object.keys(cfg.lights).filter(
-            (k) => cfg.lights[k].live,
-          );
-          if (
-            live.length &&
-            !confirm(
-              t(
-                "Confirma que has revisado las automatizaciones externas. Luces autorizadas: ",
-                "Confirm external automations have been reviewed. Authorized lights: ",
-              ) +
-                live.join(", ") +
-                (data.mode === "control"
-                  ? t(
-                      ". Guardar puede actuar inmediatamente.",
-                      ". Saving may act immediately.",
-                    )
-                  : ""),
-            )
-          )
-            return;
-          this.reviewConfig(cfg,()=>this.request("save", data.revision, cfg));
+          this.reviewConfig(cfg,grants=>this.request("save", data.revision, cfg, grants));
         },
         "active",
       );
@@ -2609,7 +2677,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       }
     }
     const target = (parent, e, k, label) => {
-      if (!matches(e.scope, k)) {
+      if ((e.all && cfg.lights[k]?.exclude_global) || !matches(e.scope, k)) {
         this.node(
           parent,
           "small",
@@ -3613,23 +3681,20 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           ),
         });
         this.field(box, l, "enabled", t("Horario", "Schedule"));
-        const permission = this.field(
+        this.field(
           box,
           l,
           "live",
           t("Permitir control real", "Allow live control"),
         );
-        if (data.mode === "control" && !l.live) {
-          permission.disabled = true;
-          this.node(
-            box,
-            "small",
-            t(
-              "Pasa a Observación o Inhibido para autorizar otra luz.",
-              "Switch to Observation or Inhibited to authorize another light.",
-            ),
-          );
-        }
+        this.field(box,{exclude_global:!!l.exclude_global},"exclude_global",
+          t("Excluir de acciones globales","Exclude from global actions"),null,v=>{
+            if(v) l.exclude_global=true;
+            else delete l.exclude_global;
+            this.updateDraft();
+          });
+        this.node(box,"small",t("Solo afecta a «Todas las luces». Se mantienen las acciones individuales, por zona o grupo.",
+          "Only affects All lights. Individual, zone and group actions still apply."));
         const attrs = this.h.states[k]?.attributes || {};
         const modes = attrs.supported_color_modes || [];
         const basic = modes.length === 1 && modes[0] === "onoff";
@@ -4595,7 +4660,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         const refresh = () => {
           const count = lights.filter(
             (k) =>
-              matches(e.scope, k) &&
+              !(e.all && cfg.lights[k]?.exclude_global) && matches(e.scope, k) &&
               (e.targets[k] ?? (e.all || e.scope ? e.level : -1)) >= 0,
           ).length;
           const duration =
@@ -4673,7 +4738,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
             "all",
             t("Todas las luces", "All lights"),
             null,
-            () => updateInheritance(),
+            () => {renderMembers();updateInheritance();refresh()},
           );
         const brightness = this.field(
           box,

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.0-beta.4 (development)
+
+Individual live authorization with a revalidated preview, global action exclusions, grouped change review, theme-aware menus and bounded service calls (#39, #41, #42). [Test guide](docs/beta4-020.md).
+
 ## 0.20.0-beta.3
 
 Persistent decision history, per-light explanations, configuration warnings, filtered change review, recovery drafts and read-only overview and scene catalog sensors (#31, #33, #34, #35, #40). [Test guide and API v1](docs/beta3-020.md).

@@ -185,8 +185,9 @@ async def async_setup(hass, config):
     {
         vol.Required("type"): "garden_lighting_manager/control",
         vol.Optional("entry"): str,
+        vol.Optional("grants"): dict,
         vol.Optional("op", default="read"): vol.In(
-            ["read", "journal", "clear_journal", "previous", "lux", "preview", "save", "manual", "session", "mode", "retry"]
+            ["read", "review", "journal", "clear_journal", "previous", "lux", "preview", "save", "manual", "session", "mode", "retry"]
         ),
         vol.Optional("key"): vol.Any(str, int),
         vol.Optional("value"): vol.Any(dict, bool, int, float, None),
@@ -217,10 +218,14 @@ async def ws(hass, connection, msg):
         if msg["op"] == "preview":
             connection.send_result(msg["id"], m.preview(msg["value"]))
             return
+        if msg["op"] == "review":
+            plan = await m.run("review", msg["key"], msg["value"])
+            connection.send_result(msg["id"], dict(grants=plan))
+            return
         if msg["op"] != "read":
             if msg["op"] == "session" and type(msg.get("value")) is not bool:
                 raise ValueError("active")
-            await m.run(msg["op"], msg["key"], msg.get("value"))
+            await m.run(msg["op"], msg["key"], msg.get("value"), grants=msg.get("grants"))
         connection.send_result(
             msg["id"],
             dict(

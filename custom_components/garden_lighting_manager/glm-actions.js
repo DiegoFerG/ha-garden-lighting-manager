@@ -1,3 +1,7 @@
+const glmMenuStyles=`select,select option,select optgroup,datalist option{color:var(--primary-text-color,CanvasText);background-color:var(--card-background-color,var(--primary-background-color,Canvas))}
+select option:checked,select option:hover,select option:focus{background-color:Highlight;color:HighlightText}
+select option:disabled{color:GrayText;background-color:Canvas}
+select:focus-visible{outline:2px solid var(--primary-color,Highlight)}`;
 // Keep the dashboard module and admin panel independently loadable.
 function glmColorEditor(native, commit) {
   const box = document.createElement("span");
@@ -103,6 +107,7 @@ class GLMActionsEditor extends HTMLElement {
     this.attachShadow({ mode: "open" });
   }
   set hass(hass) {
+    if(this.style)this.style.colorScheme=hass?.themes?.darkMode==null?"":hass.themes.darkMode?"dark":"light";
     this.h = hass;
     this.render();
   }
@@ -130,6 +135,7 @@ class GLMActionsEditor extends HTMLElement {
       const style = document.createElement("style");
       style.textContent = `
         :host{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px;padding-block:12px}
+        ${glmMenuStyles}
         label{display:grid;gap:6px;min-width:0}
         select,input,button{box-sizing:border-box;font:inherit;color:var(--primary-text-color);background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:8px;min-width:0;padding:10px}
         label:first-of-type,label:last-of-type,button{grid-column:1/-1}
@@ -241,6 +247,7 @@ class GLMActions extends HTMLElement {
     this.render();
   }
   set hass(hass) {
+    if(this.style)this.style.colorScheme=hass?.themes?.darkMode==null?"":hass.themes.darkMode?"dark":"light";
     this.h = hass;
     this.render();
   }
@@ -461,6 +468,7 @@ class DashboardEditor extends HTMLElement {
     this.draw();
   }
   set hass(h) {
+    if(this.style)this.style.colorScheme=h?.themes?.darkMode==null?"":h.themes.darkMode?"dark":"light";
     this.h = h;
     this.draw();
   }
@@ -490,7 +498,7 @@ class DashboardEditor extends HTMLElement {
     element(
       root,
       "style",
-      "label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0}select,input,button{font:inherit;color:var(--primary-text-color);background:var(--card-background-color);padding:7px;max-width:60%;border:1px solid var(--divider-color)}",
+      glmMenuStyles + "label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0}select,input,button{font:inherit;color:var(--primary-text-color);background:var(--card-background-color);padding:7px;max-width:60%;border:1px solid var(--divider-color)}",
     );
     const emit = () => {
       this.sig = null;
@@ -849,6 +857,7 @@ class DashboardCard extends HTMLElement {
     this.draw();
   }
   set hass(h) {
+    if(this.style)this.style.colorScheme=h?.themes?.darkMode==null?"":h.themes.darkMode?"dark":"light";
     this.h = h;
     this.draw();
   }
