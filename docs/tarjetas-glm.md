@@ -42,7 +42,7 @@ power_entities:
 
 Comprueba en móvil y escritorio que la vista previa coincide con el panel guardado después de navegar a otra vista y volver. Compara los horarios con el panel GLM. Prueba los filtros con dos tarjetas independientes y confirma que la tarjeta de acciones conserva su diseño. Con una luz simulada, comprueba los avisos al perder y recuperar la disponibilidad.
 
-## Presentación de las luces desde la beta 8
+## Presentación de las luces
 
 En el editor de Luces, elige Lista, Cuadrícula o Compacto. Las tarjetas anteriores conservan la lista. En Compacto, despliega Control para acceder a las órdenes. En Cuadrícula, el anillo representa el brillo real y el objetivo se muestra aparte. El número de columnas es un máximo que se adapta al espacio disponible.
 
@@ -66,14 +66,14 @@ El resumen añade una etiqueta de modo, iconos de escenas y acciones, y la cuent
 
 ## Actualizar a la versión estable
 
-La versión estable conserva el funcionamiento de la RC.1. No requiere recrear tarjetas, cambiar los identificadores de instalación ni modificar las automatizaciones.
+Esta versión conserva la configuración de las tarjetas. No requiere recrear tarjetas, cambiar los identificadores de instalación ni modificar las automatizaciones.
 
 1. Guarda una copia de seguridad de Home Assistant y la configuración del panel.
-2. En HACS o Marketplace, instala `v0.18.0`. Reinicia Home Assistant.
+2. En HACS o Marketplace, instala `v0.20.0-rc.1`. Reinicia Home Assistant.
 3. En **Ajustes → Paneles → Recursos**, edita el módulo JavaScript existente. Las cinco tarjetas comparten una única URL.
 
    ```text
-   /garden_lighting_manager/glm-actions.js?v=0.18.0
+   /garden_lighting_manager/glm-actions.js?v=0.20.0-rc.1
    ```
 
 4. Recarga el navegador y vuelve a abrir la aplicación móvil. Comprueba en el editor de Luces que aparecen Lista, Cuadrícula y Compacto. El parámetro de la URL renueva la caché. Comprueba la versión instalada en el gestor de actualizaciones.
@@ -81,7 +81,7 @@ La versión estable conserva el funcionamiento de la RC.1. No requiere recrear t
 
 ### Validación de la incidencia #8
 
-- En una instalación de Home Assistant con tres luces, el usuario confirmó el funcionamiento de la beta 8 tras configurar la cuadrícula en Android. Se observó la recuperación del control tras el reinicio.
+- En una instalación de Home Assistant con tres luces, el usuario confirmó el funcionamiento de la cuadrícula tras configurar la cuadrícula en Android. Se observó la recuperación del control tras el reinicio.
 - En Chromium con estados simulados se probaron anchos de 320, 390 y 1280 píxeles, temas claro y oscuro, dos instalaciones con el mismo nombre, filtros de zona y grupo, incorporación de una luz, pérdida y recuperación de disponibilidad y reconexión de las tarjetas. El diagnóstico permaneció oculto durante la transición normal y reapareció al perder la luz.
 - Las pruebas del panel comprueban las órdenes simuladas, los bloqueos por permisos y modo, los temporizadores y las lecturas parciales o compartidas de potencia.
 
