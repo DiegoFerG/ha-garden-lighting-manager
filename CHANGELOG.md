@@ -2,76 +2,37 @@
 
 ## 0.20.0-rc.1
 
-First release candidate. Same runtime and frontend as beta.6. Includes physical input bindings, lux gating, decision history, configuration review, individual permissions, energy monitoring and consumption alerts. [Validation and rollback](docs/rc1-020.md).
+Release candidate for validation. Includes physical input bindings, lux gating, decision history, configuration review, individual permissions, energy monitoring and consumption alerts. [Unified validation guide](docs/rc1-020.md).
 
-## 0.20.0-beta.6
+Changes included in the candidate.
 
-Share one delivery wait budget across lights, allow confirmation after slow replies, and scope profile change warnings to affected lights. Preserve incident continuity on mute, clear stale readings on pause, timestamp energy summaries and improve forced-color selectors. [Regression guide](docs/beta6-020.md).
-
-## 0.20.0-beta.5
-
-Optional energy monitoring, shared-source accounting, period comparisons, daily charts, CSV, Lovelace energy card, cumulative kWh sensor and per-light consumption alerts with learned brightness references (#37, #38). [Setup and test guide](docs/beta5-020.md).
-
-## 0.20.0-beta.4 (development)
-
-Individual live authorization with a revalidated preview, global action exclusions, grouped change review, theme-aware menus and bounded service calls (#39, #41, #42). [Test guide](docs/beta4-020.md).
-
-## 0.20.0-beta.3
-
-Persistent decision history, per-light explanations, configuration warnings, filtered change review, recovery drafts and read-only overview and scene catalog sensors (#31, #33, #34, #35, #40). [Test guide and API v1](docs/beta3-020.md).
-
-## 0.20.0-beta.2 (development)
-
-Grouped physical inputs, passive gesture detection, duplicate warnings and optional lux hysteresis with dwell time and sensor-loss policies (#32, #36). [Test guide](docs/beta2-020.md).
-
-## 0.20.0-beta.1 (development)
-
-Optional physical input bindings and run_input service, gesture and switch handling, lux gating, timed and forced manual interventions, and diagnostic feedback (#4, #16). [Test guide](docs/beta1-020.md).
+- Share one delivery wait budget across lights, allow confirmation after slow replies, and scope profile change warnings to affected lights. Preserve incident continuity on mute, clear stale readings on pause, timestamp energy summaries and improve forced-color selectors.
+- Optional energy monitoring, shared-source accounting, period comparisons, daily charts, CSV, Lovelace energy card, cumulative kWh sensor and per-light consumption alerts with learned brightness references (#37, #38).
+- Individual live authorization with a revalidated preview, global action exclusions, grouped change review, theme-aware menus and bounded service calls (#39, #41, #42).
+- Persistent decision history, per-light explanations, configuration warnings, filtered change review, recovery drafts and read-only overview and scene catalog sensors (#31, #33, #34, #35, #40).
+- Grouped physical inputs, passive gesture detection, duplicate warnings and optional lux hysteresis with dwell time and sensor-loss policies (#32, #36).
+- Optional physical input bindings and run_input service, gesture and switch handling, lux gating, timed and forced manual interventions, and diagnostic feedback (#4, #16).
 
 ## 0.19.0
 
-Stable release of the validated beta.6 with unchanged runtime and frontend. Includes scene forecasts, timeline and ultra-compact cards, clearer scheduling and diagnostics, resource synchronization and effective control for mixed installations. See the six beta entries below for details.
-
-## 0.19.0-beta.6
+Stable release with scene forecasts, timeline and ultra-compact cards, scheduling and diagnostics improvements, resource synchronization and effective control for mixed installations.
 
 - #14. Show effective control counts in the panel and filtered dashboard summary. Verify live handover and recovery in all four layouts.
 - #15. List linked lights per controller and required state. Treat missing authority consistently in readiness, command gating and availability, including localized unavailable states.
-- [Spanish test guide](docs/beta6.md).
-
-## 0.19.0-beta.5
-
 - #25, #28, #30. Keep date, filters and close controls visible in the scene calendar. Add week navigation, program names in day headings and theme-aware dropdowns. Show calendar warnings only for unavailable lookups, with the calendar and date.
 - #27. Group matching schedules in the timeline and weekly preview while preserving per-light levels, including zero.
 - #29. Collapse combined conditions by default, summarize them in plain language and retain section state during edits. Clarify schedule decisions in diagnostics.
-- [Spanish test guide](docs/beta5.md).
-
-## 0.19.0-beta.4
-
 - #9, #19, #25. Add a 12/24/48-hour timeline card, schedule explanations, a seven-day preview and an optional read-only calendar.
 - #12, #22. Add calendar title matching modes and simplify nested condition editing.
 - #23, #24. Improve validation feedback and normalize single-digit hours.
 - #20. Export date-filtered diagnostics with aliases and Recorder coverage information for administrators.
 - #26. Add Ultra compact as a fourth lights layout with responsive columns.
-- See the [Spanish beta guide](docs/beta4.md).
-
-## 0.19.0-beta.3
-
 - #21. Synchronize existing storage-mode Lovelace modules at startup using the installed manifest version. YAML users must update the resource manually.
 - #13. Edit colors in HEX by default with RGB, HSL and native palette options.
 - #17. Simplify the light editor, grouping advanced settings and respecting supported features. New lights remain unauthorized.
 - #18. Opt in to linked default scene icons and colors per alternative schedule. Local overrides and scheduling stay independent.
-
-## 0.19.0-beta.2
-
-- Restart Home Assistant and refresh the dashboard module with `?v=0.19.0-beta.2`. See [beta.1 field validation](docs/pruebas-019-beta1.md).
-
 - #14: distinguish GLM mode from effective control, simplify list, grid and compact indicators, and count only selected lights in each authority group.
 - #15: name known external states per guard and required value in Lights. Unmapped mismatches now report blocked control. Aliases never authorize commands. See [the configuration guide](docs/disponibilidad.md).
-
-## 0.19.0-beta.1
-
-- Restart Home Assistant and refresh the existing dashboard module with `?v=0.19.0-beta.1`.
-
 - #10: configurable unavailability alert grace period, independent deadlines and recovery duration in the recent log. Default is zero seconds.
 - #11: group unmet authority requirements by entity and required state across diagnostics, sensors and dashboard cards. Preserve existing counters and immediate control gates.
 
