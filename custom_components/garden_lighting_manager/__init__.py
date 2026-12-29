@@ -186,7 +186,7 @@ async def async_setup(hass, config):
         vol.Required("type"): "garden_lighting_manager/control",
         vol.Optional("entry"): str,
         vol.Optional("op", default="read"): vol.In(
-            ["read", "preview", "save", "manual", "session", "mode", "retry"]
+            ["read", "lux", "preview", "save", "manual", "session", "mode", "retry"]
         ),
         vol.Optional("key"): vol.Any(str, int),
         vol.Optional("value"): vol.Any(dict, bool, int, float, None),
@@ -202,6 +202,9 @@ async def ws(hass, connection, msg):
         connection.send_result(msg["id"], dict(entries=entries))
         return
     try:
+        if msg["op"] == "lux":
+            connection.send_result(msg["id"], dict(entry=m.entry.entry_id, input_lux=m.lux))
+            return
         if msg["op"] == "preview":
             connection.send_result(msg["id"], m.preview(msg["value"]))
             return
@@ -216,6 +219,7 @@ async def ws(hass, connection, msg):
                 entry=m.entry.entry_id,
                 reports=m.reports,
                 input_reports=m.input_reports,
+                input_lux=m.lux,
                 health=m.diagnostics(),
                 calendar_errors=sorted(m.agenda.failed),
                 status=m.status,

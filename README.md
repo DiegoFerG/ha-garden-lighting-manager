@@ -1,5 +1,7 @@
 # Garden Lighting Manager · GLM
 
+[0.20.0-beta.2 · Detección de gestos y control por luminosidad](docs/beta2-020.md)
+
 [0.20.0-beta.1 · Entradas físicas y pruebas](docs/beta1-020.md)
 
 [Guía de pruebas de la beta.6](docs/beta6.md) · [Guía de pruebas de la beta.5](docs/beta5.md) · [Guía de la beta.4](docs/beta4.md)

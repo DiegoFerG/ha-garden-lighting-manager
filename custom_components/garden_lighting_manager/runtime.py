@@ -37,6 +37,7 @@ class Manager:
         self.listeners = set()
         self.reports = {}
         self.input_reports = {}
+        self.lux = {}
         self.input_edges = {}
         self.agenda = Agenda()
         self.log = deque(maxlen=150)
@@ -567,6 +568,7 @@ class Manager:
                 candidate["revision"] += 1
                 self.sent.clear()
                 self.ack.clear()
+            inputs.measure_lux(self, cfg, ts, due)
             held = inputs.apply(
                 self, cfg, state, op, key, value, calendars, ts,
                 candidate["mode"] == "control" and self.hass.is_running and not self.pausing,

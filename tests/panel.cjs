@@ -712,6 +712,29 @@ async function test() {
   const aliasButton = text => [...monitor.root.querySelectorAll("button")]
     .find(b => b.textContent === text);
   assert(!aliasButton("＋ Estado externo"));
+  const beforeDetection = calls.length;
+  const pushGesture = (state,event_type) => {
+    monitor.hass={...monitor.h,states:{...previousStates,"event.key":{state,attributes:{event_type}}}};
+  };
+  pushGesture("t1","single_push");
+  aliasButton("Detectar entrada").click();
+  pushGesture("t2","double_push");
+  assert(!sample.cfg.inputs);
+  aliasButton("Usar · event.key · double_push").click();
+  assert.equal(sample.cfg.inputs[0].gesture,"double_push");
+  assert(!monitor.captureInput);
+  aliasButton("Detectar aquí").click();
+  pushGesture("t3","double_push");
+  aliasButton("Usar · event.key · double_push").click();
+  assert.equal(monitor.root.querySelectorAll("[data-conflict]").length,2);
+  assert.equal(calls.length,beforeDetection);
+  aliasButton("Eliminar asociación").click();
+  aliasButton("Estabilizar luminosidad").click();
+  assert.equal(sample.cfg.inputs[0].clear_lux,40);
+  aliasButton("Usar umbral único").click();
+  assert.equal(sample.cfg.inputs[0].clear_lux,undefined);
+  aliasButton("Eliminar asociación").click();
+  monitor.h.states=previousStates;
   aliasButton("＋ Asociación").click();
   assert.equal(sample.cfg.inputs[0].command, "toggle");
   aliasButton("Eliminar asociación").click();

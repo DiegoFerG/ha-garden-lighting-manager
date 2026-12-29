@@ -22,7 +22,9 @@ def validate(cfg):
         check(
             isinstance(b, dict)
             and all(
-                isinstance(v, str) for k, v in b.items() if k not in ("seconds", "lux")
+                isinstance(v, str)
+                for k, v in b.items()
+                if k not in ("seconds", "lux", "clear_lux", "dwell")
             ),
             "inputs",
         )
@@ -64,7 +66,10 @@ def validate(cfg):
         if b.get("meter"):
             check(
                 re.fullmatch("sensor[.][a-z0-9_]+", b["meter"])
-                and engine.number(b.get("lux"), 0, 1000000),
+                and engine.number(b.get("lux"), 0, 1000000)
+                and engine.number(b.get("clear_lux", b["lux"]), b["lux"], 1000000)
+                and engine.number(b.get("dwell", 0), 0, 3600)
+                and b.get("missing_lux", "block") in ("block", "keep"),
                 "input_lux",
             )
 
@@ -106,14 +111,46 @@ def matches(b, key, data):
     )
 
 
+def measure_lux(manager, cfg, ts, due):
+    """Update every gate, even when no button is pressed. Never queue a gesture."""
+    readings = {}
+    for b in cfg.get("inputs", []):
+        if not b.get("meter") or b["command"] in ("off", "auto", "force", "stop"):
+            continue
+        low = b["lux"]
+        high = b.get("clear_lux", low)
+        wait = b.get("dwell", 0)
+        fallback = b.get("missing_lux", "block")
+        signature = [b["meter"], low, high, wait, fallback]
+        prev = manager.lux.get(b["id"], {})
+        if prev.get("settings") != signature:
+            prev = {}
+        try:
+            value = float(manager.read(b["meter"]))
+            if not isfinite(value) or value < 0:
+                value = None
+        except (ValueError, TypeError):
+            value = None
+        stable = prev.get("dark", False)
+        deadline = None
+        if value is None:
+            if fallback == "block":
+                stable = False
+        elif (stable and value > high) or (not stable and value <= low):
+            deadline = prev.get("until") or ts + wait
+            if ts >= deadline:
+                stable = not stable
+                deadline = None
+            else:
+                due.append(deadline)
+        readings[b["id"]] = dict(
+            settings=signature, value=value, dark=stable, until=deadline
+        )
+    manager.lux = readings
+
+
 def dark(manager, b):
-    if not b.get("meter"):
-        return True
-    try:
-        value = float(manager.read(b["meter"]))
-        return isfinite(value) and 0 <= value <= b["lux"]
-    except (ValueError, TypeError):
-        return False
+    return not b.get("meter") or manager.lux.get(b["id"], {}).get("dark", False)
 
 
 def level(manager, cfg, state, k, b):

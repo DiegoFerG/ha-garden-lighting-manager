@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.0-beta.2 (development)
+
+Grouped physical inputs, passive gesture detection, duplicate warnings and optional lux hysteresis with dwell time and sensor-loss policies (#32, #36). [Test guide](docs/beta2-020.md).
+
 ## 0.20.0-beta.1 (development)
 
 Optional physical input bindings and run_input service, gesture and switch handling, lux gating, timed and forced manual interventions, and diagnostic feedback (#4, #16). [Test guide](docs/beta1-020.md).

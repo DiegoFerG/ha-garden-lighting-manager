@@ -495,3 +495,44 @@ class ManagerTests(IsolatedAsyncioTestCase):
         self.assertEqual(self.m.input_reports["switch"]["result"], "partial")
         self.assertEqual(self.m.status[LIGHT]["level"], 100)
         self.assertNotIn(other, self.m.data["state"]["manual"])
+
+    async def test_stable_lux_and_sensor_loss(self):
+        sensor = self.hass.states["sensor.lux"] = NS(state="55")
+        opts = dict(command="on", meter="sensor.lux", lux=20, clear_lux=40, dwell=10)
+        await self.bind_inputs(dict(id="key", **opts), dict(id="hold", missing_lux="keep", **opts),
+                               dict(id="off", command="off", meter="sensor.lux", lux=20))
+        m = self.m
+        await m.run("mode", "control")
+
+        async def sample(value, seconds):
+            self.now += timedelta(seconds=seconds)
+            sensor.state = value
+            await m.run()
+            return m.lux["key"]["dark"]
+
+        self.assertFalse(await sample("20", 1))
+        self.assertIsNotNone(m.lux["key"]["until"])
+        await m.run("input", "key")
+        self.assertEqual(m.input_reports["key"]["result"], "skipped")
+        self.assertFalse(await sample("25", 5))
+        self.assertIsNone(m.lux["key"]["until"])
+        self.assertFalse(await sample("10", 6))
+        self.assertTrue(await sample("10", 10))
+        self.assertNotIn(LIGHT, m.data["state"]["manual"])
+        self.assertTrue(await sample("500", 1))
+        self.assertTrue(await sample("40", 3))
+        self.assertTrue(await sample("41", 10))
+        self.assertFalse(await sample("41", 10))
+        self.assertFalse(await sample("15", 1))
+        self.assertTrue(await sample("15", 10))
+        self.assertFalse(await sample("unavailable", 1))
+        self.assertTrue(m.lux["hold"]["dark"])
+        await m.run("input", "hold")
+        self.assertEqual(m.status[LIGHT]["level"], 100)
+        await m.run("input", "off")
+        self.assertEqual(m.status[LIGHT]["level"], 0)
+
+    async def test_invalid_lux_range(self):
+        with self.assertRaisesRegex(ValueError, "input_lux"):
+            await self.bind_inputs(dict(id="key", command="on", meter="sensor.lux",
+                                        lux=30, clear_lux=25))
