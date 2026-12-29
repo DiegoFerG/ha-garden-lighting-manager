@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.0-beta.6
+
+Share one delivery wait budget across lights, allow confirmation after slow replies, and scope profile change warnings to affected lights. Preserve incident continuity on mute, clear stale readings on pause, timestamp energy summaries and improve forced-color selectors. [Regression guide](docs/beta6-020.md).
+
 ## 0.20.0-beta.5
 
 Optional energy monitoring, shared-source accounting, period comparisons, daily charts, CSV, Lovelace energy card, cumulative kWh sensor and per-light consumption alerts with learned brightness references (#37, #38). [Setup and test guide](docs/beta5-020.md).

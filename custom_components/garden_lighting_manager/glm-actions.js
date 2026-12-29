@@ -1,6 +1,8 @@
-const glmMenuStyles=`select,select option,select optgroup,datalist option{color:var(--primary-text-color,CanvasText);background-color:var(--card-background-color,var(--primary-background-color,Canvas))}
+const glmMenuStyles=`select{color-scheme:inherit}
+select,select option,select optgroup,datalist option{color:var(--primary-text-color,CanvasText);background-color:var(--card-background-color,var(--primary-background-color,Canvas))}
 select option:checked,select option:hover,select option:focus{background-color:Highlight;color:HighlightText}
 select option:disabled{color:GrayText;background-color:Canvas}
+@media (forced-colors:active){select,select option,select optgroup,datalist option{forced-color-adjust:auto;color:CanvasText;background-color:Canvas}select option:checked{background-color:Highlight;color:HighlightText}select option:disabled{color:GrayText}}
 select:focus-visible{outline:2px solid var(--primary-color,Highlight)}`;
 // Keep the dashboard module and admin panel independently loadable.
 function glmColorEditor(native, commit) {
@@ -941,6 +943,7 @@ class DashboardCard extends HTMLElement {
         if(day.measuredTime)line(t("Medidos","Measured")+" · "+num(day.measured,5)+" kWh");
         if(day.estimatedTime)line(t("Estimados","Estimated")+" · "+num(day.estimated,5)+" kWh");
         line(t("Alertas","Alerts")+" · "+stats.alerts);
+        if(stats.sampled)element(card,"small",t("Última lectura · ","Last sample · ")+new Date(stats.sampled*1000).toLocaleTimeString(h.language,{timeZone:zone}));
       }
       return;
     }

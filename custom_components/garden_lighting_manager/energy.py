@@ -161,7 +161,12 @@ class Ledger:
                 if expected is None:
                     reason = "learning"
         if reason in ("low", "deviation"):
-            sig = (reason, level, row["power"], cfg)
+            sig = (
+                reason,
+                level,
+                row["power"],
+                {k: v for k, v in cfg.items() if k != "mute"},
+            )
             old, start, reported = self.pending.get(key, (None, ts, False))
             if old != sig:
                 start, reported = ts, False
@@ -189,6 +194,8 @@ class Ledger:
             self.prev = {}
             self.pending.clear()
             elapsed = 0
+        for key in self.pending.keys() - rows.keys():
+            self.pending.pop(key)
         powers = defaultdict(list)
         meters = defaultdict(list)
         for k, r in rows.items():
@@ -224,6 +231,9 @@ class Ledger:
         portions = [(now.date(), min(elapsed, ts - midnight))]
         if elapsed > ts - midnight:
             portions.append((now.date() - timedelta(days=1), elapsed - (ts - midnight)))
+        # Each scope can use a meter only when it contains every member.
+        # Index by light instead of scanning all meters for each scope.
+        by_light = {k: src for src, ids in meters.items() for k in ids}
         for day, dt in portions:
             if dt <= 0:
                 continue
@@ -253,9 +263,8 @@ class Ledger:
                         rec["unknown"] += dt
                     elif on:
                         rec["hours"] += dt / 3600
-                for src, ids in meters.items():
-                    if not keys.intersection(ids):
-                        continue
+                for src in {by_light[k] for k in keys}:
+                    ids = meters[src]
                     k = ids[0]
                     r = rows[k]
                     old = self.prev.get(k, {})
@@ -287,6 +296,14 @@ class Ledger:
                             self.data["total"] += amount
         self.prev = rows
         self.last = ts
+
+    def pause(self):
+        """Keep historical data but invalidate all instantaneous measurements."""
+        self.prev = {}
+        self.pending.clear()
+        self.live.clear()
+        self.watts = None
+        self.last = None
 
     def report(self, now, period="day"):
         start, previous = periods(now)[period]
@@ -344,6 +361,7 @@ class Ledger:
                 for d, r in sorted(self.data["days"].items())
                 if "all" in r and d >= str(min(start, now.date() - timedelta(days=13)))
             },
+            sampled=self.last,
             live=self.live,
             watts=self.watts,
             events=self.data["events"],
@@ -385,7 +403,11 @@ class Monitor:
 
         if self.error:
             return {"error": True}
-        return self.ledger.report(dt_util.now(), period)
+        report = self.ledger.report(dt_util.now(), period)
+        report["enabled"] = bool(self.manager.cfg.get("energy"))
+        if not report["enabled"]:
+            report.update(watts=None, live={}, sampled=None)
+        return report
 
     def update(self, now):
         import logging
@@ -419,6 +441,7 @@ class Monitor:
                     or row.get("seconds", 0) + 1 < now.timestamp() - start
                 )
                 self.summary = dict(
+                    sampled=self.ledger.last,
                     watts=self.ledger.watts,
                     today=row,
                     alerts=sum(v["alarm"] for v in self.ledger.live.values()),
@@ -426,17 +449,20 @@ class Monitor:
                 )
             elif self.summary is not None:
                 self.summary = None
-                self.ledger.last = None
-                self.ledger.live = {}
+                self.ledger.pause()
             else:
                 return
             self.error = False
-            for listener in list(self.listeners):
-                listener()
         except Exception:
             self.error = True
+            self.ledger.pause()
             self.summary = None
             logging.getLogger(__name__).exception("GLM energy sample skipped")
+        for listener in tuple(self.listeners):
+            try:
+                listener()
+            except Exception:
+                logging.getLogger(__name__).exception("GLM energy listener failed")
 
     async def close(self):
         import logging

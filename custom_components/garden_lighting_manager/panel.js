@@ -166,7 +166,12 @@ class GardenPanel extends HTMLElement {
     const inputs=(cfg.inputs||[]).filter(b=>b.effect?effects[b.effect]:
       b.axis==="light"?b.target===k:cfg[b.axis+"s"]?.[b.target]?.members.includes(k));
     const control={...l};delete control.meter;
-    return {lights:control,profiles:l.enabled?cfg.profiles?.[l.profile]:null,effects,inputs,delivery:cfg.delivery};
+    const profile=l.enabled?cfg.profiles?.[l.profile]:null;
+    const scoped=plan=>({...plan,rules:plan.rules?.map(rule=>({
+      ...rule,level:rule.overrides?.[k]??rule.level,overrides:undefined,
+    }))});
+    const profiles=profile?{...scoped(profile),variants:profile.variants?.map(scoped)}:null;
+    return {lights:control,profiles,effects,inputs,delivery:cfg.delivery};
   }
   configWarnings(cfg) {
     const t=this.t.bind(this), warnings=new Set();
@@ -1855,9 +1860,11 @@ dialog{background:var(--glm-card);color:inherit;border:1px solid var(--glm-line)
 .planner .plan-tools{max-height:48dvh;overflow:auto;flex-shrink:0;align-items:end}
 .planner .plan-tools label{flex:1 1 125px;min-width:0;margin:0}
 .planner .plan-tools :is(select,input){width:100%;min-width:0;box-sizing:border-box}
+select{color-scheme:inherit}
 select,select option,select optgroup,datalist option{color:var(--primary-text-color,CanvasText);background-color:var(--card-background-color,var(--primary-background-color,Canvas))}
 select option:checked,select option:hover,select option:focus{background-color:Highlight;color:HighlightText}
 select option:disabled{color:GrayText;background-color:Canvas}
+@media (forced-colors:active){select,select option,select optgroup,datalist option{forced-color-adjust:auto;color:CanvasText;background-color:Canvas}select option:checked{background-color:Highlight;color:HighlightText}select option:disabled{color:GrayText}}
 select:focus-visible{outline:2px solid var(--primary-color,Highlight)}
 .planner article{min-height:0;overflow:auto;overscroll-behavior:contain}
 .planner p[role=status]{margin:5px 0;font-size:.88em}
@@ -2293,19 +2300,25 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
     let seq=0, csv=[];
     const render=async()=>{
       const n=++seq;this.energyRefresh=Date.now();
+      download.disabled=true;
       try{
         const r=await this.h.callWS({type:"garden_lighting_manager/control",entry:this.entry,op:"energy",key:period.value});
         if(n!==seq)return;
         if(r.error)throw Error(t("Medición no disponible","Metering unavailable"));
         const opened=display.querySelector("details")?.open;
+        const x=display.querySelector(".energy-table")?.scrollLeft||0;
+        const y=display.querySelector(".energy-chart")?.scrollTop||0;
         display.replaceChildren();
+        if(r.enabled===false)add(display,"p",t("Registro desactivado. Se conserva el historial.","Recording off. History retained."));
+        else if(r.sampled)add(display,"small",t("Última lectura · ","Last sample · ")+new Date(r.sampled*1000).toLocaleString(this.h.language,{timeZone:this.h.config?.time_zone}));
+        else if(!Object.keys(r.live).length)add(display,"p",t("Esperando la primera lectura…","Waiting for first sample…"));
         const partial=Object.values(r.live).some(v=>v.w==null);
         add(display,"h2",fmt(r.watts,2)+" W"+(partial?t(" · Parcial"," · Partial"):""));
         const labels=[t("Ámbito","Scope"),t("Desde","From"),t("Medidos (kWh)","Measured (kWh)"),t("Estimados (kWh)","Estimated (kWh)"),t("Horas encendida","Hours on"),t("Cobertura","Coverage")];
         csv=[labels];
         add(display,"p",t("Periodo actual hasta ahora y periodo anterior completo. Las horas suman el tiempo encendido de cada luz.",
           "Current period to date and previous full period. Hours sum each light’s on-time."));
-        const wrap=add(display,"div");wrap.style.overflowX="auto";
+        const wrap=add(display,"div",null,"energy-table");wrap.style.overflowX="auto";
         const table=add(wrap,"table"),head=add(table,"tr");
         for(const label of labels)add(head,"th",label);
         for(const id of new Set([...Object.keys(names),...Object.keys(r.current),...Object.keys(r.previous)])){
@@ -2323,7 +2336,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         add(display,"h3",t("Evolución diaria · kWh","Daily trend · kWh"));
         const days=Object.entries(r.trend);
         const max=Math.max(.000001,...days.map(([,v])=>v.measured+v.estimated));
-        const graph=add(display,"div");graph.style.cssText="max-height:17em;overflow:auto";
+        const graph=add(display,"div",null,"energy-chart");graph.style.cssText="max-height:17em;overflow:auto";
         for(const [d,v] of days.reverse()){
           const line=add(graph,"div",null,"filters");
           add(line,"span",d);
@@ -2333,6 +2346,8 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           bar.setAttribute("aria-label",d);
           add(line,"span",fmt(bar.value,5)+(v.estimatedTime?" ≈":"")+(v.partial?" *":""));
         }
+        wrap.scrollLeft=x;graph.scrollTop=y;
+        download.disabled=false;
         add(display,"small",t("≈ incluye estimación · * cobertura parcial","≈ includes estimate · * partial coverage"));
         add(display,"h3",t("Lecturas y diagnóstico","Readings and diagnostics"));
         for(const [key,v] of Object.entries(r.live)){
@@ -2345,7 +2360,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       }catch(err){if(seq===n){csv=[];display.textContent=err.message||String(err)}}
     };
     this.button(filters,t("Actualizar","Refresh"),render);
-    this.button(filters,"CSV",()=>{
+    const download=this.button(filters,"CSV",()=>{
       if(!csv.length)return;
       const escape=v=>'"'+String(v??"").replace(/^([\s]*[=+@-])/,"'$1").replaceAll('"','""')+'"';
       const url=URL.createObjectURL(new Blob(["\ufeff"+csv.map(row=>row.map(escape).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"}));

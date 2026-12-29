@@ -741,6 +741,16 @@ async function test() {
   const enable=energy.root.querySelector("input[data-field=energy]");
   enable.checked=true;enable.oninput();
   assert(energy.data.cfg.energy&&energy.dirty);
+  const beforeImpact={lights:{"light.a":{live:true,enabled:true,profile:"p"}},
+    profiles:{p:{rules:[{level:10,overrides:{"light.b":40}}]}}};
+  const afterImpact=structuredClone(beforeImpact);
+  afterImpact.profiles.p.rules[0].overrides["light.b"]=70;
+  assert.deepEqual(energy.lightImpact(beforeImpact,"light.a"),energy.lightImpact(afterImpact,"light.a"));
+  afterImpact.profiles.p.rules[0].overrides["light.a"]=80;
+  assert.notDeepEqual(energy.lightImpact(beforeImpact,"light.a"),energy.lightImpact(afterImpact,"light.a"));
+  energy.h.callWS=async()=>({enabled:false,watts:null,current:{},previous:{},trend:{},live:{},events:[]});
+  await energy.readEnergy();
+  assert.match(energy.root.textContent,/Registro desactivado/);
   const previousStates = monitor.h.states;
   for (const width of [360, 1280]) {
     monitor.style.width = width + "px";

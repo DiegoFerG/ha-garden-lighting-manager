@@ -2,6 +2,7 @@
 
 import asyncio
 from copy import deepcopy
+from datetime import timedelta
 from types import SimpleNamespace as NS
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
@@ -291,3 +292,26 @@ class MasterTests(IsolatedAsyncioTestCase):
         await self.m.run("mode", "observe")
         await self.m.run("mode", "control")
         self.assertEqual(self.call.await_count, 8)
+
+    async def test_confirmation_after_slow_reply(self):
+        await self.authorize()
+        release = asyncio.Event()
+
+        async def service(*args, **kwargs):
+            await release.wait()
+
+        self.call.side_effect = service
+        await self.m.run("mode", "control")
+        task = self.m.inflight[LIGHT]
+        self.now += timedelta(seconds=9)
+        release.set()
+        await task
+        await self.m.run()
+        self.assertEqual(self.call.await_count, 1)
+        self.assertGreaterEqual(self.m.delivery[LIGHT]["next"], self.now.timestamp()+5)
+        self.hass.states[LIGHT].state = "on"
+        self.hass.states[LIGHT].attributes["brightness"] = 128
+        self.now += timedelta(seconds=6)
+        await self.m.run()
+        self.assertEqual(self.call.await_count, 1)
+        self.assertEqual(self.m.delivery[LIGHT]["phase"], "confirmed")

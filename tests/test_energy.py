@@ -147,3 +147,25 @@ class EnergyTests(TestCase):
         m.cfg["lights"][LIGHT]["meter"]["seconds"] = 0
         with self.assertRaises(ValueError):
             e.validate(m.cfg)
+
+    def test_pause_resume(self):
+        self.add()
+        self.add()
+        total = self.book.data["total"]
+        self.book.pause()
+        self.assertIsNone(self.book.watts)
+        self.assertFalse(self.book.live)
+        self.add()
+        self.assertEqual(total, self.book.data["total"])
+        self.assertTrue(self.book.report(self.now)["current"]["all"]["partial"])
+
+    def test_muting_preserves_incident(self):
+        self.add()
+        for _ in range(3):
+            r = self.add(w=0)
+        self.assertTrue(r["alarm"])
+        muted = self.add(w=0, settings={"alerts": True, "seconds": 60, "mute": True})
+        self.assertEqual(muted["reason"], "low")
+        self.assertFalse(muted["alarm"])
+        self.assertTrue(self.add(w=0)["alarm"])
+        self.assertEqual(len(self.book.data["events"]), 1)

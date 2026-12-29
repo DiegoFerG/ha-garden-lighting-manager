@@ -631,6 +631,8 @@ class Manager:
                 self.delivery.pop(removed)
                 self.ack.pop(removed, None)
             previous = self.status
+            # One wait budget for the entire batch, even with many slow devices.
+            wait_until = monotonic() + 0.1
             self.status = {}
             self.faults.intersection_update(cfg["lights"])
             for k, l in cfg["lights"].items():
@@ -782,7 +784,7 @@ class Manager:
                 ))
                 self.inflight[k] = task
                 # Fast calls retain normal order. A stalled transport releases the cycle.
-                await asyncio.wait({task}, timeout=0.1)
+                await asyncio.wait({task}, timeout=max(0, wait_until - monotonic()))
                 if not task.done():
                     wake.append(dt_util.now().timestamp() + 0.5)
             if self.stopped:
@@ -854,6 +856,14 @@ class Manager:
                     )
                 if current():
                     self.faults.discard(k)
+                    # Preserve a confirmation window after a slow service returns.
+                    # An earlier wakeup will re-evaluate the actual light state.
+                    remaining = self.sent[k][1]
+                    delay = self.cfg.get("delivery", {}).get("delay", 5)
+                    check_at = dt_util.now().timestamp() + delay
+                    if check_at > remaining:
+                        self.sent[k] = (signature, check_at)
+                        self.delivery[k]["next"] = check_at
         except Exception as err:
             if current():
                 self.delivery[k].update(error=type(err).__name__, phase="pending")

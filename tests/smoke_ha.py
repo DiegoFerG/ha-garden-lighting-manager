@@ -121,6 +121,11 @@ async def smoke(folder):
         assert any(s.attributes.get("glm_energy_entry")==entry.entry_id and
                    s.attributes.get("state_class")=="total_increasing" for s in hass.states.async_all("sensor"))
         assert any("reason" in s.attributes and "alarm" in s.attributes for s in hass.states.async_all("binary_sensor"))
+        await manager.run("save", manager.data["revision"], dict(manager.cfg, energy=False))
+        await unwrap(ws)(hass,conn,dict(msg,op="energy",key="day"))
+        assert replies[-1]["enabled"] is False and replies[-1]["watts"] is None
+        manager.energy.update(now)
+        assert not manager.energy.ledger.live
         assert await hass.config_entries.async_unload(entry.entry_id)
         assert await hass.config_entries.async_setup(entry.entry_id)
         reloaded = hass.data[DOMAIN][entry.entry_id]
