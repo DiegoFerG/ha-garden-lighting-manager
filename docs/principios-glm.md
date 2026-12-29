@@ -27,32 +27,10 @@ Separar el modo de GLM de quién controla cada luz. Mostrar el origen efectivo u
 | Instalación híbrida | Tres luces con respaldo, una luz autónoma con pulsador y un proyector sin regulación pueden coexistir |
 | Instalación avanzada | Combinar calendarios, prioridades y varios controladores. Probar reinicios, reconexión y recuperación escalonada |
 
-## Hoja de ruta propuesta
+## Funciones de la versión estable 0.19
 
-Las versiones indican prioridades de planificación. Cada incidencia recoge los criterios de aceptación.
+La versión 0.19 incluye diagnósticos de autoridad, previsiones de escenas, cronología y tarjetas adaptables. Los permisos individuales y los bloqueos se mantienen independientes de la presentación. Consulta [Uso y puesta en servicio](Guia.md) y [Tarjetas Lovelace](tarjetas-glm.md).
 
-### 0.19 · Diagnóstico, calendarios y presentación
+## Funciones de la candidata 0.20
 
-- [#10 · Configurar la tolerancia a indisponibilidades breves en los avisos de diagnóstico](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/10)
-- [#11 · Distinguir las incidencias individuales de los bloqueos por autoridad compartida](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/11)
-- [#14 · Simplificar las tarjetas y distinguir el modo de GLM del control efectivo](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/14)
-- [#15 · Configurar condiciones de autoridad opcionales y nombres de controladores por luz](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/15)
-- [#12 · Añadir un selector de coincidencia para el título de los eventos de calendario](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/12)
-- [#9 · Mostrar la programación de GLM en una tarjeta cronológica de Lovelace](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/9)
-- [#13 · Mostrar HEX por defecto al abrir el selector de color de GLM](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/13)
-- [#18 · Heredar iconos y colores de la programación predeterminada](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/18)
-- [#19 · Explicar la selección de programación para la jornada actual y la siguiente](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/19)
-- [#20 · Descargar un diagnóstico anonimizado de GLM desde el panel](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/20)
-
-### 0.20 · Entradas y control manual
-
-- [#4 · Asociar ejecuciones a pulsaciones simples, dobles, triples y largas y a cambios o estados fijos de interruptores](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/4)
-- [#16 · Definir cómo interactúan las órdenes manuales con escenas, acciones y perfiles](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/16)
-
-### 0.21 · Configuración progresiva
-
-- [#17 · Simplificar el alta de luces y desplegar las opciones avanzadas bajo demanda](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/17)
-
-### 1.0 · Validación para terceros
-
-Verificar los escenarios anteriores en móvil y escritorio, incluida una instalación sin respaldo externo. Comprobar la actualización desde versiones anteriores y la documentación de instalación, recuperación y diagnóstico.
+La candidata añade entradas físicas, intervenciones manuales, revisión de cambios y contabilidad energética. Consulta la [validación unificada](rc1-020.md). Las propuestas de la siguiente versión se gestionan en las incidencias del repositorio.
