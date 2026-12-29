@@ -423,6 +423,7 @@ if (!customElements.get("glm-actions"))
   customElements.define("glm-actions", GLMActions);
 // Dashboard cards share the existing Lovelace resource and public sensor.
 const views = {
+  energy:["Energía","Energy"],
   timeline: ["Cronología","Timeline"],
   summary: ["Resumen", "Summary"],
   "next-change": ["Próximo cambio", "Next change"],
@@ -558,7 +559,7 @@ class DashboardEditor extends HTMLElement {
         ids.filter((x) => x[1] === n).length > 1 ? n + " · " + id : n,
       ]),
     ]);
-    for (const [key, label] of [
+    if(this.kind!=="energy") for (const [key, label] of [
       ["zone", t("Zona", "Zone")],
       ["group", t("Grupo", "Group")],
     ]) {
@@ -567,7 +568,7 @@ class DashboardEditor extends HTMLElement {
         opts.push([c[key], c[key] + " (?)"]);
       field(key, label, [["", t("Todas", "All")], ...opts]);
     }
-    if (lights.length) {
+    if (lights.length && this.kind!=="energy") {
       field(
         "lights",
         t("Luces (vacío = todas)", "Lights (empty = all)"),
@@ -616,7 +617,7 @@ class DashboardEditor extends HTMLElement {
         "#ffb300",
         "color",
       );
-      if (lights.length) {
+      if (lights.length && this.kind!=="energy") {
         const panel = element(root, "details");
         panel.open = !!this.editing;
         panel.ontoggle = () => {
@@ -898,8 +899,9 @@ class DashboardCard extends HTMLElement {
     this.watts = ["lights", "summary"].includes(this.kind)
       ? powerReadings(h, c, keys, this.kind === "summary")
       : {};
+    const energy=this.kind==="energy"&&c.entry_id?Object.values(h.states).find(s=>s.attributes?.glm_energy_entry===c.entry_id):null;
     const sig = JSON.stringify([
-      this.watts,
+      energy,this.watts,
       sensor,
       h.language,
       zone,
@@ -928,6 +930,20 @@ class DashboardCard extends HTMLElement {
       return line(t("Selecciona una instalación", "Select an installation"));
     if (!a || sensor.state === "unavailable")
       return line(t("GLM no disponible", "GLM unavailable"));
+    if(this.kind==="energy"){
+      const stats=energy?.attributes?.summary;
+      if(!stats||energy.state==="unavailable")return line(t("Activa Energía en GLM y espera dos lecturas.","Enable Energy in GLM and wait for two readings."));
+      const day=stats.today;
+      const num=(v,d=2)=>v==null?"—":v.toLocaleString(h.language,{maximumFractionDigits:d});
+      element(card,"strong",num(stats.watts)+" W"+(stats.partial?t(" · Parcial"," · Partial"):""));
+      line(t("Hoy","Today")+" · "+(day.valid?num(day.measured+day.estimated,5):"—")+" kWh"+(day.partial?t(" · Parcial"," · Partial"):""));
+      if(c.details!==false){
+        if(day.measuredTime)line(t("Medidos","Measured")+" · "+num(day.measured,5)+" kWh");
+        if(day.estimatedTime)line(t("Estimados","Estimated")+" · "+num(day.estimated,5)+" kWh");
+        line(t("Alertas","Alerts")+" · "+stats.alerts);
+      }
+      return;
+    }
     if(this.kind==="timeline") return this.timeline(card,keys,t);
     const detail = c.details !== false,
       warnings = [];

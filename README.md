@@ -1,5 +1,7 @@
 # Garden Lighting Manager · GLM
 
+[0.20.0-beta.5 · Energía y anomalías de consumo](docs/beta5-020.md)
+
 [0.20.0-beta.4 · Permisos individuales, exclusiones y respuesta del control](docs/beta4-020.md)
 
 [0.20.0-beta.3 · Historial, revisión de cambios y datos públicos](docs/beta3-020.md)

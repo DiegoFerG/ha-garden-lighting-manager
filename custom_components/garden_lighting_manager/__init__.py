@@ -14,12 +14,13 @@ from homeassistant.components import (
 )
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, Platform
-from homeassistant.core import CoreState
+from homeassistant.core import CoreState, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 
+from .energy import Monitor
 from .forecast import forecast, midnight
 from .resources import sync_module
 from .runtime import DOMAIN, Manager
@@ -187,7 +188,7 @@ async def async_setup(hass, config):
         vol.Optional("entry"): str,
         vol.Optional("grants"): dict,
         vol.Optional("op", default="read"): vol.In(
-            ["read", "review", "journal", "clear_journal", "previous", "lux", "preview", "save", "manual", "session", "mode", "retry"]
+            ["read", "energy", "review", "journal", "clear_journal", "previous", "lux", "preview", "save", "manual", "session", "mode", "retry"]
         ),
         vol.Optional("key"): vol.Any(str, int),
         vol.Optional("value"): vol.Any(dict, bool, int, float, None),
@@ -203,6 +204,9 @@ async def ws(hass, connection, msg):
         connection.send_result(msg["id"], dict(entries=entries))
         return
     try:
+        if msg["op"] == "energy":
+            connection.send_result(msg["id"], m.energy.report(msg.get("key","day")))
+            return
         if msg["op"] in ("journal", "clear_journal", "previous"):
             async with m.lock:
                 if msg["op"] == "previous":
@@ -255,6 +259,8 @@ async def ws(hass, connection, msg):
 async def async_setup_entry(hass, entry):
     manager = Manager(hass, entry)
     await manager.load()
+    manager.energy = Monitor(manager)
+    await manager.energy.load()
     hass.data[DOMAIN][entry.entry_id] = manager
     try:
         last = None
@@ -278,6 +284,11 @@ async def async_setup_entry(hass, entry):
             last = incidents
 
         manager.listeners.add(alert)
+        @callback
+        def meter_tick(now):
+            manager.energy.update(now)
+
+        entry.async_on_unload(async_track_time_interval(hass, meter_tick, timedelta(seconds=30)))
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
         entry.async_on_unload(
             async_track_time_interval(hass, manager.watchdog, timedelta(seconds=10))
@@ -299,6 +310,7 @@ async def async_unload_entry(hass, entry):
     if await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         manager = hass.data[DOMAIN].pop(entry.entry_id)
         manager.stop()
+        await manager.energy.close()
         async with manager.lock:
             await manager.journal.flush()
         return True
@@ -310,6 +322,7 @@ async def async_remove_entry(hass, entry):
     manager = Manager(hass, entry)
     await manager.store.async_remove()
     await manager.journal.store.async_remove()
+    await Monitor(manager).store.async_remove()
 
 @websocket_api.websocket_command({
     vol.Required("type"):"garden_lighting_manager/plan",

@@ -72,6 +72,7 @@ class GardenPanel extends HTMLElement {
       "log",
       "effects",
       "backup",
+      "energy",
     ].includes(section)
       ? section
       : "summary";
@@ -120,6 +121,7 @@ class GardenPanel extends HTMLElement {
     this.clockTimer = setInterval(() => this.tick(), 1000);
     this.timer = setInterval(() => {
       if(this.page==="lights") this.refreshLux();
+      if(this.page==="energy" && Date.now()-(this.energyRefresh||0)>30000)this.readEnergy?.();
       if (
         this.h &&
         !this.busy &&
@@ -163,7 +165,8 @@ class GardenPanel extends HTMLElement {
     }
     const inputs=(cfg.inputs||[]).filter(b=>b.effect?effects[b.effect]:
       b.axis==="light"?b.target===k:cfg[b.axis+"s"]?.[b.target]?.members.includes(k));
-    return {lights:l,profiles:l.enabled?cfg.profiles?.[l.profile]:null,effects,inputs,delivery:cfg.delivery};
+    const control={...l};delete control.meter;
+    return {lights:control,profiles:l.enabled?cfg.profiles?.[l.profile]:null,effects,inputs,delivery:cfg.delivery};
   }
   configWarnings(cfg) {
     const t=this.t.bind(this), warnings=new Set();
@@ -237,7 +240,8 @@ class GardenPanel extends HTMLElement {
     const t=this.t.bind(this);
     const {d,tools,body}=this.inspectDialog(t("Revisar cambios","Review changes"));
     const old=JSON.parse(this.savedConfig||"{}");
-    const labels={minimum:t("Mínimo","Minimum"),maximum:t("Máximo","Maximum"),manual:t("Intensidad manual","Manual brightness"),
+    const labels={energy:t("Energía","Energy"),meter:t("Medición","Meter"),power:t("Potencia","Power"),alerts:t("Alertas","Alerts"),
+      mute:t("Silenciar","Mute"),floor:t("Mínimo W","Minimum W"),seconds:t("Confirmación (s)","Confirmation (s)"),tolerance:t("Tolerancia","Tolerance"),minimum:t("Mínimo","Minimum"),maximum:t("Máximo","Maximum"),manual:t("Intensidad manual","Manual brightness"),
       contact:t("Sensor de contacto","Contact sensor"),bridge:t("Orden REST","REST command"),
       exclude_global:t("Excluir de acciones globales","Exclude from global actions"),lights:t("Luces","Lights"),profiles:t("Perfiles","Profiles"),inputs:t("Entradas","Inputs"),
       effects:t("Acciones","Actions"),rules:t("Escenas","Scenes"),variants:t("Programaciones","Schedules"),
@@ -2078,6 +2082,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       matrix: t("Asignaciones", "Assignments"),
       log: t("Diagnóstico", "Diagnostics"),
       effects: t("Acciones", "Actions"),
+      energy: t("Energía","Energy"),
       backup: t("Copias", "Backups"),
     };
     const home = this.page === "summary";
@@ -2209,6 +2214,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         matrix: "table-check",
         log: "pulse",
         effects: "lightning-bolt-outline",
+        energy:"flash-outline",
         backup: "backup-restore",
       };
       const nav = this.node(viewport, "nav");
@@ -2231,6 +2237,124 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       )
         el.open = previous;
     }
+  }
+  energyPage(main,cfg,friendly){
+    const t=this.t.bind(this),add=this.node.bind(this);
+    const settings=add(main,"section",null,"effect");
+    this.field(settings,{energy:!!cfg.energy},"energy",t("Registrar consumo","Track energy"),null,v=>{
+      cfg.energy=v;this.updateDraft();
+    });
+    add(settings,"p",t("Lecturas cada 30 s. Guarda los ajustes para aplicarlos. Las alertas nunca envían órdenes.",
+      "Readings every 30 s. Save to apply. Alerts never send commands."));
+    const controls=add(settings,"details");
+    add(controls,"summary",t("Sensores y alertas por luz","Sensors and alerts by light"));
+    const names={all:t("Instalación","Installation")};
+    const options=(units,id)=>{
+      const list={"":t("Automático","Automatic"),none:t("Ninguno","None")};
+      for(const [k,s] of Object.entries(this.h.states)){
+        if(k.startsWith("sensor.")&&units.includes(s.attributes?.unit_of_measurement)&&!s.attributes.glm_energy_entry)
+          list[k]=friendly(k)+" · "+k;
+      }
+      if(id&&!list[id])list[id]=id+" (?)";
+      return list;
+    };
+    for(const [id,l] of Object.entries(cfg.lights)){
+      names[id]=friendly(id);
+      const box=add(controls,"details",null,"block");
+      add(box,"summary",names[id]);
+      const row=add(box,"div",null,"filters");
+      const m={power:"",energy:"",alerts:false,mute:false,floor:0.1,tolerance:35,seconds:120,...l.meter};
+      const edit=(key,label,opts)=>{
+        const field=this.field(row,m,key,label,opts,()=>{l.meter={...m};this.updateDraft()});
+        return field;
+      };
+      edit("power",t("Potencia","Power"),options(["W","kW"],m.power));
+      edit("energy",t("Contador acumulado","Cumulative meter"),options(["Wh","kWh"],m.energy));
+      edit("alerts",t("Detectar anomalías","Detect anomalies"));
+      edit("mute",t("Silenciar","Mute"));
+      Object.assign(edit("floor",t("Mínimo encendida (W)","Minimum when on (W)")),{min:0,max:100000,step:"any"});
+      Object.assign(edit("tolerance",t("Tolerancia (%)","Tolerance (%)")),{min:1,max:500});
+      Object.assign(edit("seconds",t("Confirmación (s)","Confirmation (s)")),{min:30,max:86400});
+    }
+    for(const [axis,label] of [["zones",t("Zona","Zone")],["groups",t("Grupo","Group")],["profiles",t("Perfil","Profile")]])
+      for(const [id,obj] of Object.entries(cfg[axis]||{}))names[axis+"/"+id]=label+" · "+obj.name;
+    const filters=add(main,"div",null,"filters"),period=add(filters,"select");
+    period.setAttribute("aria-label",t("Periodo","Period"));
+    for(const [key,label] of Object.entries({day:t("Hoy","Today"),week:t("Semana","Week"),month:t("Mes","Month"),year:t("Año","Year")}))
+      period.add(new Option(label,key));
+    const display=add(main,"section",null,"energy-data");
+    const fmt=(n,d=3)=>n==null?"—":n.toLocaleString(this.h.language,{maximumFractionDigits:d});
+    const states={normal:"Normal",disabled:t("Avisos desactivados","Alerts disabled"),offline:t("Luz sin comunicación","Light offline"),
+      missing:t("Sin lectura","No reading"),shared:t("Medidor compartido","Shared meter"),transition:t("Transición","Transition"),
+      pending:t("Por confirmar","Pending"),off:t("Apagada","Off"),learning:t("Aprendiendo","Learning"),
+      low:t("Consumo bajo","Low consumption"),deviation:t("Desviación","Deviation")};
+    const evidence=v=>[names[v.key]||v.key,states[v.reason],fmt(v.level)+" %",fmt(v.w)+" W",
+      v.expected!=null?t("Referencia ","Reference ")+fmt(v.expected)+" W":"",v.muted?t("Silenciada","Muted"):""].filter(Boolean).join(" · ");
+    let seq=0, csv=[];
+    const render=async()=>{
+      const n=++seq;this.energyRefresh=Date.now();
+      try{
+        const r=await this.h.callWS({type:"garden_lighting_manager/control",entry:this.entry,op:"energy",key:period.value});
+        if(n!==seq)return;
+        if(r.error)throw Error(t("Medición no disponible","Metering unavailable"));
+        const opened=display.querySelector("details")?.open;
+        display.replaceChildren();
+        const partial=Object.values(r.live).some(v=>v.w==null);
+        add(display,"h2",fmt(r.watts,2)+" W"+(partial?t(" · Parcial"," · Partial"):""));
+        const labels=[t("Ámbito","Scope"),t("Desde","From"),t("Medidos (kWh)","Measured (kWh)"),t("Estimados (kWh)","Estimated (kWh)"),t("Horas encendida","Hours on"),t("Cobertura","Coverage")];
+        csv=[labels];
+        add(display,"p",t("Periodo actual hasta ahora y periodo anterior completo. Las horas suman el tiempo encendido de cada luz.",
+          "Current period to date and previous full period. Hours sum each light’s on-time."));
+        const wrap=add(display,"div");wrap.style.overflowX="auto";
+        const table=add(wrap,"table"),head=add(table,"tr");
+        for(const label of labels)add(head,"th",label);
+        for(const id of new Set([...Object.keys(names),...Object.keys(r.current),...Object.keys(r.previous)])){
+          for(const [data,date] of [[r.current,r.start],[r.previous,r.prior]]){
+            const v=data[id];
+            if(!v&&data===r.previous)continue;
+            const values=[names[id]||id,date,v?.measuredTime?v.measured:null,v?.estimatedTime?v.estimated:null,
+              v&&v.unknown<v.possible?v.hours:null,!v?t("Sin datos","No data"):v.partial?t("Parcial","Partial"):t("Completa","Complete")];
+            csv.push(values);
+            const tr=add(table,"tr");
+            if(data===r.previous)tr.className="muted";
+            for(const value of values)add(tr,"td",typeof value==="string"?value:fmt(value,5));
+          }
+        }
+        add(display,"h3",t("Evolución diaria · kWh","Daily trend · kWh"));
+        const days=Object.entries(r.trend);
+        const max=Math.max(.000001,...days.map(([,v])=>v.measured+v.estimated));
+        const graph=add(display,"div");graph.style.cssText="max-height:17em;overflow:auto";
+        for(const [d,v] of days.reverse()){
+          const line=add(graph,"div",null,"filters");
+          add(line,"span",d);
+          if(!v.valid){add(line,"span","—");continue}
+          const bar=add(line,"progress");
+          bar.max=max;bar.value=v.measured+v.estimated;bar.style.accentColor="var(--primary-color)";
+          bar.setAttribute("aria-label",d);
+          add(line,"span",fmt(bar.value,5)+(v.estimatedTime?" ≈":"")+(v.partial?" *":""));
+        }
+        add(display,"small",t("≈ incluye estimación · * cobertura parcial","≈ includes estimate · * partial coverage"));
+        add(display,"h3",t("Lecturas y diagnóstico","Readings and diagnostics"));
+        for(const [key,v] of Object.entries(r.live)){
+          const item=add(display,"p",(v.alarm?"⚠ ":"")+evidence({...v,key}));
+          add(item,"br");add(item,"small",[v.power,v.energy].filter(Boolean).join(" · ")||"—");
+        }
+        const history=add(display,"details");history.open=!!opened;
+        add(history,"summary",t("Historial de anomalías","Anomaly history")+" ("+r.events.length+")");
+        for(const v of r.events)add(history,"p",new Date(v.at*1000).toLocaleString(this.h.language,{timeZone:this.h.config?.time_zone})+" · "+evidence(v));
+      }catch(err){if(seq===n){csv=[];display.textContent=err.message||String(err)}}
+    };
+    this.button(filters,t("Actualizar","Refresh"),render);
+    this.button(filters,"CSV",()=>{
+      if(!csv.length)return;
+      const escape=v=>'"'+String(v??"").replace(/^([\s]*[=+@-])/,"'$1").replaceAll('"','""')+'"';
+      const url=URL.createObjectURL(new Blob(["\ufeff"+csv.map(row=>row.map(escape).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"}));
+      const link=document.createElement("a");link.href=url;link.download="glm-"+period.value+".csv";link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    });
+    this.readEnergy=render;
+    period.onchange=render;
+    render();
   }
   drawContent(main, header) {
     const t = this.t.bind(this),
@@ -5175,6 +5299,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       }
       this.refreshActionButtons();
     }
+    if(this.page==="energy")this.energyPage(main,cfg,friendly);
     if (this.page === "backup") {
       const restore=this.card(main,t("Configuración anterior","Previous settings"));
       this.node(restore,"p",t("Se guarda una versión. Al recuperarla se desactivan los permisos de control real en el borrador.","One previous version is kept. Control permissions are disabled in the restored draft."));

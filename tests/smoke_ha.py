@@ -104,9 +104,27 @@ async def smoke(folder):
         assert len(public) == 2, public
         assert any("light.preview" in a.get("lights", {}) for a in public)
         assert any(a.get("scenes") and "overrides" in a["scenes"][0] for a in public)
+        # Exercise the real HA registry, storage, state classes and admin endpoint.
+        draft = json.loads(json.dumps(manager.cfg))
+        draft["energy"] = True
+        draft["lights"]["light.preview"]["meter"] = {"power":"sensor.test_glm_w","alerts":True}
+        hass.states.async_set("sensor.test_glm_w","12",{"unit_of_measurement":"W"})
+        await manager.run("save",manager.data["revision"],draft)
+        from datetime import timedelta
+        now = dt_util.now()
+        manager.energy.update(now-timedelta(seconds=30))
+        manager.energy.update(now)
+        await hass.async_block_till_done()
+        await unwrap(ws)(hass,conn,dict(msg,op="energy",key="day"))
+        assert replies[-1]["watts"] == 12, replies[-1]
+        assert manager.energy.ledger.data["total"] > 0
+        assert any(s.attributes.get("glm_energy_entry")==entry.entry_id and
+                   s.attributes.get("state_class")=="total_increasing" for s in hass.states.async_all("sensor"))
+        assert any("reason" in s.attributes and "alarm" in s.attributes for s in hass.states.async_all("binary_sensor"))
         assert await hass.config_entries.async_unload(entry.entry_id)
         assert await hass.config_entries.async_setup(entry.entry_id)
         reloaded = hass.data[DOMAIN][entry.entry_id]
+        assert reloaded.energy.ledger.data["total"] > 0
         assert any(row.get("binding") == "demo" for row in reloaded.journal.rows)
         assert reloaded.data["previous"]["revision"] < reloaded.data["revision"]
         assert await hass.config_entries.async_unload(entry.entry_id)

@@ -84,10 +84,11 @@ def validate(cfg):
     """Reject malformed imports before any change to the running configuration."""
     check(
         isinstance(cfg, dict)
-        and set(cfg) - {"zones", "groups", "journal", "delivery", "external_states", "inputs"}
+        and set(cfg) - {"energy", "zones", "groups", "journal", "delivery", "external_states", "inputs"}
         == {"lights", "profiles", "effects"},
         "collections",
     )
+    check(type(cfg.get("energy",False)) is bool, "energy")
     journal = cfg.get("journal", {})
     check(isinstance(journal, dict) and set(journal) <= {"days", "limit"}, "journal")
     for field, default, high in (("days", 14, 90), ("limit", 500, 3000)):
@@ -157,6 +158,14 @@ def validate(cfg):
     contacts = set()
     bridges = set()
     for key, l in cfg["lights"].items():
+        meter = l.get("meter", {})
+        check(isinstance(meter, dict) and set(meter) <= {"power","energy","alerts","mute","tolerance","seconds","floor"}, "meter")
+        for field in ("power","energy"):
+            ident = meter.get(field, "")
+            check(isinstance(ident,str) and (ident in ("","none") or re.fullmatch(r"sensor\.[a-z0-9_]+",ident)), "meter")
+        check(all(type(meter.get(f,False)) is bool for f in ("alerts","mute")), "meter")
+        check(number(meter.get("floor",.1),0,100000) and number(meter.get("tolerance",35),1,500)
+              and number(meter.get("seconds",120),30,86400), "meter")
         check(type(l.get("exclude_global", False)) is bool, "exclude_global")
         check(l["profile"] == "" or l["profile"] in cfg["profiles"], "profile")
         check(

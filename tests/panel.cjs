@@ -187,7 +187,7 @@ async function test() {
   assert.equal(title.textContent, "Garden Lighting Manager");
   const nav = root.querySelector("nav");
   assert.equal(app.page, "summary");
-  assert.equal(nav.querySelectorAll("ha-icon").length, 7);
+  assert.equal(nav.querySelectorAll("ha-icon").length, 8);
   assert(root.querySelector("footer").hidden);
   assert.equal(nav.firstElementChild.textContent, "Luces");
   assert(!nav.textContent.includes("Estado"));
@@ -729,6 +729,18 @@ async function test() {
     assert.equal(saved, null);
     assert.match(setup.root.querySelector("output").textContent, /light.new/);
   }
+  const energy=win.document.createElement("glm-panel");
+  energy.data=structuredClone(sample);
+  energy.savedConfig=JSON.stringify(energy.data.cfg);
+  energy.page="energy";
+  energy.h={language:"es",states:{},callWS:async()=>({current:{all:{estimated:.002,estimatedTime:60,hours:.01,possible:60,unknown:0,partial:true}},
+    previous:{},trend:{},live:{},events:[],watts:12,start:"2026-01-01",prior:"2025-12-31"})};
+  energy.draw();
+  await wait();
+  assert.match(energy.root.textContent,/12 W.*0,002.*Parcial/);
+  const enable=energy.root.querySelector("input[data-field=energy]");
+  enable.checked=true;enable.oninput();
+  assert(energy.data.cfg.energy&&energy.dirty);
   const previousStates = monitor.h.states;
   for (const width of [360, 1280]) {
     monitor.style.width = width + "px";
@@ -1229,6 +1241,11 @@ async function test() {
       win.document.body.append(el);
       return el;
     }
+    h.states["sensor.glm_meter"]={state:"0.5",attributes:{glm_energy_entry:"garden",
+      summary:{watts:12,alerts:1,today:{valid:30,measured:0.5,estimated:0,measuredTime:30,partial:true}}}};
+    const meterCard=mount("energy");
+    assert.match(meterCard.shadowRoot.textContent,/12 W.*0,5 kWh.*Parcial.*Alertas · 1/);
+    meterCard.remove();
     const summary = mount("summary"),
       next = mount("next-change"),
       diag = mount("diagnostics", { hide_ok: true }),

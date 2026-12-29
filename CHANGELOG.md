@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.0-beta.5
+
+Optional energy monitoring, shared-source accounting, period comparisons, daily charts, CSV, Lovelace energy card, cumulative kWh sensor and per-light consumption alerts with learned brightness references (#37, #38). [Setup and test guide](docs/beta5-020.md).
+
 ## 0.20.0-beta.4 (development)
 
 Individual live authorization with a revalidated preview, global action exclusions, grouped change review, theme-aware menus and bounded service calls (#39, #41, #42). [Test guide](docs/beta4-020.md).
