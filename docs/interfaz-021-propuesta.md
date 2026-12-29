@@ -105,3 +105,17 @@ Reutilizar tarjetas existentes, mantener compatibilidad y contemplar datos ausen
 7. Catálogo Lovelace y documentación.
 
 Cada entrega debe incluir pruebas de regresión, permisos, temas y tamaños de pantalla. Validar los recorridos básicos y avanzados y la conservación de configuraciones existentes. La RC1 permanece independiente de este borrador.
+
+## Fase 1 · Base de navegación implementada
+
+En `feature/0.21.0`, la navegación agrupa las páginas existentes en Inicio, Iluminación, Programación, Control, Estadísticas y Diagnóstico. Configuración da acceso a copias y ajustes. Las asociaciones de entradas siguen editándose en Luces y se abren también desde Control. Las asignaciones se muestran en Más opciones en la vista básica.
+
+El nivel básico, intermedio o avanzado se guarda en el navegador cuando el almacenamiento está disponible. Ajusta la ayuda contextual y la presentación de las asignaciones. Los asistentes y el editor gráfico de escenas se abordarán en sus fases correspondientes. Cambiar de nivel conserva la configuración y los permisos.
+
+### Validación
+
+- Comprobar navegación y foco con teclado, móvil y escritorio, y temas claro y oscuro.
+- Verificar que se puede abrir cada página existente, incluidas las entradas físicas y las asignaciones desde la vista básica.
+- Cambiar el nivel, recargar y comprobar la preferencia. Con almacenamiento bloqueado se utiliza la vista básica.
+- Editar un borrador, navegar y comprobar Guardar y Descartar. Revisar la confirmación de permisos antes de cualquier control real.
+- Las pruebas DOM de `tests/panel.cjs` cubren navegación, nivel, persistencia y acceso a entradas y asignaciones. La validación visual en Home Assistant queda pendiente.

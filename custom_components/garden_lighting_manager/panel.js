@@ -79,6 +79,11 @@ class GardenPanel extends HTMLElement {
     this.drafts = new WeakSet();
     this.busy = false;
     this.dirty = false;
+    this.uiLevel = "basic";
+    try {
+      const level = localStorage.getItem("glm-panel-ui-level");
+      if (["basic", "intermediate", "advanced"].includes(level)) this.uiLevel = level;
+    } catch { /* Storage may be disabled in an embedded browser. */ }
   }
   set narrow(value) {
     this.toggleAttribute("narrow", Boolean(value));
@@ -1012,7 +1017,7 @@ class GardenPanel extends HTMLElement {
     line.append(text);
   }
   card(parent, title) {
-    const box = this.node(parent, "section");
+    const box = this.node(parent, "section", null, "glm-card");
     this.node(box, "h3", title);
     return box;
   }
@@ -1825,7 +1830,111 @@ class GardenPanel extends HTMLElement {
     restore?.focus({ preventScroll: true });
     viewport.scrollTop = top;
   }
+  navigationGroups() {
+    const t = this.t.bind(this);
+    return [
+      { id: "home", page: "summary", icon: "home-outline", label: t("Inicio", "Home"),
+        pages: [["summary", t("Inicio", "Home")]],
+        hints: [t("Consulta la escena vigente y las luces.", "Check the current scene and lights."),
+          t("Revisa acciones rápidas y próximos cambios.", "Review quick actions and upcoming changes."),
+          t("Consulta el estado del motor y el origen de cada decisión.", "Inspect engine state and decision sources.")] },
+      { id: "lighting", page: "lights", icon: "lightbulb-group-outline", label: t("Iluminación", "Lighting"),
+        pages: [["lights", t("Luces", "Lights")], ["collections", t("Zonas y grupos", "Zones and groups")],
+          ["matrix", t("Asignaciones", "Assignments")]],
+        hints: [t("Añade luces y asígnales un perfil.", "Add lights and assign a profile."),
+          t("Organiza luces por zonas y grupos.", "Organize lights into zones and groups."),
+          t("Usa la matriz para revisar asignaciones individuales.", "Use the matrix to review individual assignments.")] },
+      { id: "programming", page: "profiles", icon: "calendar-clock-outline", label: t("Programación", "Scheduling"),
+        pages: [["profiles", t("Perfiles y escenas", "Profiles and scenes")]],
+        hints: [t("Define las escenas y sus horarios.", "Define scenes and their times."),
+          t("Configura variantes para distintos días.", "Configure variants for different days."),
+          t("Revisa las condiciones combinadas y prioridades de calendario.", "Review combined conditions and calendar priorities.")] },
+      { id: "control", page: "effects", icon: "tune", label: t("Control", "Control"),
+        pages: [["effects", t("Acciones", "Actions")], ["inputs", t("Pulsadores y entradas", "Buttons and inputs")]],
+        hints: [t("Crea una acción y elige sus luces.", "Create an action and choose its lights."),
+          t("Asocia pulsaciones a acciones y destinos.", "Bind gestures to actions and targets."),
+          t("Revisa prioridades, duración y condiciones de entrada.", "Review priorities, duration and input conditions.")] },
+      { id: "statistics", page: "energy", icon: "chart-bar", label: t("Estadísticas", "Statistics"),
+        pages: [["energy", t("Energía", "Energy")]],
+        hints: [t("Consulta el consumo registrado.", "Check recorded energy use."),
+          t("Compara periodos y conjuntos de luces.", "Compare periods and light collections."),
+          t("Revisa cobertura, fuentes y anomalías.", "Review coverage, sources and anomalies.")] },
+      { id: "diagnostics", page: "log", icon: "heart-pulse", label: t("Diagnóstico", "Diagnostics"),
+        pages: [["log", t("Diagnóstico e historial", "Diagnostics and history")]],
+        hints: [t("Comprueba los avisos y su causa.", "Check warnings and their causes."),
+          t("Consulta por qué cambió una luz.", "Check why a light changed."),
+          t("Inspecciona autoridad, entrega e historial de decisiones.", "Inspect authority, delivery and decision history.")] },
+      { id: "settings", page: "backup", icon: "cog-outline", label: t("Configuración", "Settings"),
+        pages: [["backup", t("Copias y ajustes", "Backups and settings")]],
+        hints: [t("Guarda una copia antes de cambiar la configuración.", "Save a backup before changing settings."),
+          t("Revisa los ajustes generales de la instalación.", "Review installation settings."),
+          t("Comprueba la recuperación antes de restaurar una copia.", "Check recovery before restoring a backup.")] },
+    ];
+  }
+  navigationGroup(groups) {
+    if (this.page === "lights" && this.navArea === "inputs")
+      return groups.find(group => group.id === "control");
+    return groups.find(group => group.pages.some(([page]) => page === this.page)) || groups[0];
+  }
+  renderNavigation(viewport, go) {
+    const t = this.t.bind(this), groups = this.navigationGroups();
+    const current = this.navigationGroup(groups);
+    const shell = this.node(viewport, "div", null, "glm-shell");
+    viewport.prepend(shell);
+    const nav = this.node(shell, "nav", null, "glm-navigation");
+    nav.setAttribute("aria-label", t("Navegación de GLM", "GLM navigation"));
+    for (const group of groups) {
+      const button = this.button(nav, null, () => go(group.page));
+      button.type = "button";
+      const icon = this.node(button, "ha-icon");
+      icon.setAttribute("icon", "mdi:" + group.icon);
+      icon.setAttribute("aria-hidden", "true");
+      this.node(button, "span", group.label);
+      if (group.id === current.id) button.setAttribute("aria-current", "page");
+    }
+    const sub = this.node(shell, "div", null, "glm-navigation-tools");
+    if (current.pages.length > 1) {
+      const pages = this.node(sub, "nav", null, "glm-subnav");
+      pages.setAttribute("aria-label", current.label);
+      for (const [page, label] of current.pages) {
+        let parent = pages;
+        if (page === "matrix") {
+          parent = this.node(pages, "details", null, "glm-extra");
+          this.node(parent, "summary", t("Más opciones", "More options"));
+          parent.open = this.uiLevel !== "basic" || this.page === page;
+        }
+        const button = this.button(parent, label, () => go(page === "inputs" ? "lights" : page,
+          page === "inputs" ? "inputs" : undefined));
+        button.type = "button";
+        if ((page === "inputs" && this.navArea === "inputs") ||
+            (page === this.page && this.navArea !== "inputs"))
+          button.setAttribute("aria-current", "page");
+      }
+    }
+    const view = this.node(sub, "label", t("Nivel de vista", "View level"), "glm-view");
+    const select = this.node(view, "select");
+    const levels = [
+      ["basic", t("Básico", "Basic")], ["intermediate", t("Intermedio", "Intermediate")],
+      ["advanced", t("Avanzado", "Advanced")],
+    ];
+    for (const [value, label] of levels) select.add(new Option(label, value));
+    select.value = this.uiLevel;
+    const hint = this.node(sub, "p", null, "glm-hint");
+    const update = () => {
+      this.setAttribute("data-ui-level", this.uiLevel);
+      hint.textContent = current.hints[["basic", "intermediate", "advanced"].indexOf(this.uiLevel)];
+    };
+    select.onchange = () => {
+      this.uiLevel = select.value;
+      try { localStorage.setItem("glm-panel-ui-level", this.uiLevel); } catch { /* optional */ }
+      const extra = sub.querySelector(".glm-extra");
+      if (extra) extra.open = this.uiLevel !== "basic" || this.page === "matrix";
+      update();
+    };
+    update();
+  }
   draw() {
+    if (this.page !== "lights" && this.navArea === "inputs") this.navArea = undefined;
     this.stopDetection?.();
     const t = this.t.bind(this),
       data = this.data,
@@ -2075,7 +2184,32 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
 .filters{gap:6px}
 .filters input{flex-basis:100%}
 }
-.block{padding:4px 12px;border-radius:12px;background:var(--glm-soft)}
+ .block{padding:4px 12px;border-radius:12px;background:var(--glm-soft)}
+ :host{--glm-radius:12px;--glm-space:8px;--glm-focus:var(--primary-color,Highlight)}
+.glm-card{border-color:var(--glm-line);background:var(--glm-card)}
+.glm-shell{width:100%;max-width:1160px;margin:0 auto;padding:12px 16px 0}
+.glm-shell .glm-navigation{display:flex;flex-wrap:nowrap;justify-content:flex-start;gap:6px;max-width:none;padding:0 0 6px;overflow-x:auto;scrollbar-width:thin}
+.glm-shell .glm-navigation button{flex:1 0 auto;flex-direction:row;gap:8px;min-height:44px;max-width:none;padding:8px 12px;border-radius:12px;font-size:14px;white-space:nowrap}
+.glm-shell .glm-navigation ha-icon{--mdc-icon-size:20px;flex:none}
+.glm-shell button[aria-current=page]{background:var(--glm-soft);border-color:var(--glm-primary);color:var(--primary-text-color)}
+.glm-navigation-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.glm-shell .glm-subnav{width:auto;max-width:none;padding:0;gap:6px;justify-content:flex-start;margin:0;flex-wrap:wrap}
+.glm-shell .glm-subnav button{flex:0 1 auto;min-height:40px;max-width:none;padding:7px 12px;border-radius:10px;font-size:14px}
+ .glm-extra{margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.glm-extra:not([open])>button{display:none}
+.glm-extra summary{min-height:40px;padding:8px 10px;border:1px solid var(--glm-line);border-radius:10px;font-size:14px}
+.glm-shell .glm-view{margin:0 0 0 auto;display:flex;flex-direction:row;align-items:center;gap:8px;color:var(--glm-muted);font-size:13px}
+.glm-view select{min-height:40px;width:auto;font-size:14px}
+.glm-hint{flex:1 0 100%;margin:2px 0 0;color:var(--glm-muted);font-size:13px}
+.glm-shell button:focus-visible,.glm-shell select:focus-visible{outline:2px solid var(--glm-primary);outline-offset:-2px}
+#glm-inputs{scroll-margin-top:12px}
+@container(max-width:650px){
+  .glm-shell{padding:8px 10px 0}
+  .glm-shell .glm-navigation{gap:6px}
+  .glm-shell .glm-navigation button{font-size:13px;min-height:44px;padding:8px 10px}
+  .glm-shell .glm-subnav button{font-size:13px;min-height:40px;padding:6px 9px}
+}
+@media(prefers-reduced-motion:reduce){.glm-shell *{transition:none!important;scroll-behavior:auto!important}}
     `,
     );
     const main = this.node(this.root, "main");
@@ -2093,19 +2227,21 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       backup: t("Copias", "Backups"),
     };
     const home = this.page === "summary";
-    const go = (page) => {
-      if (page === this.page) {
-        this.draw();
-        return;
-      }
-      if (home) this.overviewScroll = viewport.scrollTop;
+    const go = (page, area) => {
+      if (home && page !== "summary") this.overviewScroll = viewport.scrollTop;
       if (home) this.showAllActions = false;
+      this.navArea = area;
       this.page = page;
       this.draw();
-      if (page === "summary")
-        this.root.querySelector(".viewport").scrollTop =
-          this.overviewScroll ?? 0;
-      this.root.querySelector("header h2").focus({ preventScroll: true });
+      const nextViewport = this.root.querySelector(".viewport");
+      if (area === "inputs") {
+        const target = this.root.querySelector("#glm-inputs");
+        target?.scrollIntoView?.({ block: "start" });
+        target?.querySelector("h3")?.focus({ preventScroll: true });
+      } else {
+        if (page === "summary") nextViewport.scrollTop = this.overviewScroll ?? 0;
+        this.root.querySelector("header h2").focus({ preventScroll: true });
+      }
     };
     const icon = (slot, cls, label, path, click) => {
       const el = this.node(titleBar, "ha-icon-button", null, cls);
@@ -2150,7 +2286,12 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
     );
     heading.slot = "title";
     heading.tabIndex = -1;
-    if (cfg && home) {
+    if (cfg) {
+      icon(
+        "actionItems", "settings-button", t("Configuración", "Settings"),
+        "M19.43 12.98c.04-.32.07-.64.07-.98s-.03-.66-.08-.98l2.11-1.65-2-3.46-2.49 1c-.52-.4-1.09-.73-1.69-.98L15 3h-6l-.35 2.93c-.6.25-1.17.58-1.69.98l-2.49-1-2 3.46 2.11 1.65c-.05.32-.08.65-.08.98s.03.66.08.98l-2.11 1.65 2 3.46 2.49-1c.52.4 1.09.73 1.69.98L9 21h6l.35-2.93c.6-.25 1.17-.58 1.69-.98l2.49 1 2-3.46-2.1-1.65ZM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z",
+        () => go("backup"),
+      );
       const label = t("Más opciones", "More options");
       const more = icon(
         "actionItems",
@@ -2171,12 +2312,14 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           dialog.onclick = (ev) => {
             if (ev.target === dialog) dialog.close();
           };
-          for (const [page, name] of Object.entries(sections)) {
-            const item = this.button(dialog, name, () => {
+          const groups = this.navigationGroups();
+          const current = this.navigationGroup(groups);
+          for (const group of groups) {
+            const item = this.button(dialog, group.label, () => {
               dialog.close();
-              if (page !== this.page) go(page);
+              go(group.page);
             });
-            if (page === this.page) item.setAttribute("aria-current", "page");
+            if (group.id === current.id) item.setAttribute("aria-current", "page");
           }
           more.setAttribute("aria-expanded", "true");
           dialog.showModal();
@@ -2213,28 +2356,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           this.request();
         },
       );
-    if (home) {
-      const icons = {
-        lights: "lightbulb-outline",
-        collections: "select-group",
-        profiles: "calendar-clock-outline",
-        matrix: "table-check",
-        log: "pulse",
-        effects: "lightning-bolt-outline",
-        energy:"flash-outline",
-        backup: "backup-restore",
-      };
-      const nav = this.node(viewport, "nav");
-      nav.setAttribute("aria-label", t("Secciones", "Sections"));
-      viewport.prepend(nav);
-      for (const [id, label] of Object.entries(sections)) {
-        const button = this.button(nav, null, () => go(id));
-        const icon = this.node(button, "ha-icon");
-        icon.setAttribute("icon", "mdi:" + icons[id]);
-        icon.setAttribute("aria-hidden", "true");
-        this.node(button, "span", label);
-      }
-    }
+    this.renderNavigation(viewport, go);
     this.drawContent(content, header);
     for (const el of this.root.querySelectorAll(".schedule details")) {
       const previous = disclosures.get(el.glmOwner)?.get(el.className);
@@ -3954,6 +4076,8 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       };
       renderAliases();
       const inputCard = this.card(main, t("Pulsadores e interruptores", "Buttons and switches"));
+      inputCard.id = "glm-inputs";
+      inputCard.querySelector("h3")?.setAttribute("tabindex", "-1");
       this.node(inputCard,"p",t(
         "Cada gesto ejecuta una sola orden en modo Control. Usa Seguir estado si el interruptor ya actúa sobre la salida. Para eventos del bus utiliza una automatización con run_input.",
         "Each gesture runs one command in Control mode. Follow state if the switch already operates the output. For bus events use an automation with run_input."));

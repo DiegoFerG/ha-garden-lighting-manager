@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const { JSDOM } = require("jsdom");
-const win = new JSDOM("<body></body>", { runScripts: "outside-only" }).window;
+const win = new JSDOM("<body></body>", { runScripts: "outside-only", url: "https://homeassistant.local/garden-lighting" }).window;
 win.structuredClone = structuredClone;
 win.confirm = () => true;
 win.eval(
@@ -81,10 +81,25 @@ win.setInterval = (callback, ms) => {
 win.document.body.append(app);
 const root = app.root;
 const click = (text) => {
-  const btn = [...root.querySelectorAll("button")].find(
+  let btn = [...root.querySelectorAll("button")].find(
     (b) => b.textContent === text,
   );
+  if (!btn) {
+    const parent = { Luces: "Iluminación", "Zonas y grupos": "Iluminación",
+      Asignaciones: "Iluminación", Perfiles: "Programación", Acciones: "Control",
+      Copias: "Configuración" }[text];
+    if (parent) {
+      const group = [...root.querySelectorAll(".glm-navigation button")].find(b => b.textContent === parent);
+      assert(group, parent);
+      group.click();
+      if ((text === "Perfiles" && app.page === "profiles") ||
+          (text === "Copias" && app.page === "backup")) return;
+      btn = [...root.querySelectorAll("button")].find(b => b.textContent === text);
+    }
+  }
   assert(btn, text);
+  const disclosure = btn.closest("details");
+  if (disclosure) disclosure.open = true;
   btn.click();
 };
 const wait = () => new Promise((resolve) => setImmediate(resolve));
@@ -187,10 +202,11 @@ async function test() {
   assert.equal(title.textContent, "Garden Lighting Manager");
   const nav = root.querySelector("nav");
   assert.equal(app.page, "summary");
-  assert.equal(nav.querySelectorAll("ha-icon").length, 8);
+  assert.equal(nav.querySelectorAll("ha-icon").length, 7);
   assert(root.querySelector("footer").hidden);
-  assert.equal(nav.firstElementChild.textContent, "Luces");
-  assert(!nav.textContent.includes("Estado"));
+  assert.equal(nav.firstElementChild.textContent, "Inicio");
+  assert.equal(nav.querySelector("[aria-current=page]").textContent, "Inicio");
+  assert.equal(root.querySelector(".glm-view select").value, "basic");
   const more = root.querySelector(".more-button");
   win.HTMLDialogElement.prototype.showModal = function () {};
   more.click();
@@ -268,7 +284,8 @@ async function test() {
   assert.equal(viewport().scrollTop, 0);
   assert.equal(root.querySelector("header h2").textContent, "Diagnóstico");
   assert(!root.querySelector(".sidebar-toggle"));
-  assert(!root.querySelector("nav, .more-button"));
+  assert(root.querySelector(".more-button"));
+  assert.equal(root.querySelector(".glm-navigation [aria-current=page]").textContent, "Diagnóstico");
   assert(root.querySelector("footer").hidden);
   root.querySelector(".back-button").click();
   assert.equal(app.page, "summary");
@@ -522,7 +539,7 @@ async function test() {
   }
   click("Piscina");
   click("Grupo 2");
-  const profileSelect = root.querySelector("select");
+  const profileSelect = root.querySelector(".page-content select");
   profileSelect.value = "demo";
   profileSelect.dispatchEvent(new win.Event("input"));
   click("Aplicar perfil");
@@ -1462,6 +1479,36 @@ async function test() {
 
     summary.remove();
   }
+  // Navigation retains the active page and draft when the view level changes.
+  const level = root.querySelector(".glm-view select");
+  level.value = "advanced";
+  level.onchange();
+  assert.equal(app.uiLevel, "advanced");
+  assert.equal(app.getAttribute("data-ui-level"), "advanced");
+  assert.equal(win.localStorage.getItem("glm-panel-ui-level"), "advanced");
+  const restored = win.document.createElement("glm-panel");
+  assert.equal(restored.uiLevel, "advanced");
+  click("Iluminación");
+  assert(root.querySelector(".glm-extra").open);
+  const basic = root.querySelector(".glm-view select");
+  basic.value = "basic";
+  basic.onchange();
+  assert(!root.querySelector(".glm-extra").open);
+  click("Asignaciones");
+  assert.equal(app.page, "matrix");
+  assert(root.querySelector(".glm-extra").open);
+  click("Control");
+  assert.equal(app.page, "effects");
+  const inputTab = [...root.querySelectorAll(".glm-subnav button")].find(b => b.textContent === "Pulsadores y entradas");
+  assert(inputTab);
+  inputTab.click();
+  assert.equal(app.page, "lights");
+  assert(root.querySelector("#glm-inputs"));
+  assert.equal(root.querySelector(".glm-navigation [aria-current=page]").textContent, "Control");
+  click("Iluminación");
+  assert.equal(root.querySelector(".glm-navigation [aria-current=page]").textContent, "Iluminación");
+  assert.equal(root.querySelector(".glm-subnav [aria-current=page]").textContent, "Luces");
+  click("Inicio");
   win.close();
   console.log("Panel DOM checks passed");
 }
