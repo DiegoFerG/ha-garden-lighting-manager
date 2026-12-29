@@ -1,4 +1,4 @@
-# Acciones de GLM 0.4
+# Acciones de GLM
 
 En **Acciones → + Nueva acción**, selecciona el comportamiento. Configura la participación de las luces antes de guardar. La prioridad solo resuelve conflictos entre acciones que compiten por una misma luz, después de aplicar los bloqueos.
 
@@ -26,3 +26,35 @@ Y requiere todas las condiciones, O al menos una y NO ninguna. Un dato desconoci
 ## Compatibilidad
 
 Los antiguos tipos Llegada y Especial se interpretan como Temporal y Ambiente respectivamente, sin cambiar las claves de acciones ni las entidades. Una antigua Llegada con cancelación al abandonar el estado conserva esa excepción hasta desmarcarla. Exporta una copia desde Copias antes de actualizar si necesitas regresar a una versión anterior.
+
+## Entradas físicas y manuales
+
+En **Luces → Pulsadores e interruptores**, pulsa **＋ Asociación** y elige una fuente.
+
+- Para un pulsador, consulta en Herramientas de desarrollador → Estados el atributo `event_type` de la entidad `event.*` o el estado exacto de `sensor.*`. Crea una asociación por gesto. GLM necesita que la fuente distinga los gestos. Un sensor que repite el mismo valor sin cambiar de estado requiere una automatización.
+- Para un interruptor o detector, elige un flanco, cualquier cambio o una posición mantenida. Si el dispositivo ya conmuta localmente y la entidad refleja su salida, usa **Seguir estado**. Para una entrada desacoplada puedes usar **Conmutar luz**.
+- Para eventos del bus de HA, elige **Automatización HA**. Guarda y usa los dos identificadores del editor en la acción de la automatización. Evita asociar dos veces el mismo evento. No uses como disparador una salida controlada por la propia regla.
+
+```yaml
+action: garden_lighting_manager.run_input
+data:
+  entry_id: "sustituir_por_la_instalacion"
+  input_id: "sustituir_por_la_asociacion"
+```
+
+Elige luz, zona o grupo. Aplicar escena usa la intensidad de una escena predeterminada común, incluidas las excepciones por luz. Las acciones usan sus propios destinos y prioridades. Una acción de tipo evento utiliza la activación de prueba de 30 segundos. Guarda y comprueba **Diagnóstico → Últimas órdenes de entrada**. Una orden aceptada puede quedar subordinada a otra acción. Comprueba también el estado real.
+
+## Duración y recuperación
+
+| Opción | Comportamiento |
+|---|---|
+| Inmediato | Pulso de un segundo. Una transición larga puede impedir que se alcance la intensidad antes de volver. |
+| Siguiente escena | Termina en el próximo cambio calculado. Si falta, permanece hasta una orden manual o Auto. |
+| Tras un plazo | De 1 a 604800 segundos. El reinicio conserva la hora de fin. |
+| Hasta cancelar | Persiste hasta otra orden manual o Auto. |
+| Forzado | Ignora lux, escenas y acciones mientras está activo. Se conserva al reiniciar. Repite el gesto para apagar o usa Apagar o Auto en GLM. |
+| Mientras esté en ON u OFF | Se recalcula desde la posición actual. Una orden manual prevalece. Si coinciden varias posiciones se usa la primera por luz. |
+
+Las intervenciones manuales se guardan con su vencimiento absoluto. El último resultado de entrada es temporal y se limpia al recargar o guardar la configuración. Los flancos desde estados desconocidos, restaurados o no disponibles se ignoran, incluido el primer gesto si la fuente aún no tenía estado válido. Una posición mantenida vuelve a evaluarse al recuperar la señal.
+
+Para detectar gestos desde el panel, consulta **Luces → Pulsadores e interruptores → Detectar entrada**. El detector necesita estados o eventos de entidad distinguibles. Para señales del bus usa `run_input` desde una automatización de HA. Los filtros de luminosidad pueden usar umbral único o histéresis y tiempo de permanencia. Las órdenes respetan los permisos y la autoridad externa.
