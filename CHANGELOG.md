@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.0-rc.1
+
+First release candidate. Same runtime and frontend as beta.6. Includes physical input bindings, lux gating, decision history, configuration review, individual permissions, energy monitoring and consumption alerts. [Validation and rollback](docs/rc1-020.md).
+
 ## 0.20.0-beta.6
 
 Share one delivery wait budget across lights, allow confirmation after slow replies, and scope profile change warnings to affected lights. Preserve incident continuity on mute, clear stale readings on pause, timestamp energy summaries and improve forced-color selectors. [Regression guide](docs/beta6-020.md).
