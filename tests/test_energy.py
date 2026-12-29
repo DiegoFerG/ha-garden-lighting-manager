@@ -97,6 +97,15 @@ class EnergyTests(TestCase):
         self.assertEqual(self.add(level=20)["reason"], "transition")
         self.assertEqual(self.add(level=20)["reason"], "learning")
 
+    def test_optional_switch(self):
+        cfg = e.initial([LIGHT])
+        for setting in (True, False):
+            cfg["energy"] = setting
+            self.assertIs(e.validate(cfg)["energy"], setting)
+        cfg["energy"] = "off"
+        with self.assertRaises(ValueError):
+            e.validate(cfg)
+
     def test_sources(self):
         class States(dict):
             def async_all(self, domain):

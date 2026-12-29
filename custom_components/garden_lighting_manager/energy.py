@@ -290,6 +290,10 @@ class Ledger:
 
     def report(self, now, period="day"):
         start, previous = periods(now)[period]
+        # Compare coverage to the last completed sample between normal ticks.
+        end_ts = now.timestamp()
+        if self.last and 0 <= end_ts - self.last <= 35:
+            end_ts = self.last
 
         def aggregate(a, b):
             out = {}
@@ -300,7 +304,7 @@ class Ledger:
                         for k, n in rec.items():
                             total[k] += n
             end = min(
-                now.timestamp(),
+                end_ts,
                 datetime.combine(b, time.min, tzinfo=now.tzinfo).timestamp(),
             )
             expected = (
@@ -315,7 +319,7 @@ class Ledger:
         def daily(d, rec):
             a = date.fromisoformat(d)
             end = min(
-                now.timestamp(),
+                end_ts,
                 datetime.combine(
                     a + timedelta(days=1), time.min, tzinfo=now.tzinfo
                 ).timestamp(),

@@ -124,7 +124,7 @@ def validate(cfg):
         )
         seen.add(key)
     for group, items in cfg.items():
-        if group in ("journal", "delivery", "external_states", "inputs"):
+        if group in ("energy", "journal", "delivery", "external_states", "inputs"):
             continue
         check(isinstance(items, dict), group)
         check(
