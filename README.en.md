@@ -56,7 +56,7 @@ type: custom:glm-actions
 entry_id: "YOUR_ENTRY_ID"
 ```
 
-### Beta 4 · Hidden actions and visual editor
+### Hidden actions and visual editor
 
 From Overview choose **All actions** to access enabled actions temporarily. **Quick only** keeps hidden running sessions separately available for cancellation. In Actions, the crossed-out eye indicates a hidden action. Save or discard edits before starting, testing or cancelling from a collapsed row.
 
@@ -68,6 +68,6 @@ Summary, next change, lights and diagnostics use the same JavaScript resource as
 
 Install `v0.19.0`, restart Home Assistant and verify the existing JavaScript module URL is `/garden_lighting_manager/glm-actions.js?v=0.19.0`. Reload each client. Existing dashboards keep their settings. The lights card defaults to list view. Choose grid, compact or ultra compact in the visual editor. A partial power reading covers only the meters reporting data.
 
-## Diagnostics in development (#10 and #11)
+## Availability and authority
 
 Under **Lights → Confirmation and alerts**, set the alert grace period (0–300 seconds, default 0). This delays consolidated unavailability warnings only. Control stops immediately on missing authority. Raw counters remain unchanged. The main sensor's `availability` attribute separates missing lights, authority groups, blocked lights and delivery failures. See the [Spanish guide](docs/disponibilidad.md).
