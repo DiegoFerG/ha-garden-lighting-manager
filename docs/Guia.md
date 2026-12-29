@@ -117,7 +117,7 @@ data:
 
 Por defecto se agrupan los avisos persistentes por instalación. Incluyen motor sin ciclo reciente, calendarios inaccesibles y, en Control, luces autorizadas no disponibles, errores de regulación, autoridad desconocida y órdenes sin confirmar. Ceder el control a una autoridad externa conocida es normal. El aviso se retira al desaparecer las incidencias. Si HA se detiene por completo, no puede generar avisos. Conserva la supervisión externa cuando exista.
 
-## Prueba de puesta en servicio 0.17
+## Puesta en servicio
 
 1. Guarda una copia. Mantén Observación y compara el programa con la instalación. Comprueba el botón de Jardín y prueba una acción en simulación. Vuelve a Auto. Comprueba que ninguna luz física cambia por GLM.
 2. En una prueba presencial, elige una luz con una forma independiente de recuperar el control. Retira solo esa luz de la automatización anterior. No alteres el respaldo. Configura la autoridad si existe y verifica que permite a HA actuar.
