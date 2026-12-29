@@ -186,7 +186,7 @@ async def async_setup(hass, config):
         vol.Required("type"): "garden_lighting_manager/control",
         vol.Optional("entry"): str,
         vol.Optional("op", default="read"): vol.In(
-            ["read", "lux", "preview", "save", "manual", "session", "mode", "retry"]
+            ["read", "journal", "clear_journal", "previous", "lux", "preview", "save", "manual", "session", "mode", "retry"]
         ),
         vol.Optional("key"): vol.Any(str, int),
         vol.Optional("value"): vol.Any(dict, bool, int, float, None),
@@ -202,6 +202,15 @@ async def ws(hass, connection, msg):
         connection.send_result(msg["id"], dict(entries=entries))
         return
     try:
+        if msg["op"] in ("journal", "clear_journal", "previous"):
+            async with m.lock:
+                if msg["op"] == "previous":
+                    connection.send_result(msg["id"], dict(previous=m.data.get("previous"), revision=m.data["revision"]))
+                    return
+                if msg["op"] == "clear_journal":
+                    await m.journal.flush(clear=True)
+                connection.send_result(msg["id"], dict(rows=list(m.journal.rows), error=m.journal.error))
+            return
         if msg["op"] == "lux":
             connection.send_result(msg["id"], dict(entry=m.entry.entry_id, input_lux=m.lux))
             return
@@ -224,7 +233,7 @@ async def ws(hass, connection, msg):
                 calendar_errors=sorted(m.agenda.failed),
                 status=m.status,
                 log=list(m.log),
-                **m.data,
+                **{k: v for k, v in m.data.items() if k != "previous"},
             ),
         )
     except (
@@ -283,14 +292,19 @@ async def async_setup_entry(hass, entry):
 
 async def async_unload_entry(hass, entry):
     if await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
-        hass.data[DOMAIN].pop(entry.entry_id).stop()
+        manager = hass.data[DOMAIN].pop(entry.entry_id)
+        manager.stop()
+        async with manager.lock:
+            await manager.journal.flush()
         return True
     return False
 
 
 async def async_remove_entry(hass, entry):
     persistent_notification.async_dismiss(hass, DOMAIN + "_" + entry.entry_id)
-    await Manager(hass, entry).store.async_remove()
+    manager = Manager(hass, entry)
+    await manager.store.async_remove()
+    await manager.journal.store.async_remove()
 
 @websocket_api.websocket_command({
     vol.Required("type"):"garden_lighting_manager/plan",

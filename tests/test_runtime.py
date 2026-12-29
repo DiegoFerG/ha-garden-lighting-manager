@@ -6,7 +6,7 @@ from copy import deepcopy
 from datetime import datetime, timedelta
 from types import SimpleNamespace as NS
 from unittest import IsolatedAsyncioTestCase
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from test_engine import DAY, LIGHT
 
@@ -25,7 +25,7 @@ class ManagerTests(IsolatedAsyncioTestCase):
             ]
         }
         modules["homeassistant.core"].callback = lambda fn: fn
-        modules["homeassistant.helpers.storage"].Store = lambda *args: AsyncMock()
+        modules["homeassistant.helpers.storage"].Store = lambda *args: AsyncMock(async_delay_save=Mock())
         event = modules["homeassistant.helpers.event"]
         event.async_track_state_change_event = lambda *a: lambda: None
         event.async_track_point_in_utc_time = lambda *a: lambda: None
@@ -536,3 +536,87 @@ class ManagerTests(IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError, "input_lux"):
             await self.bind_inputs(dict(id="key", command="on", meter="sensor.lux",
                                         lux=30, clear_lux=25))
+
+    async def test_history_restart_cap_clear_and_config_rollback(self):
+        m = self.m
+        before = deepcopy(m.cfg)
+        new = deepcopy(before)
+        new["journal"] = dict(days=1, limit=3)
+        new["lights"][LIGHT]["manual"] = 60
+        await m.run("save", 0, new)
+        self.assertEqual(m.data["previous"]["cfg"], before)
+        with self.assertRaisesRegex(ValueError, "configuration changed"):
+            await m.run("save", 0, before)
+        await m.run("manual", LIGHT, 60)
+        await m.run("manual", LIGHT, None)
+        self.assertEqual(len(m.journal.rows), 3)
+        self.assertTrue(any(r["origin"] == "manual" for r in m.journal.rows))
+        await m.journal.flush()
+        saved = deepcopy(m.journal.store.async_save.await_args.args[0])
+        m.journal.store.async_load.return_value = saved
+        m.journal.rows = []
+        await m.journal.load()
+        self.assertEqual(m.journal.rows, saved)
+        m.journal.store.async_delay_save.reset_mock()
+        await m.run()
+        m.journal.store.async_delay_save.assert_not_called()
+        self.now += timedelta(days=2)
+        await m.run()
+        self.assertTrue(all(x["at"] >= self.now.timestamp()-86400 for x in m.journal.rows))
+        await m.journal.flush(clear=True)
+        self.assertFalse(m.journal.rows)
+        m.journal.store.async_save.assert_awaited_with([])
+        await m.run("save", 1, m.data["previous"]["cfg"])
+        self.assertEqual(m.cfg, before)
+        self.assertEqual(m.data["previous"]["cfg"], new)
+
+    async def test_journal_failure_isolated(self):
+        m = self.m
+        m.journal.store.async_save.side_effect = OSError("disk")
+        with self.assertLogs("glm.journal", level="WARNING"):
+            await m.journal.flush()
+        await m.run("session", "arrival", True)
+        self.assertEqual(m.status[LIGHT]["level"], 75)
+        self.assertTrue(m.journal.error)
+
+    async def test_public_views_and_winner(self):
+        from glm.public_data import catalog, snapshot
+
+        m = self.m
+        other = "light.other"
+        cfg = deepcopy(m.cfg)
+        cfg["lights"][other] = dict(cfg["lights"][LIGHT], profile="other")
+        cfg["profiles"]["other"] = deepcopy(cfg["profiles"]["access"])
+        cfg["zones"] = {"pool": dict(name="Pool", members=[LIGHT, other])}
+        cfg["groups"] = {"front": dict(name="Front", members=[LIGHT])}
+        cfg["effects"]["second"] = dict(cfg["effects"]["arrival"], priority=70,
+                                         name="Second", blocked=["arrival"])
+        await m.run("save", 0, cfg)
+        await m.run("session", "arrival", True)
+        await m.run("session", "second", True)
+        data = snapshot(m)
+        self.assertTrue(data["multiple"])
+        self.assertIsNone(data["current"])
+        self.assertEqual(data["zones"]["pool"]["known"], 1)
+        self.assertEqual(data["zones"]["pool"]["total"], 2)
+        self.assertEqual(data["groups"]["front"]["target"], 75)
+        self.assertEqual(data["lights"][LIGHT]["source"], "second")
+        self.assertEqual(data["lights"][LIGHT]["effective"], "blocked")
+        candidates = {c["id"]: c for c in m.status[LIGHT]["candidates"]}
+        self.assertEqual(candidates["arrival"]["blocked_by"], "second")
+        self.assertEqual(candidates["second"]["reason"], "winner")
+        self.assertEqual(len(list(catalog(cfg))), 10)
+        self.call.assert_not_called()
+
+    async def test_history_delivery_phases(self):
+        m = self.m
+        cfg = deepcopy(m.cfg)
+        cfg["lights"][LIGHT]["live"] = True
+        await m.run("save", 0, cfg)
+        await m.run("mode", "control")
+        self.assertEqual(sum(r["result"] == "sent" for r in m.journal.rows), 1)
+        self.hass.states[LIGHT].state = "on"
+        self.hass.states[LIGHT].attributes["brightness"] = 128
+        self.now += timedelta(seconds=4)
+        await m.run()
+        self.assertEqual(m.journal.rows[-1]["result"], "confirmed")

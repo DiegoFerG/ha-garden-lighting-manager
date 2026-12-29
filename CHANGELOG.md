@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.0-beta.3
+
+Persistent decision history, per-light explanations, configuration warnings, filtered change review, recovery drafts and read-only overview and scene catalog sensors (#31, #33, #34, #35, #40). [Test guide and API v1](docs/beta3-020.md).
+
 ## 0.20.0-beta.2 (development)
 
 Grouped physical inputs, passive gesture detection, duplicate warnings and optional lux hysteresis with dwell time and sensor-loss policies (#32, #36). [Test guide](docs/beta2-020.md).

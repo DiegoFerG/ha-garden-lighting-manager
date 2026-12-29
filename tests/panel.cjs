@@ -276,6 +276,18 @@ async function test() {
   assert(root.querySelector(".more-button"));
   root.querySelector(".back-button")?.click();
   click("Diagnóstico");
+  assert.match(root.textContent,/¿Por qué está así/);
+  const oldCall=app.h.callWS;
+  app.h.callWS=async()=>({rows:[{at:50,origin:"delivery",light:"light.demo",result:"confirmed",zones:[]},
+    {at:40,origin:"manual",light:"light.demo",result:"requested",zones:[]}]});
+  await app.openJournal();
+  const historyModal=root.querySelector("dialog.planner");
+  assert.match(historyModal.textContent,/confirmed/);
+  const statusFilter=historyModal.querySelectorAll("select")[4];
+  statusFilter.value="requested";statusFilter.onchange();
+  assert.doesNotMatch(historyModal.querySelector("article").textContent,/confirmed/);
+  historyModal.remove();
+  app.h.callWS=oldCall;
   const diagnosticHeader = root.querySelector("header");
   assert.match(root.textContent, /Observación/);
   const lamp = () => root.querySelector('[data-key="light:light.demo"]');
@@ -535,6 +547,8 @@ async function test() {
   click("Luces");
   assert(!root.querySelector("footer").hidden);
   click("Guardar");
+  assert(root.querySelector("dialog.planner"));
+  click("Confirmar guardado");
   await wait();
   assert.equal(messages.at(-1).op, "save");
   app.data.cfg = structuredClone(messages.at(-1).value);
@@ -667,6 +681,8 @@ async function test() {
     profileSelect.oninput();
     const save = [...setup.root.querySelectorAll("footer button")].find(b => b.textContent === "Guardar");
     save.click();
+    assert(!saved);
+    [...setup.root.querySelectorAll("dialog button")].find(b=>b.textContent==="Confirmar guardado").click();
     assert.equal(saved.lights["light.new"].profile, "demo");
     assert.equal(saved.lights["light.new"].live, false);
     console.log("Simulated add and save", width, performance.now() - start, "ms");
@@ -712,6 +728,9 @@ async function test() {
   const aliasButton = text => [...monitor.root.querySelectorAll("button")]
     .find(b => b.textContent === text);
   assert(!aliasButton("＋ Estado externo"));
+  const preview=structuredClone(sample.cfg);
+  preview.inputs=[{id:"bad",kind:"event",command:"start",effect:"missing"}];
+  assert(monitor.configWarnings(preview).some(x=>x.includes("desactivada")));
   const beforeDetection = calls.length;
   const pushGesture = (state,event_type) => {
     monitor.hass={...monitor.h,states:{...previousStates,"event.key":{state,attributes:{event_type}}}};

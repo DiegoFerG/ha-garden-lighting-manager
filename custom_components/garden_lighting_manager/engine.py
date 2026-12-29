@@ -84,10 +84,15 @@ def validate(cfg):
     """Reject malformed imports before any change to the running configuration."""
     check(
         isinstance(cfg, dict)
-        and set(cfg) - {"zones", "groups", "delivery", "external_states", "inputs"}
+        and set(cfg) - {"zones", "groups", "journal", "delivery", "external_states", "inputs"}
         == {"lights", "profiles", "effects"},
         "collections",
     )
+    journal = cfg.get("journal", {})
+    check(isinstance(journal, dict) and set(journal) <= {"days", "limit"}, "journal")
+    for field, default, high in (("days", 14, 90), ("limit", 500, 3000)):
+        v = journal.get(field, default)
+        check(type(v) is int and 1 <= v <= high, "journal")
     policy = cfg.get("delivery", {})
     check(
         isinstance(policy, dict) and set(policy) <= {"retries", "delay", "alerts", "grace"},
@@ -118,7 +123,7 @@ def validate(cfg):
         )
         seen.add(key)
     for group, items in cfg.items():
-        if group in ("delivery", "external_states", "inputs"):
+        if group in ("journal", "delivery", "external_states", "inputs"):
             continue
         check(isinstance(items, dict), group)
         check(
@@ -509,6 +514,9 @@ def resolve(cfg, state, key, events, now, held=None):
     rule = past[-1] if past else None
     level = rule["overrides"].get(key, rule["level"]) if rule else None
     result = dict(
+        scene_id=rule.get("id") if rule else None,
+        scene_start=next((stamp for stamp, item in reversed(events) if item is rule and stamp <= now), None),
+        candidates=[],
         program=rule.get("program") if rule else None,
         scene=rule["name"] if rule else None,
         scheduled=level,
@@ -528,6 +536,7 @@ def resolve(cfg, state, key, events, now, held=None):
         source = "hold"
         level = state.get("hold", {}).get(key)
     if override:
+        result["manual_end"] = override.get("end") or None
         if override.get("origin"):
             result["intervention"] = dict(override)
         level = override["level"]
@@ -536,6 +545,8 @@ def resolve(cfg, state, key, events, now, held=None):
     for eid, s in state.get("sessions", {}).items():
         effect = cfg["effects"][eid]
         target = action_level(cfg, effect, key)
+        if target >= 0:
+            result["candidates"].append(dict(id=eid, priority=effect["priority"], end=s["end"], level=target))
         if (
             target < 0
             or (override and override.get("forced"))
@@ -570,6 +581,16 @@ def resolve(cfg, state, key, events, now, held=None):
     if inhibited:
         result["inhibited"] = inhibited
     winner = max((c for c in candidates if c[2] not in blocked), default=None)
+    for item in result["candidates"]:
+        eid = item["id"]
+        item["blocked_by"] = inhibited.get(eid)
+        item["reason"] = (
+            "winner" if winner and winner[2] == eid else
+            "blocked" if eid in inhibited else
+            "priority" if eid in participants else
+            "forced" if override and override.get("forced") else
+            "skipped" if key in state["sessions"][eid]["skip"] else "manual"
+        )
     result["arrival_end"] = 0
     if winner:
         _, _, source, level = winner

@@ -193,10 +193,12 @@ class MasterTests(IsolatedAsyncioTestCase):
                 await import_module("glm." + platform).async_setup_entry(
                     self.hass, self.m.entry, entities.extend
                 )
-        self.assertEqual(len({x._attr_unique_id for x in entities}), 7)
+        self.assertEqual(len({x._attr_unique_id for x in entities}), 9)
         for ent in entities:
             await ent.async_added_to_hass()
-        _, stamp, duration, errors, healthy, ready, mode = entities
+        _, overview, catalog, stamp, duration, errors, healthy, ready, mode = entities
+        self.assertEqual(overview.extra_state_attributes["schema_version"], 1)
+        self.assertEqual(catalog.native_value, len(catalog.extra_state_attributes["scenes"]))
         self.assertTrue(healthy.is_on)
         self.assertFalse(ready.is_on)
         self.assertEqual(errors.native_value, 0)

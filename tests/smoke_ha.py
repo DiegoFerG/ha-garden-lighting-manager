@@ -94,6 +94,16 @@ async def smoke(folder):
         )
         assert manager.input_reports["demo"]["result"] == "inactive"
         assert hass.states.get("light.preview").state == "off"
+        public = [s.attributes for s in hass.states.async_all("sensor")
+                  if s.attributes.get("entry_id") == entry.entry_id and s.attributes.get("schema_version") == 1]
+        assert len(public) == 2, public
+        assert any("light.preview" in a.get("lights", {}) for a in public)
+        assert any(a.get("scenes") and "overrides" in a["scenes"][0] for a in public)
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        reloaded = hass.data[DOMAIN][entry.entry_id]
+        assert any(row.get("binding") == "demo" for row in reloaded.journal.rows)
+        assert reloaded.data["previous"]["revision"] < reloaded.data["revision"]
         assert await hass.config_entries.async_unload(entry.entry_id)
     finally:
         await hass.async_stop()

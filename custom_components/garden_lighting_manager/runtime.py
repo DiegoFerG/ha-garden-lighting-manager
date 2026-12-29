@@ -18,6 +18,7 @@ from . import engine, inputs
 from .availability import Availability, authorized
 from .exceptions import Agenda
 from .exceptions import calendars as calendar_ids
+from .journal import Journal
 from .schedule import build, expiry
 
 DOMAIN = "garden_lighting_manager"
@@ -40,6 +41,7 @@ class Manager:
         self.lux = {}
         self.input_edges = {}
         self.agenda = Agenda()
+        self.journal = Journal(hass, f"{DOMAIN}.{entry.entry_id}")
         self.log = deque(maxlen=150)
         self.sent = {}
         self.delivery = {}
@@ -62,6 +64,7 @@ class Manager:
                 cfg=engine.initial(self.entry.data["lights"]), state={}, revision=0
             )
         self.data = data
+        await self.journal.load()
         engine.validate(self.cfg)
         # Legacy entries already controlling a light must keep operating.
         data.setdefault(
@@ -363,7 +366,8 @@ class Manager:
                 self.pending = False
             now = dt_util.now()
             ts = now.timestamp()
-            candidate = deepcopy(self.data)
+            # Previous configuration is immutable and never participates in arbitration.
+            candidate = dict(self.data, cfg=deepcopy(self.cfg), state=deepcopy(self.data["state"]))
             cfg = candidate["cfg"]
             state = candidate["state"]
             if op == "save":
@@ -379,6 +383,7 @@ class Manager:
                             ),
                             "duplicate live light",
                         )
+                candidate["previous"] = dict(cfg=self.cfg, revision=self.data["revision"], at=ts)
                 candidate["cfg"] = cfg
                 candidate["revision"] += 1
                 for k, old in self.cfg["lights"].items():
@@ -568,6 +573,7 @@ class Manager:
                 candidate["revision"] += 1
                 self.sent.clear()
                 self.ack.clear()
+            old_inputs = self.input_reports.copy()
             inputs.measure_lux(self, cfg, ts, due)
             held = inputs.apply(
                 self, cfg, state, op, key, value, calendars, ts,
@@ -790,6 +796,11 @@ class Manager:
                 if k in self.faults:
                     issues.append("error")
                 r["checks"]["ready"] = not issues
+            try:
+                self.journal.record(self, ts, previous, op, key, value, old_inputs,
+                                    targets if op in ("manual", "targets") else [])
+            except Exception:
+                self.journal.failure()
             self.last_cycle = dt_util.now()
             self.last_success = monotonic()
             self.duration = round((self.last_success - started) * 1000, 1)

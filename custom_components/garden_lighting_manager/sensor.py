@@ -5,6 +5,7 @@ from homeassistant.core import callback
 
 from .engine import action_level
 from .manager_entity import ManagerEntity
+from .public_data import catalog, snapshot
 from .runtime import DOMAIN
 
 
@@ -13,6 +14,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities(
         [
             LightsOn(m),
+            Overview(m, "overview", "Overview"),
+            Catalog(m, "catalog", "Scene catalog"),
             LastCycle(m, "last_cycle", "Last cycle"),
             Duration(m, "cycle_duration", "Cycle duration"),
             Errors(m, "errors", "Errors"),
@@ -123,3 +126,36 @@ class LightsOn(SensorEntity):
             ],
             decisions=status,
         )
+
+
+class Overview(ManagerEntity, SensorEntity):
+    _unrecorded_attributes = frozenset({"lights", "zones", "groups", "scenes"})
+
+    @property
+    def native_value(self):
+        data = snapshot(self.manager)
+        return "multiple" if data["multiple"] else (data["current"] or {}).get("id")
+
+    @property
+    def extra_state_attributes(self):
+        return snapshot(self.manager)
+
+
+class Catalog(ManagerEntity, SensorEntity):
+    _unrecorded_attributes = frozenset({"scenes"})
+
+    @callback
+    def refresh(self):
+        revision = self.manager.data["revision"]
+        if getattr(self, "_revision", None) != revision:
+            self._revision = revision
+            super().refresh()
+
+    @property
+    def native_value(self):
+        return sum(1 for _ in catalog(self.manager.cfg))
+
+    @property
+    def extra_state_attributes(self):
+        return dict(schema_version=1, entry_id=self.manager.entry.entry_id,
+                    scenes=list(catalog(self.manager.cfg)))
