@@ -1,6 +1,5 @@
 # Garden Lighting Manager · GLM
 
-[Guía de pruebas de la beta.6](docs/beta6.md) · [Guía de pruebas de la beta.5](docs/beta5.md) · [Guía de la beta.4](docs/beta4.md)
 
 [Acciones y condiciones de activación](docs/Acciones.md)
 
@@ -95,7 +94,7 @@ El panel GLM es administrativo. Se pueden usar los interruptores de efecto desde
 
 ## Acciones rápidas dinámicas y escenas
 
-Desde 0.18.0-beta.2, en **Acciones → Editar** puedes cambiar el nombre, icono MDI, color, orden visual (0–9999, menor primero) y visibilidad. A igualdad de orden se mantiene la secuencia de configuración. Ocultar conserva el interruptor, las sesiones y los disparadores. La prioridad sigue siendo independiente. En **Perfiles**, cada escena admite su propio icono y color. **Usar tema** quita el color personalizado.
+En **Acciones → Editar** puedes cambiar el nombre, icono MDI, color, orden visual (0–9999, menor primero) y visibilidad. A igualdad de orden se mantiene la secuencia de configuración. Ocultar conserva el interruptor, las sesiones y los disparadores. La prioridad sigue siendo independiente. En **Perfiles**, cada escena admite su propio icono y color. **Usar tema** quita el color personalizado.
 
 Para probar la tarjeta en paralelo, conserva las tarjetas anteriores. Tras actualizar y reiniciar Home Assistant, registra una vez el recurso de tipo **Módulo JavaScript** en los recursos de los paneles.
 
@@ -112,7 +111,7 @@ La tarjeta descubre los interruptores con `glm_action` y muestra los habilitados
 
 El atributo `decisions` del sensor incluye por luz `scene_icon`, `scene_icon_color`, `next_icon` y `next_icon_color`. Los valores vacíos o nulos indican el aspecto predeterminado. Se conserva el formato de `upcoming`.
 
-### Beta 4 · Acciones ocultas y editor visual
+### Acciones ocultas y editor visual
 
 En Estado, pulsa **Todas las acciones** para acceder temporalmente a las habilitadas. **Solo rápidas** recupera la vista habitual. Una acción oculta que esté activa aparece aparte hasta que se cancele o caduque. En **Acciones**, el ojo tachado identifica las ocultas. La fila plegada permite activar, probar durante 30 segundos o cancelar. Guarda o descarta las ediciones pendientes antes de ejecutar. En modo Control estos botones pueden actuar sobre las luces.
 
@@ -137,6 +136,6 @@ active_background: true
 
 [Actualización y validación de la versión estable](docs/tarjetas-glm.md#actualizar-a-la-versión-estable).
 
-## Diagnóstico en desarrollo (#10 y #11)
+## Disponibilidad y autoridad
 
 En **Luces → Confirmación y avisos**, la tolerancia de avisos controla la espera por indisponibilidad. El bloqueo sigue siendo inmediato. Consulta la [guía de disponibilidad y autoridad](docs/disponibilidad.md) para interpretar los grupos, sensores y registros.
