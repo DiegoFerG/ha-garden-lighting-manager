@@ -305,6 +305,24 @@ class Ledger:
         self.watts = None
         self.last = None
 
+    def totals(self, now):
+        """Use daily installation counters, never sum overlapping scopes."""
+        end = now.timestamp()
+        if self.last and 0 <= end - self.last <= 35:
+            end = self.last
+        result = {}
+        for name, (start, _) in periods(now).items():
+            since = datetime.combine(start, time.min, tzinfo=now.tzinfo).timestamp()
+            total = defaultdict(float)
+            for stamp, groups in self.data["days"].items():
+                if str(start) <= stamp <= str(now.date()):
+                    for key, value in groups.get("all", {}).items():
+                        total[key] += value
+            total["partial"] = bool(total["missing"] or total["unknown"]
+                                    or total["seconds"] + 1 < end - since)
+            result[name] = dict(total, start=str(start))
+        return result
+
     def report(self, now, period="day"):
         start, previous = periods(now)[period]
         # Compare coverage to the last completed sample between normal ticks.
@@ -444,6 +462,7 @@ class Monitor:
                     sampled=self.ledger.last,
                     watts=self.ledger.watts,
                     today=row,
+                    periods=self.ledger.totals(now),
                     alerts=sum(v["alarm"] for v in self.ledger.live.values()),
                     partial=any(v["w"] is None for v in self.ledger.live.values()),
                 )

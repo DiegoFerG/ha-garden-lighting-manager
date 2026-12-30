@@ -90,8 +90,8 @@ def validate(cfg):
     )
     check(type(cfg.get("energy",False)) is bool, "energy")
     journal = cfg.get("journal", {})
-    check(isinstance(journal, dict) and set(journal) <= {"days", "limit"}, "journal")
-    for field, default, high in (("days", 14, 90), ("limit", 500, 3000)):
+    check(isinstance(journal, dict) and set(journal) <= {"days", "limit", "copies"}, "journal")
+    for field, default, high in (("days", 14, 90), ("limit", 500, 3000), ("copies", 5, 15)):
         v = journal.get(field, default)
         check(type(v) is int and 1 <= v <= high, "journal")
     policy = cfg.get("delivery", {})

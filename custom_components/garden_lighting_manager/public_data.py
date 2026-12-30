@@ -71,6 +71,11 @@ def snapshot(m):
         end = row.get("end") or (row.get("manual_end") if src == "manual" else None)
         lights[key] = dict(
             profile_id=pid,
+            profile=cfg["profiles"].get(pid, {}).get("name"),
+            scheduled_enabled=light["enabled"],
+            next_scene_at=upcoming,
+            next_target=row.get("next_level"),
+            reasons=list(row["checks"]["reasons"]),
             program=row["program"],
             scene_id=row.get("scene_id"),
             scene=row["scene"],

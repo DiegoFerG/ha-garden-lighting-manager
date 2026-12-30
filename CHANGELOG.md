@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.21.0-beta.1 (development)
+
+Guided setup, search, input maintenance, revision history, optional period sensors, interventions and recent decisions cards. [Validation](docs/validation-021.md).
+
 ## 0.20.0-rc.1
 
 Release candidate for validation. Includes physical input bindings, lux gating, decision history, configuration review, individual permissions, energy monitoring and consumption alerts. [Unified validation guide](docs/rc1-020.md).

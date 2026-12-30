@@ -21,10 +21,11 @@ def validate(cfg):
     for b in bindings:
         check(
             isinstance(b, dict)
+            and all(type(b.get(flag, True)) is bool for flag in ("enabled", "source_enabled"))
             and all(
                 isinstance(v, str)
                 for k, v in b.items()
-                if k not in ("seconds", "lux", "clear_lux", "dwell")
+                if k not in ("seconds", "lux", "clear_lux", "dwell", "enabled", "source_enabled")
             ),
             "inputs",
         )
@@ -187,6 +188,10 @@ def apply(manager, cfg, state, op, key, data, calendars, ts, enabled):
     """Return transient maintained levels, without writing them to storage."""
     held = {}
     bindings = cfg.get("inputs", [])
+    disabled = {b["entity"] for b in bindings if b["kind"] != "service"
+                and not b.get("source_enabled", True)}
+    bindings = [b for b in bindings if b.get("enabled", True)
+                and (b["kind"] == "service" or b["entity"] not in disabled)]
     if op == "input":
         engine.check(
             any(b["id"] == key and b["kind"] == "service" for b in bindings),

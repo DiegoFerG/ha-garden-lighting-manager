@@ -44,6 +44,10 @@ class EnergyTests(TestCase):
         for key in ["all", LIGHT, "zones/a", "groups/b", "profiles/c"]:
             self.assertAlmostEqual(data["previous"][key]["estimated"], 0.00005)
             self.assertAlmostEqual(data["current"][key]["hours"], 15 / 3600)
+        for period, total in self.book.totals(self.now).items():
+            expected = self.book.report(self.now, period)["current"]["all"]
+            for field in ("partial", "hours", "measured", "estimated"):
+                self.assertEqual(expected[field], total[field])
         for period in ("week", "month", "year"):
             self.assertAlmostEqual(
                 self.book.report(self.now, period)["current"]["all"]["estimated"],

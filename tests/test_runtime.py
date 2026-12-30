@@ -389,6 +389,40 @@ class ManagerTests(IsolatedAsyncioTestCase):
         ]
         await self.m.run("save", 0, cfg)
 
+    async def test_bounded_revisions(self):
+        m = self.m
+        for revision in range(5):
+            cfg = deepcopy(m.cfg)
+            cfg["journal"] = {"copies": 3}
+            cfg["lights"][LIGHT]["manual"] = 20 + revision
+            await m.run("save", revision, cfg)
+        self.assertEqual(m.data["previous"]["revision"], 4)
+        self.assertEqual([x["revision"] for x in m.data["revisions"]], [3, 2])
+        self.assertEqual(m.data["revisions"][1]["cfg"]["lights"][LIGHT]["manual"], 21)
+        cfg["journal"]["copies"] = 16
+        with self.assertRaises(ValueError):
+            await m.run("save", 5, cfg)
+
+    async def test_disabled_source_and_binding(self):
+        m = self.m
+        await self.bind_inputs(*[
+            dict(id=g, kind="event", entity="event.key", gesture=g, command="toggle",
+                 enabled=g != "double", source_enabled=g != "single")
+            for g in ("single", "double", "long")
+        ])
+        async def press(g):
+            await m.run("trigger", "event.key", dict(
+                old_state=NS(state="a"), new_state=NS(state="b", attributes={"event_type": g})))
+        await press("long")
+        self.assertNotIn("long", m.input_reports)
+        cfg = deepcopy(m.cfg)
+        cfg["inputs"][0]["source_enabled"] = True
+        await m.run("save", 1, cfg)
+        await press("double")
+        self.assertNotIn("double", m.input_reports)
+        await press("long")
+        self.assertIn("long", m.input_reports)
+
     async def test_gestures_independent(self):
         m = self.m
         await self.bind_inputs(*[

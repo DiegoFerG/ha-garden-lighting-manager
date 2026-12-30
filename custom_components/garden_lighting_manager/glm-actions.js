@@ -425,6 +425,8 @@ if (!customElements.get("glm-actions"))
   customElements.define("glm-actions", GLMActions);
 // Dashboard cards share the existing Lovelace resource and public sensor.
 const views = {
+  interventions:["Intervenciones y vencimientos","Overrides and deadlines"],
+  decisions:["Decisiones recientes","Recent decisions"],
   energy:["Energía","Energy"],
   timeline: ["Cronología","Timeline"],
   summary: ["Resumen", "Summary"],
@@ -844,6 +846,8 @@ function issues(r) {
   if (r.delivery?.error && r.phase !== "confirmed") reasons.add("error");
   return [...reasons];
 }
+const lightValue=(h,k,n,t)=>h.states[k]?.attributes?.supported_color_modes?.join()==="onoff"&&[0,100].includes(n)
+  ? (n?t("Encendida","On"):t("Apagada","Off")):pct(n);
 const pct = (n) => (n == null ? "—" : n + "\u00a0%");
 class DashboardCard extends HTMLElement {
   constructor() {
@@ -932,6 +936,21 @@ class DashboardCard extends HTMLElement {
       return line(t("Selecciona una instalación", "Select an installation"));
     if (!a || sensor.state === "unavailable")
       return line(t("GLM no disponible", "GLM unavailable"));
+    if(["decisions","interventions"].includes(this.kind)){
+      const stamp=n=>n?new Date(n*1000).toLocaleString(h.language,{timeZone:zone}):"—";
+      let total=0;
+      if(this.kind==="decisions"){
+        for(const event of [...(a.recent_decisions||[])].reverse())if(keys.includes(event.light)){
+          line([stamp(event.at),lightName(h,event.light),event.scene,event.gate,lightValue(h,event.light,event.level,t)].filter(Boolean).join(" · "));total++;
+        }
+      }else for(const k of keys){
+        const r=a.decisions[k],action=a.active_actions?.[r.source];
+        if(!action&&r.source!=="manual")continue;
+        line([lightName(h,k),action?.name||"Manual",lightValue(h,k,r.level,t),stamp(action?.end||r.manual_end)].join(" · "));total++;
+      }
+      if(!total)line(t("Sin datos para esta selección","No data for this selection"));
+      return;
+    }
     if(this.kind==="energy"){
       const stats=energy?.attributes?.summary;
       if(!stats||energy.state==="unavailable")return line(t("Activa Energía en GLM y espera dos lecturas.","Enable Energy in GLM and wait for two readings."));
@@ -942,6 +961,10 @@ class DashboardCard extends HTMLElement {
       if(c.details!==false){
         if(day.measuredTime)line(t("Medidos","Measured")+" · "+num(day.measured,5)+" kWh");
         if(day.estimatedTime)line(t("Estimados","Estimated")+" · "+num(day.estimated,5)+" kWh");
+        for(const [id,title] of [["day",t("Hoy","Today")],["week",t("Semana","Week")],["month",t("Mes","Month")],["year",t("Año","Year")]]){
+          const p=stats.periods?.[id];
+          if(p)line(title+" · "+(p.valid?num(p.measured+p.estimated,5):"—")+" kWh · "+num(p.hours)+" h"+(p.partial?t(" · Parcial"," · Partial"):""));
+        }
         line(t("Alertas","Alerts")+" · "+stats.alerts);
         if(stats.sampled)element(card,"small",t("Última lectura · ","Last sample · ")+new Date(stats.sampled*1000).toLocaleTimeString(h.language,{timeZone:zone}));
       }
@@ -993,7 +1016,7 @@ class DashboardCard extends HTMLElement {
               )
               .join(", ") +
             (r.phase === "failed"
-              ? " · " + pct(r.actual) + " → " + pct(r.level)
+              ? " · " + lightValue(h,k,r.actual,t) + " → " + lightValue(h,k,r.level,t)
               : ""),
         );
     }
@@ -1119,7 +1142,7 @@ class DashboardCard extends HTMLElement {
         const label = [
           a.light_details?.[k]?.profile,
           r.upcoming[1] || "—",
-          pct(r.next_level),
+          lightValue(h,k,r.next_level,t),
         ]
           .filter(Boolean)
           .join(" · ");
@@ -1260,6 +1283,7 @@ class DashboardCard extends HTMLElement {
     const c = this.cfg,
       grid = c.view === "grid",
       compact = ["compact","ultra"].includes(c.view);
+    const display=n=>lightValue(h,k,n,t);
     const name = c.light_names?.[k] || lightName(h, k);
     const icon = c.light_icons?.[k] || attr.icon || "mdi:lightbulb";
     const color = r.actual > 0 ? "var(--lit)" : "var(--secondary-text-color)";
@@ -1274,21 +1298,21 @@ class DashboardCard extends HTMLElement {
       );
       const center = element(dial, "span");
       glyph(center, icon, color);
-      center.append(pct(r.actual));
+      center.append(display(r.actual));
       dial.setAttribute(
         "aria-label",
-        t("Real", "Actual") + " " + pct(r.actual),
+        t("Real", "Actual") + " " + display(r.actual),
       );
     } else
       element(
         box,
         "span",
-        (compact ? "" : t("Real", "Actual") + " ") + pct(r.actual),
+        (compact ? "" : t("Real", "Actual") + " ") + display(r.actual),
       );
     element(
       box,
       "span",
-      (compact ? "→ " : t("Objetivo", "Target") + " ") + pct(r.level),
+      (compact ? "→ " : t("Objetivo", "Target") + " ") + display(r.level),
     ).className = "target";
     const external = group || r.gate === "blocked" || r.checks?.reasons?.includes("blocked");
     const action = a.active_actions?.[r.source];
@@ -1386,6 +1410,7 @@ for (const [kind, [es, en]] of Object.entries(views)) {
     window.customCards.push({
       type: tag,
       name: "GLM · " + es + " / " + en,
+      description: en+" · "+es,
       preview: true,
     });
 }

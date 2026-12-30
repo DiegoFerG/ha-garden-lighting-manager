@@ -389,7 +389,10 @@ class Manager:
                             ),
                             "duplicate live light",
                         )
+                prior = candidate.pop("previous", None)
+                copies = candidate.get("revisions", [])
                 candidate["previous"] = dict(cfg=self.cfg, revision=self.data["revision"], at=ts)
+                candidate["revisions"] = ([prior, *copies] if prior else copies)[:cfg.get("journal", {}).get("copies", 5) - 1]
                 candidate["cfg"] = cfg
                 candidate["revision"] += 1
                 for k, old in self.cfg["lights"].items():

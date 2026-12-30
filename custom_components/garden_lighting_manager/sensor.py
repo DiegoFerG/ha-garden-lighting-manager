@@ -19,7 +19,10 @@ async def async_setup_entry(hass, entry, async_add_entities):
             LastCycle(m, "last_cycle", "Last cycle"),
             Duration(m, "cycle_duration", "Cycle duration"),
             Errors(m, "errors", "Errors"),
-            *([EnergyTotal(m, "energy_total", "Energy")] if hasattr(m, "energy") else []),
+            *([EnergyTotal(m, "energy_total", "Energy"),
+               *(EnergyPeriod(m, period, metric) for period in ("day", "week", "month", "year")
+                 for metric in ("energy", "hours")),
+               EnergyPeriod(m, "day", "power")] if hasattr(m, "energy") else []),
         ]
     )
 
@@ -125,6 +128,11 @@ class LightsOn(SensorEntity):
             unknown_or_unavailable=[
                 k for k, v in status.items() if v["actual"] is None
             ],
+            recent_decisions=[
+                {key: event.get(key) for key in ("at", "light", "level", "gate", "scene")}
+                for event in getattr(getattr(self.manager, "journal", None), "rows", [])[-30:]
+                if event.get("origin") == "decision" and event.get("light") in status
+            ],
             decisions=status,
         )
 
@@ -185,3 +193,42 @@ class EnergyTotal(ManagerEntity, SensorEntity):
     @property
     def extra_state_attributes(self):
         return {"glm_energy_entry": self.manager.entry.entry_id, "summary": self.manager.energy.summary}
+
+
+class EnergyPeriod(EnergyTotal):
+    """Optional installation rollups from the same ledger as the panel."""
+
+    _attr_entity_registry_enabled_default = False
+    _attr_state_class = None
+
+    def __init__(self, manager, period, metric):
+        super().__init__(manager, f"{metric}_{period}", f"{metric.title()} {period}")
+        self.period = period
+        self.metric = metric
+        self._attr_device_class = "duration" if metric == "hours" else metric
+        self._attr_native_unit_of_measurement = {"energy": "kWh", "hours": "h", "power": "W"}[metric]
+        if metric == "power":
+            self._attr_state_class = "measurement"
+
+    @property
+    def available(self):
+        return bool(self.manager.cfg.get("energy") and self.native_value is not None)
+
+    @property
+    def native_value(self):
+        data = self.manager.energy.summary or {}
+        if self.metric == "power":
+            return data.get("watts")
+        row = data.get("periods", {}).get(self.period, {})
+        if self.metric == "hours":
+            return row.get("hours")
+        if row.get("valid"):
+            return round(row["measured"] + row["estimated"], 7)
+        return None
+
+    @property
+    def extra_state_attributes(self):
+        data = self.manager.energy.summary or {}
+        if self.metric == "power":
+            return {"partial": data.get("partial", True)}
+        return data.get("periods", {}).get(self.period, {})

@@ -210,7 +210,11 @@ async def ws(hass, connection, msg):
         if msg["op"] in ("journal", "clear_journal", "previous"):
             async with m.lock:
                 if msg["op"] == "previous":
-                    connection.send_result(msg["id"], dict(previous=m.data.get("previous"), revision=m.data["revision"]))
+                    connection.send_result(msg["id"], dict(
+                        previous=m.data.get("previous"),
+                        revisions=m.data.get("revisions", []),
+                        revision=m.data["revision"],
+                    ))
                     return
                 if msg["op"] == "clear_journal":
                     await m.journal.flush(clear=True)
@@ -242,7 +246,7 @@ async def ws(hass, connection, msg):
                 calendar_errors=sorted(m.agenda.failed),
                 status=m.status,
                 log=list(m.log),
-                **{k: v for k, v in m.data.items() if k != "previous"},
+                **{k: v for k, v in m.data.items() if k not in ("previous", "revisions")},
             ),
         )
     except (
