@@ -1,0 +1,31 @@
+name: Publish GLM 0.21 beta 1
+on:
+  push:
+    branches: [release/publish-021b1]
+    paths: [.github/workflows/publish-021b1.yml]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish and verify the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET: 7b184675ee8ecf56baeace422a4dfafd6ab7faab
+        run: |
+          set -euo pipefail
+          tag=v0.21.0-beta.1
+          test "$(gh api repos/$GH_REPO/git/ref/heads/feature/0.21.0 --jq .object.sha)" = "$TARGET"
+          stable=$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)
+          gh release create "$tag" --target "$TARGET" --prerelease --latest=false --title "Garden Lighting Manager $tag" --notes-file - <<'NOTES'
+          First 0.21 test build. Guided setup, global search, device replacement, configuration revisions, optional energy sensors, dashboard cards and binary light labels. Back up Home Assistant and export GLM settings first. Restart Home Assistant and reload the browser after updating. Start in observation mode. Physical validation is pending.
+
+          Primera beta de la 0.21. Incluye alta guiada, búsqueda global, sustitución de dispositivos, historial de configuración, sensores energéticos opcionales, tarjetas y etiquetas para luces binarias. Haz una copia de Home Assistant y exporta la configuración de GLM antes de actualizar. Reinicia Home Assistant y recarga el navegador. Empieza en observación. Queda pendiente la validación con dispositivos físicos.
+
+          [Testing guide · Guía de pruebas](https://github.com/DiegoFerG/ha-garden-lighting-manager/blob/v0.21.0-beta.1/docs/validation-021.md)
+          NOTES
+          test "$(gh api repos/$GH_REPO/commits/$tag --jq .sha)" = "$TARGET"
+          gh api repos/$GH_REPO/releases/tags/$tag --jq 'select(.prerelease and (.draft|not) and .name=="Garden Lighting Manager v0.21.0-beta.1") | .html_url' | grep -F '/releases/tag/v0.21.0-beta.1'
+          test "$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)" = "$stable"
