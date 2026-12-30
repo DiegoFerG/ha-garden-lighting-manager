@@ -8,6 +8,7 @@ Este índice cubre la base estable 0.20.0 y las novedades de desarrollo 0.21 enl
 
 | Tema | English | Español |
 |---|---|---|
+| Roadmap aprobado hasta 1.0 (funcionalidades previstas) | [Roadmap](../../ROADMAP.md) | [Roadmap](../../ROADMAP.es.md) |
 | Instalación, inicio rápido, perfiles, escenas y tarjetas | [Overview](../../README.md) | [Presentación](../../README.es.md) |
 | Acciones y condiciones de activación | [Actions](../en/actions.md) | [Acciones](../Acciones.md) |
 | Uso y puesta en servicio | [Guide](../en/setup.md) | [Guía](../Guia.md) |
