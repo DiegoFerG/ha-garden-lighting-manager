@@ -2,7 +2,7 @@
 
 Physical input gestures and lux conditions, individual control permissions, configuration review and recovery, decision history, public sensors and optional energy monitoring. Enable energy monitoring in GLM to use `custom:glm-energy`.
 
-**English** · [Español](README.es.md) · [Documentation index](docs/en/index.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
+**English** · [Español](README.es.md) · [Documentation index](docs/en/index.md) · [Roadmap to 1.0](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
 [Wiki](https://github.com/DiegoFerG/ha-garden-lighting-manager/wiki) · [Community](https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions) · [Report a bug or suggest a feature](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/new/choose) · [Changelog](CHANGELOG.md) · [Releases](https://github.com/DiegoFerG/ha-garden-lighting-manager/releases) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md)
 
