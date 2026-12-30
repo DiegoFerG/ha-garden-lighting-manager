@@ -6,7 +6,7 @@ jobs:
   regression:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
@@ -36,12 +36,12 @@ jobs:
       matrix:
         ha: ['2026.11.0', 'stable']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: docker run --rm --entrypoint python -v "$PWD:/project:ro" -w /project ghcr.io/home-assistant/home-assistant:${{ matrix.ha }} tests/smoke_ha.py
   hacs:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: hacs/action@main
         with:
           category: integration
