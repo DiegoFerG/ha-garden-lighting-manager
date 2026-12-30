@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.21.0-beta.1 (development)
+## 0.21.0-beta.2
+
+Contextual setup guides for lights, zones, groups, assignments, schedules, scenes, actions, events, inputs, meters and backups. Basic, Intermediate and Advanced views progressively expose controls while preserving drafts. [Validation](docs/validation-021.md).
+
+## 0.21.0-beta.1
 
 Guided setup, search, input maintenance, revision history, optional period sensors, interventions and recent decisions cards. [Validation](docs/validation-021.md).
 

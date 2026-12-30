@@ -1,6 +1,6 @@
 # Garden Lighting Manager · GLM
 
-**0.21.0-beta.1 en desarrollo** · [Guía por niveles y pruebas](docs/validation-021.md) · [English](README.en.md)
+**0.21.0-beta.2 en desarrollo** · [Guía por niveles y pruebas](docs/validation-021.md) · [English](README.en.md)
 
 [Validación unificada de la RC1](docs/rc1-020.md) · [Datos públicos](docs/datos-publicos.md) · [Energía](docs/energia.md)
 
