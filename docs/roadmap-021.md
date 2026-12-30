@@ -18,7 +18,10 @@ Facilitar la configuración cotidiana desde Home Assistant, conservar el acceso 
 | 4 | Documentar configuración básica, media y avanzada y datos públicos | [#44](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/44) | Alta |
 | 5 | Ampliar el catálogo de tarjetas Lovelace predefinidas | [#46](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/46) | Alta |
 | 6 | Exponer datos propios y estadísticas energéticas | [#45](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/45) y [#47](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/47) | Alta |
-| 7 | Evaluar asistentes para entradas físicas y acciones, y ayuda contextual | Ampliación propuesta de #43 | Media |
+| 7 | Asistentes para entradas físicas y acciones, ayuda contextual y puesta en marcha | #43 y [#50](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/50) | Alta |
+| 8 | Sustitución de dispositivos, habilitación y dependencias | [#48](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/48) | Alta |
+| 9 | Duplicación, búsqueda global y prueba de entradas | [#48](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/48) y [#50](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/50) | Media |
+| 10 | Historial de revisiones recuperables | [#49](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/49) | Media |
 
 ## 1. Documentación
 
@@ -64,6 +67,14 @@ GLM expone los datos que calcula, almacena o gestiona directamente. La temperatu
 - Ayuda contextual que explique el efecto de una opción y enlace a su sección de la guía.
 - Pruebas visuales de los recorridos básicos y avanzados en temas claro y oscuro, en móvil y escritorio.
 - Mejoras de diagnóstico basadas en incidencias reales de la RC1. Registrar reproducción y gravedad antes de ampliar el alcance.
+
+## 5. Mantenimiento y puesta en marcha
+
+- Sustituir dispositivos y conservar sus asociaciones compatibles; validar capacidades y autorización de control. Activar/desactivar luces, pulsadores y gestos de forma individual o agrupada y duplicar sus configuraciones con revisión de conflictos ([#48](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/48)).
+- Vista navegable de dependencias con accesos directos a los editores, también durante sustitución y eliminación ([#48](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/48)).
+- Historial acotado y recuperable de revisiones de configuración, con diferencias y recuperación como borrador ([#49](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/49)).
+- Buscador global, asistente de configuración inicial desde una instalación vacía y modo de prueba de detección de entradas que no emita órdenes por sí mismo ([#50](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/50)).
+- La simulación avanzada se reserva para después de 1.0.
 
 ## Criterios de aceptación
 
