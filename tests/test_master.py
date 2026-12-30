@@ -2,6 +2,7 @@
 
 import asyncio
 from copy import deepcopy
+from datetime import timedelta
 from types import SimpleNamespace as NS
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
@@ -193,10 +194,12 @@ class MasterTests(IsolatedAsyncioTestCase):
                 await import_module("glm." + platform).async_setup_entry(
                     self.hass, self.m.entry, entities.extend
                 )
-        self.assertEqual(len({x._attr_unique_id for x in entities}), 7)
+        self.assertEqual(len({x._attr_unique_id for x in entities}), 9)
         for ent in entities:
             await ent.async_added_to_hass()
-        _, stamp, duration, errors, healthy, ready, mode = entities
+        _, overview, catalog, stamp, duration, errors, healthy, ready, mode = entities
+        self.assertEqual(overview.extra_state_attributes["schema_version"], 1)
+        self.assertEqual(catalog.native_value, len(catalog.extra_state_attributes["scenes"]))
         self.assertTrue(healthy.is_on)
         self.assertFalse(ready.is_on)
         self.assertEqual(errors.native_value, 0)
@@ -213,3 +216,102 @@ class MasterTests(IsolatedAsyncioTestCase):
         for ent in entities:
             ent.remove()
         self.assertFalse(self.m.listeners)
+
+    async def test_individual_review_while_controlling(self):
+        await self.authorize()
+        await self.m.run("mode", "control")
+        await self.m.run("session", "arrival", True)
+        before = deepcopy(self.m.data)
+        cfg = deepcopy(self.m.cfg)
+        printer = "light.printer"
+        self.hass.states[printer] = NS(state="off", attributes={"supported_color_modes": ["onoff"]})
+        cfg["lights"][printer] = dict(cfg["lights"][LIGHT], live=True, enabled=False,
+                                      profile="", exclude_global=True)
+        cfg["effects"]["printer"] = dict(cfg["effects"]["arrival"], all=False,
+                                          targets={printer: 100}, name="Printer")
+        rev = before["revision"]
+        self.call.reset_mock()
+        cfg["lights"][printer]["guard"] = "sensor.permission"
+        self.hass.states["sensor.permission"] = NS(state="off")
+        with self.assertRaisesRegex(ValueError, "blocked"):
+            await self.m.run("review", rev, cfg)
+        self.hass.states["sensor.permission"].state = cfg["lights"][printer]["required"]
+        managers = self.hass.data[self.runtime_module.DOMAIN]
+        managers["other"] = NS(cfg={"lights": {printer: {"live": True}}})
+        with self.assertRaisesRegex(ValueError, "duplicate live light"):
+            await self.m.run("review", rev, cfg)
+        del managers["other"]
+        plan = await self.m.run("review", rev, cfg)
+        self.assertFalse(plan[printer]["send"])
+        self.assertEqual(plan[printer]["actions"], ["printer"])
+        self.assertEqual(self.m.data, before)
+        with self.assertRaisesRegex(ValueError, "review_permissions"):
+            await self.m.run("save", rev, cfg)
+        self.hass.states[printer].state = "on"
+        with self.assertRaisesRegex(ValueError, "review_permissions"):
+            await self.m.run("save", rev, cfg, grants=plan)
+        self.assertEqual(self.m.data, before)
+        self.hass.states[printer].state = "off"
+        await self.m.run("save", rev, cfg, grants=plan)
+        self.assertEqual(self.m.mode, "control")
+        self.call.assert_not_called()
+        await self.m.run("session", "printer", True)
+        self.assertEqual(self.call.await_args.args[2]["entity_id"], printer)
+        self.assertNotIn("brightness_pct", self.call.await_args.args[2])
+
+    async def test_inhibit_slow_services(self):
+        cfg = deepcopy(self.m.cfg)
+        cfg["lights"][LIGHT]["live"] = True
+        for i in range(4):
+            k = f"light.slow_{i}"
+            cfg["lights"][k] = deepcopy(cfg["lights"][LIGHT])
+            self.hass.states[k] = deepcopy(self.hass.states[LIGHT])
+        await self.m.run("save", self.m.data["revision"], cfg)
+        release = asyncio.Event()
+
+        async def stall(*args, **kwargs):
+            await release.wait()
+
+        self.call.side_effect = stall
+        clock = asyncio.get_running_loop().time
+        start = clock()
+        await asyncio.wait_for(self.m.run("mode", "control"), 2)
+        cycle = clock() - start
+        tasks = list(self.m.inflight.values())
+        self.assertEqual(len(tasks), 3)
+        await self.m.run()
+        self.assertEqual(self.call.await_count, 3)
+        start = clock()
+        await asyncio.wait_for(self.m.run("mode", "inhibited"), 1)
+        print(f"Slow services cycle {cycle:.3f}s, inhibit {clock()-start:.3f}s")
+        release.set()
+        await asyncio.gather(*tasks)
+        await self.m.run()
+        self.assertEqual(self.call.await_count, 3)
+        self.call.side_effect = None
+        await self.m.run("mode", "observe")
+        await self.m.run("mode", "control")
+        self.assertEqual(self.call.await_count, 8)
+
+    async def test_confirmation_after_slow_reply(self):
+        await self.authorize()
+        release = asyncio.Event()
+
+        async def service(*args, **kwargs):
+            await release.wait()
+
+        self.call.side_effect = service
+        await self.m.run("mode", "control")
+        task = self.m.inflight[LIGHT]
+        self.now += timedelta(seconds=9)
+        release.set()
+        await task
+        await self.m.run()
+        self.assertEqual(self.call.await_count, 1)
+        self.assertGreaterEqual(self.m.delivery[LIGHT]["next"], self.now.timestamp()+5)
+        self.hass.states[LIGHT].state = "on"
+        self.hass.states[LIGHT].attributes["brightness"] = 128
+        self.now += timedelta(seconds=6)
+        await self.m.run()
+        self.assertEqual(self.call.await_count, 1)
+        self.assertEqual(self.m.delivery[LIGHT]["phase"], "confirmed")

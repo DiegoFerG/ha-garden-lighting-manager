@@ -6,7 +6,7 @@ from copy import deepcopy
 from datetime import datetime, timedelta
 from types import SimpleNamespace as NS
 from unittest import IsolatedAsyncioTestCase
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from test_engine import DAY, LIGHT
 
@@ -25,7 +25,7 @@ class ManagerTests(IsolatedAsyncioTestCase):
             ]
         }
         modules["homeassistant.core"].callback = lambda fn: fn
-        modules["homeassistant.helpers.storage"].Store = lambda *args: AsyncMock()
+        modules["homeassistant.helpers.storage"].Store = lambda *args: AsyncMock(async_delay_save=Mock())
         event = modules["homeassistant.helpers.event"]
         event.async_track_state_change_event = lambda *a: lambda: None
         event.async_track_point_in_utc_time = lambda *a: lambda: None
@@ -379,3 +379,244 @@ class ManagerTests(IsolatedAsyncioTestCase):
         await m.run()
         self.assertEqual(m.availability.details["blocked"], [keys[2]])
         self.assertEqual(self.call.await_count, 2)
+
+    async def bind_inputs(self, *rules, **options):
+        cfg = deepcopy(self.m.cfg)
+        cfg["lights"][LIGHT].update(live=True, **options)
+        cfg["inputs"] = [
+            dict({"axis": "light", "target": LIGHT, "kind": "service"}, **r)
+            for r in rules
+        ]
+        await self.m.run("save", 0, cfg)
+
+    async def test_gestures_independent(self):
+        m = self.m
+        await self.bind_inputs(*[
+            dict(id=g, kind="event", entity="event.key", gesture=g,
+                 command=c, effect="arrival")
+            for g, c in zip(["single", "double", "triple", "long"],
+                            ["toggle", "auto", "toggle_action", "force"])
+        ])
+        async def press(g, old="a"):
+            await m.run("trigger", "event.key", dict(
+                old_state=NS(state=old), new_state=NS(state="b", attributes={"event_type": g})))
+        await press("single")
+        self.assertEqual(m.input_reports["single"]["result"], "inactive")
+        await m.run("mode", "control")
+        for old in ("unknown", "unavailable", "b"):
+            await press("triple", old)
+        self.assertEqual(m.status[LIGHT]["level"], 50)
+        await press("triple")
+        self.assertEqual(m.status[LIGHT]["level"], 75)
+        await press("triple")
+        self.assertEqual(m.status[LIGHT]["level"], 50)
+        for g, target in [("single", 100), ("single", 0), ("double", 50)]:
+            await press(g)
+            self.assertEqual(m.status[LIGHT]["level"], target)
+
+    async def test_force_lux_gate_and_manual_off(self):
+        m = self.m
+        self.hass.states[LIGHT].attributes["supported_color_modes"] = ["onoff"]
+        self.hass.states["sensor.guard"] = NS(state="on")
+        self.hass.states["sensor.lux"] = NS(state="200")
+        await self.bind_inputs(*[dict(id=c, command=c, meter="sensor.lux", lux=40)
+                                 for c in ("toggle", "force")], guard="sensor.guard", enabled=False)
+        await m.run("mode", "control")
+        await m.run("input", "toggle")
+        self.assertEqual(m.input_reports["toggle"]["result"], "skipped")
+        await m.run("input", "force")
+        await m.run("session", "arrival", True)
+        self.assertEqual(m.status[LIGHT]["level"], 100)
+        self.hass.states["sensor.guard"].state = "off"
+        self.call.reset_mock()
+        await m.run("input", "force")
+        self.call.assert_not_called()
+        self.hass.states["sensor.guard"].state = "on"
+        await m.run()
+        self.assertTrue(m.status[LIGHT]["intervention"]["forced"])
+        await m.run("manual", LIGHT, 0)
+        self.assertEqual(m.status[LIGHT]["level"], 0)
+
+    async def test_maintained_and_deadline(self):
+        m = self.m
+        switch = self.hass.states["binary_sensor.key"] = NS(state="off")
+        await self.bind_inputs(dict(id="key", command="off", kind="while_on",
+                                   entity="binary_sensor.key"),
+                               dict(id="test", command="scene", scene="night",
+                                    policy="timer", seconds=10))
+        await m.run("mode", "control")
+        for pos, target in [("on", 0), ("unknown", 50), ("on", 0), ("off", 50)]:
+            switch.state = pos
+            await m.run()
+            self.assertEqual(m.status[LIGHT]["level"], target)
+        await m.run("input", "test")
+        self.assertEqual(m.status[LIGHT]["level"], 15)
+        self.now += timedelta(seconds=11)
+        await m.run()
+        self.assertEqual(m.status[LIGHT]["level"], 50)
+
+    async def test_reject_duplicate_edge(self):
+        with self.assertRaisesRegex(ValueError, "input_duplicate"):
+            await self.bind_inputs(*[dict(id=k, command="toggle", kind=k,
+                                          entity="switch.key") for k in ("change", "fall")])
+
+    async def test_input_restart_preserves_deadline(self):
+        await self.bind_inputs(dict(id="timer", command="on", policy="timer", seconds=120))
+        await self.m.run("mode", "control")
+        await self.m.run("input", "timer")
+        recovered = self.runtime_module.Manager(self.hass, self.m.entry)
+        recovered.store.async_load.return_value = deepcopy(self.m.data)
+        self.hass.data[self.runtime_module.DOMAIN]["test"] = recovered
+        self.now += timedelta(seconds=90)
+        await recovered.load()
+        await recovered.run()
+        self.assertEqual(recovered.status[LIGHT]["level"], 100)
+        self.assertFalse(recovered.input_reports)
+        self.now += timedelta(seconds=31)
+        await recovered.run()
+        self.assertEqual(recovered.status[LIGHT]["level"], 50)
+
+    async def test_group_follow_respects_individual_authority(self):
+        cfg = deepcopy(self.m.cfg)
+        other = "light.second"
+        cfg["lights"][LIGHT]["live"] = True
+        cfg["lights"][other] = dict(cfg["lights"][LIGHT], guard="sensor.shared")
+        self.hass.states[other] = NS(state="off", attributes={})
+        self.hass.states["sensor.shared"] = NS(state="on")
+        self.hass.states["switch.key"] = NS(state="on")
+        cfg["groups"] = {"both": dict(name="Both", members=[LIGHT, other])}
+        cfg["inputs"] = [dict(id="switch", command="follow", kind="change",
+                              entity="switch.key", axis="group", target="both")]
+        await self.m.run("save", 0, cfg)
+        await self.m.run("mode", "control")
+        self.hass.states["sensor.shared"].state = "off"
+        await self.m.run("trigger", "switch.key", dict(
+            old_state=NS(state="off"), new_state=NS(state="on")))
+        self.assertEqual(self.m.input_reports["switch"]["result"], "partial")
+        self.assertEqual(self.m.status[LIGHT]["level"], 100)
+        self.assertNotIn(other, self.m.data["state"]["manual"])
+
+    async def test_stable_lux_and_sensor_loss(self):
+        sensor = self.hass.states["sensor.lux"] = NS(state="55")
+        opts = dict(command="on", meter="sensor.lux", lux=20, clear_lux=40, dwell=10)
+        await self.bind_inputs(dict(id="key", **opts), dict(id="hold", missing_lux="keep", **opts),
+                               dict(id="off", command="off", meter="sensor.lux", lux=20))
+        m = self.m
+        await m.run("mode", "control")
+
+        async def sample(value, seconds):
+            self.now += timedelta(seconds=seconds)
+            sensor.state = value
+            await m.run()
+            return m.lux["key"]["dark"]
+
+        self.assertFalse(await sample("20", 1))
+        self.assertIsNotNone(m.lux["key"]["until"])
+        await m.run("input", "key")
+        self.assertEqual(m.input_reports["key"]["result"], "skipped")
+        self.assertFalse(await sample("25", 5))
+        self.assertIsNone(m.lux["key"]["until"])
+        self.assertFalse(await sample("10", 6))
+        self.assertTrue(await sample("10", 10))
+        self.assertNotIn(LIGHT, m.data["state"]["manual"])
+        self.assertTrue(await sample("500", 1))
+        self.assertTrue(await sample("40", 3))
+        self.assertTrue(await sample("41", 10))
+        self.assertFalse(await sample("41", 10))
+        self.assertFalse(await sample("15", 1))
+        self.assertTrue(await sample("15", 10))
+        self.assertFalse(await sample("unavailable", 1))
+        self.assertTrue(m.lux["hold"]["dark"])
+        await m.run("input", "hold")
+        self.assertEqual(m.status[LIGHT]["level"], 100)
+        await m.run("input", "off")
+        self.assertEqual(m.status[LIGHT]["level"], 0)
+
+    async def test_invalid_lux_range(self):
+        with self.assertRaisesRegex(ValueError, "input_lux"):
+            await self.bind_inputs(dict(id="key", command="on", meter="sensor.lux",
+                                        lux=30, clear_lux=25))
+
+    async def test_history_restart_cap_clear_and_config_rollback(self):
+        m = self.m
+        before = deepcopy(m.cfg)
+        new = deepcopy(before)
+        new["journal"] = dict(days=1, limit=3)
+        new["lights"][LIGHT]["manual"] = 60
+        await m.run("save", 0, new)
+        self.assertEqual(m.data["previous"]["cfg"], before)
+        with self.assertRaisesRegex(ValueError, "configuration changed"):
+            await m.run("save", 0, before)
+        await m.run("manual", LIGHT, 60)
+        await m.run("manual", LIGHT, None)
+        self.assertEqual(len(m.journal.rows), 3)
+        self.assertTrue(any(r["origin"] == "manual" for r in m.journal.rows))
+        await m.journal.flush()
+        saved = deepcopy(m.journal.store.async_save.await_args.args[0])
+        m.journal.store.async_load.return_value = saved
+        m.journal.rows = []
+        await m.journal.load()
+        self.assertEqual(m.journal.rows, saved)
+        m.journal.store.async_delay_save.reset_mock()
+        await m.run()
+        m.journal.store.async_delay_save.assert_not_called()
+        self.now += timedelta(days=2)
+        await m.run()
+        self.assertTrue(all(x["at"] >= self.now.timestamp()-86400 for x in m.journal.rows))
+        await m.journal.flush(clear=True)
+        self.assertFalse(m.journal.rows)
+        m.journal.store.async_save.assert_awaited_with([])
+        await m.run("save", 1, m.data["previous"]["cfg"])
+        self.assertEqual(m.cfg, before)
+        self.assertEqual(m.data["previous"]["cfg"], new)
+
+    async def test_journal_failure_isolated(self):
+        m = self.m
+        m.journal.store.async_save.side_effect = OSError("disk")
+        with self.assertLogs("glm.journal", level="WARNING"):
+            await m.journal.flush()
+        await m.run("session", "arrival", True)
+        self.assertEqual(m.status[LIGHT]["level"], 75)
+        self.assertTrue(m.journal.error)
+
+    async def test_public_views_and_winner(self):
+        from glm.public_data import catalog, snapshot
+
+        m = self.m
+        other = "light.other"
+        cfg = deepcopy(m.cfg)
+        cfg["lights"][other] = dict(cfg["lights"][LIGHT], profile="other")
+        cfg["profiles"]["other"] = deepcopy(cfg["profiles"]["access"])
+        cfg["zones"] = {"pool": dict(name="Pool", members=[LIGHT, other])}
+        cfg["groups"] = {"front": dict(name="Front", members=[LIGHT])}
+        cfg["effects"]["second"] = dict(cfg["effects"]["arrival"], priority=70,
+                                         name="Second", blocked=["arrival"])
+        await m.run("save", 0, cfg)
+        await m.run("session", "arrival", True)
+        await m.run("session", "second", True)
+        data = snapshot(m)
+        self.assertTrue(data["multiple"])
+        self.assertIsNone(data["current"])
+        self.assertEqual(data["zones"]["pool"]["known"], 1)
+        self.assertEqual(data["zones"]["pool"]["total"], 2)
+        self.assertEqual(data["groups"]["front"]["target"], 75)
+        self.assertEqual(data["lights"][LIGHT]["source"], "second")
+        self.assertEqual(data["lights"][LIGHT]["effective"], "blocked")
+        candidates = {c["id"]: c for c in m.status[LIGHT]["candidates"]}
+        self.assertEqual(candidates["arrival"]["blocked_by"], "second")
+        self.assertEqual(candidates["second"]["reason"], "winner")
+        self.assertEqual(len(list(catalog(cfg))), 10)
+        self.call.assert_not_called()
+
+    async def test_history_delivery_phases(self):
+        m = self.m
+        cfg = deepcopy(m.cfg)
+        cfg["lights"][LIGHT]["live"] = True
+        await m.run("save", 0, cfg)
+        await m.run("mode", "control")
+        self.assertEqual(sum(r["result"] == "sent" for r in m.journal.rows), 1)
+        self.hass.states[LIGHT].state = "on"
+        self.hass.states[LIGHT].attributes["brightness"] = 128
+        self.now += timedelta(seconds=4)
+        await m.run()
+        self.assertEqual(m.journal.rows[-1]["result"], "confirmed")

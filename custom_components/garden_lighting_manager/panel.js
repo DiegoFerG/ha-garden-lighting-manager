@@ -72,6 +72,7 @@ class GardenPanel extends HTMLElement {
       "log",
       "effects",
       "backup",
+      "energy",
     ].includes(section)
       ? section
       : "summary";
@@ -101,6 +102,7 @@ class GardenPanel extends HTMLElement {
     const dark = value.themes?.darkMode;
     const scheme = dark == null ? "" : dark ? "dark" : "light";
     if (this.style.colorScheme !== scheme) this.style.colorScheme = scheme;
+    this.captureInput?.(this.h?.states,value.states);
     this.h = value;
     if (!this.data && !this.busy) this.request();
   }
@@ -118,6 +120,8 @@ class GardenPanel extends HTMLElement {
     }
     this.clockTimer = setInterval(() => this.tick(), 1000);
     this.timer = setInterval(() => {
+      if(this.page==="lights") this.refreshLux();
+      if(this.page==="energy" && Date.now()-(this.energyRefresh||0)>30000)this.readEnergy?.();
       if (
         this.h &&
         !this.busy &&
@@ -128,9 +132,362 @@ class GardenPanel extends HTMLElement {
     }, 5000);
   }
   disconnectedCallback() {
+    this.stopDetection?.();
     this.layoutObserver?.disconnect();
     clearInterval(this.timer);
     clearInterval(this.clockTimer);
+  }
+  inspectDialog(title) {
+    const d=this.node(this.root,"dialog",null,"planner");
+    d.onclose=()=>d.remove();
+    d.setAttribute("aria-label",title);
+    const head=this.node(d,"div",null,"plan-head");
+    this.button(head,this.t("Cerrar","Close"),()=>d.close());
+    this.node(head,"h2",title);
+    const tools=this.node(d,"div",null,"plan-tools");
+    const body=this.node(d,"article");
+    d.showModal();
+    return {d,tools,body};
+  }
+  actionLevel(cfg,e,k) {
+    if(e.all&&cfg.lights[k]?.exclude_global)return -1;
+    if(e.scope&&(!Object.values(e.scope).some(ids=>ids.length)||Object.entries(e.scope).some(([axis,ids])=>
+      ids.length&&!ids.some(i=>cfg[axis]?.[i]?.members.includes(k)))))return -1;
+    return e.targets?.[k]??(e.all||e.scope?e.level:-1);
+  }
+  lightImpact(cfg,k) {
+    const l=cfg.lights?.[k];
+    if(!l?.live)return {};
+    const effects={};
+    for(const [id,e] of Object.entries(cfg.effects||{})){
+      const level=this.actionLevel(cfg,e,k);
+      if(e.enabled&&level>=0)effects[id]={...e,targets:level};
+    }
+    const inputs=(cfg.inputs||[]).filter(b=>b.effect?effects[b.effect]:
+      b.axis==="light"?b.target===k:cfg[b.axis+"s"]?.[b.target]?.members.includes(k));
+    const control={...l};delete control.meter;
+    const profile=l.enabled?cfg.profiles?.[l.profile]:null;
+    const scoped=plan=>({...plan,rules:plan.rules?.map(rule=>({
+      ...rule,level:rule.overrides?.[k]??rule.level,overrides:undefined,
+    }))});
+    const profiles=profile?{...scoped(profile),variants:profile.variants?.map(scoped)}:null;
+    return {lights:control,profiles,effects,inputs,delivery:cfg.delivery};
+  }
+  configWarnings(cfg) {
+    const t=this.t.bind(this), warnings=new Set();
+    const warn=(field,msg)=>warnings.add(field+" · "+msg);
+    const binary=(id,n,field)=>{
+      const modes=this.h.states[id]?.attributes?.supported_color_modes;
+      if(n>0&&n<100&&modes?.length===1&&modes[0]==="onoff")
+        warn((cfg.lights[id]?.live?t("Control autorizado","Authorized"):t("Observación","Observation"))+" · "+field+" · "+id,
+          t("Luz binaria. Elige 0 o 100 % o excluye la luz de la acción.","Binary light. Choose 0 or 100% or exclude the light."));
+    };
+    for(const [pid,p] of Object.entries(cfg.profiles)){
+      const priorities=new Set();
+      for(const plan of [p,...p.variants||[]]){
+        if(plan.enabled===false)continue;
+        const path=p.name+(plan===p?"":" / "+plan.name);
+        if(plan.priority && plan.mode!=="weekly"){
+          if(priorities.has(plan.priority))warn(path,t("En caso de coincidencia gana la primera programación. Revisa las prioridades.","First match wins a tie. Check priorities."));
+          priorities.add(plan.priority);
+        }
+        const rules=plan.rules.filter(r=>r.enabled!==false);
+        if(!rules.length)warn(path,t("Sin escenas activas. Activa una escena.","No active scenes. Enable a scene."));
+        const starts=new Set();
+        for(const r of rules){
+          const at=[r.trigger,r.value,r.day].join("/");
+          if(starts.has(at))warn(path+" / "+r.name,t("Inicio repetido. Revisa el orden.","Repeated start. Check order."));
+          starts.add(at);
+          for(const [id,l] of Object.entries(cfg.lights))if(l.profile===pid&&l.enabled)
+            binary(id,r.overrides?.[id]??r.level,path+" / "+r.name);
+        }
+      }
+    }
+    const feeds=(src,id,seen=new Set())=>{
+      if(!src||seen.has(src))return false;
+      if(src===id)return true;
+      seen.add(src);
+      const members=this.h.states[src]?.attributes?.entity_id;
+      return (Array.isArray(members)?members:[members]).some(k=>k&&feeds(k,id,seen));
+    };
+    const loop=t("El disparador también es destino. Revisa el posible bucle.","Trigger is also a target. Check for feedback.");
+    for(const [id,e] of Object.entries(cfg.effects)){
+      if(!e.enabled)continue;
+      let count=0;
+      for(const k of Object.keys(cfg.lights)){
+        const level=this.actionLevel(cfg,e,k);
+        if(level<0)continue;
+        count++;binary(k,level,e.name);
+        if(feeds(e.trigger,k))warn(e.name+" / "+k,loop);
+      }
+      if(!count)warn(e.name,t("Sin destinos efectivos. Revisa grupos y exclusiones.","No effective targets. Review scope and exclusions."));
+      if((e.blocked||[]).some(a=>cfg.effects[a]?.blocked?.includes(id)))
+        warn(e.name,t("Bloqueo mutuo. Revisa prioridades y exclusiones.","Mutual blocking. Check priorities and exclusions."));
+    }
+    for(const b of cfg.inputs||[]){
+      const label=(b.entity||b.id)+" / "+(b.gesture||b.kind);
+      if(["start","toggle_action"].includes(b.command)&&!cfg.effects[b.effect]?.enabled)
+        warn(label,t("Acción ausente o desactivada. Revisa el destino.","Action missing or disabled. Check target."));
+      if(["on","off","toggle","scene"].includes(b.command)&&b.policy==="cancel"&&!b.kind.startsWith("while_"))
+        warn(label,t("Orden permanente. Configura una entrada Auto o un plazo.","Persistent command. Provide Auto or a timer."));
+      if(!["start","stop","toggle_action"].includes(b.command)&&b.kind!=="service"){
+        const targets=b.axis==="light"?[b.target]:cfg[b.axis+"s"]?.[b.target]?.members||[];
+        if(targets.some(id=>feeds(b.entity,id)))warn(label,loop);
+      }
+      if(["on","toggle"].includes(b.command)){
+        const ids=b.axis==="light"?[b.target]:cfg[b.axis+"s"]?.[b.target]?.members||[];
+        for(const k of ids)binary(k,cfg.lights[k]?.manual,label);
+      }
+    }
+    return [...warnings];
+  }
+  reviewConfig(cfg,save) {
+    const t=this.t.bind(this);
+    const {d,tools,body}=this.inspectDialog(t("Revisar cambios","Review changes"));
+    const old=JSON.parse(this.savedConfig||"{}");
+    const labels={energy:t("Energía","Energy"),meter:t("Medición","Meter"),power:t("Potencia","Power"),alerts:t("Alertas","Alerts"),
+      mute:t("Silenciar","Mute"),floor:t("Mínimo W","Minimum W"),seconds:t("Confirmación (s)","Confirmation (s)"),tolerance:t("Tolerancia","Tolerance"),minimum:t("Mínimo","Minimum"),maximum:t("Máximo","Maximum"),manual:t("Intensidad manual","Manual brightness"),
+      contact:t("Sensor de contacto","Contact sensor"),bridge:t("Orden REST","REST command"),
+      exclude_global:t("Excluir de acciones globales","Exclude from global actions"),lights:t("Luces","Lights"),profiles:t("Perfiles","Profiles"),inputs:t("Entradas","Inputs"),
+      effects:t("Acciones","Actions"),rules:t("Escenas","Scenes"),variants:t("Programaciones","Schedules"),
+      live:t("Permitir control real","Allow control"),value:t("Inicio","Start"),trigger:t("Disparo","Trigger"),
+      enabled:t("Habilitada","Enabled"),level:t("Intensidad","Level"),guard:t("Controlador","Controller"),
+      required:t("Estado permitido","Allowed state"),profile:t("Perfil","Profile"),zones:t("Zonas","Zones"),
+      groups:t("Grupos","Groups"),journal:t("Historial","History"),days:t("Días","Days"),limit:t("Registros","Records"),
+      delivery:t("Entrega","Delivery"),transition:t("Transición","Transition"),overrides:t("Por luz","Per light")};
+    const changes=[];
+    const pretty=v=>v==null?"—":typeof v==="boolean"?(v?t("Sí","Yes"):t("No","No")):String(v);
+    const walk=(a,b,path,section)=>{
+      if(a===b)return;
+      if((a&&typeof a==="object")||(b&&typeof b==="object")){
+        for(const k of new Set([...Object.keys(a||{}),...Object.keys(b||{})])){
+          const x=a?.[k],y=b?.[k];
+          const title=y?.name||x?.name||y?.entity||x?.entity||this.h.states[k]?.attributes?.friendly_name||labels[k]||k;
+          if(section==="lights"&&path.length===1&&!x&&y){
+            const modes=this.h.states[k]?.attributes?.supported_color_modes||[];
+            const type=modes.length===1&&modes[0]==="onoff"?t("Binaria","Binary"):
+              modes.length?t("Regulable","Dimmable"):t("Tipo desconocido","Unknown type");
+            changes.push({section,light:y,text:[t("Nueva luz","New light"),title,type,
+              cfg.profiles[y.profile]?.name||t("Manual","Manual"),
+              y.enabled?t("Con horario","Scheduled"):t("Sin horario","Unscheduled"),
+              y.live?t("Autorizada","Authorized"):t("Observación","Observation")].join(" · ")});
+            continue;
+          }
+          walk(x,y,[...path,title],section||k);
+        }
+      }else changes.push({section,text:path.join(" / ")+" · "+pretty(a)+" → "+pretty(b)});
+    };
+    walk(old,cfg,[]);
+    const previous=new Set(old.lights&&old.profiles&&old.effects?this.configWarnings(old):[]);
+    const all=this.configWarnings(cfg);
+    const warnings=all.filter(w=>!previous.has(w)), existing=all.filter(w=>previous.has(w));
+    const affected=[],added=[];
+    for(const k of new Set([...Object.keys(old.lights||{}),...Object.keys(cfg.lights)])){
+      if(!old.lights?.[k]?.live&&cfg.lights[k]?.live){added.push(k);continue}
+      const before=this.lightImpact(old,k),after=this.lightImpact(cfg,k);
+      const reasons=Object.keys(before).filter(key=>JSON.stringify(before[key])!==JSON.stringify(after[key]));
+      if(reasons.length)affected.push(k+" · "+(!after.lights?t("Retirar permiso","Revoke permission"):reasons.map(key=>labels[key]).join(", ")));
+    }
+    const select=this.node(tools,"select");
+    select.setAttribute("aria-label",t("Sección","Section"));
+    select.add(new Option(t("Todos los cambios","All changes")+" ("+changes.length+")",""));
+    for(const k of new Set(changes.map(r=>r.section)))select.add(new Option(labels[k]||k,k));
+    const show=()=>{
+      body.replaceChildren();
+      if(warnings.length)this.node(body,"strong",t("Avisos para revisar","Review warnings"));
+      for(const w of warnings)this.node(body,"p","⚠ "+w);
+      if(existing.length){
+        const details=this.node(body,"details");
+        this.node(details,"summary",t("Avisos anteriores","Existing warnings")+" ("+existing.length+")");
+        for(const w of existing)this.node(details,"p",w);
+      }
+      for(const r of changes)if(!select.value||r.section===select.value){
+        this.node(body,"p",r.text);
+        if(r.light){
+          const details=this.node(body,"details");
+          this.node(details,"summary",t("Mostrar configuración detallada","Show detailed settings"));
+          for(const [key,v] of Object.entries(r.light))
+            this.node(details,"p",(labels[key]||key)+" · "+pretty(v));
+        }
+      }
+    };
+    select.onchange=show;show();
+    let grants;
+    const commit=this.button(tools,t("Confirmar guardado","Confirm save"),()=>{
+      if(affected.length&&!confirm(t("Revisa las automatizaciones externas. Cambios que afectan al control real",
+        "Review external automations. Changes affecting real control")+"\n"+affected.join("\n")))return;
+      d.remove();save(grants);
+    },"active");
+    if(!added.length)return;
+    commit.disabled=true;
+    // Keep permission checks inside the scrollable body across section filters.
+    const permissions=this.node(body,"section");
+    select.onchange=()=>{show();body.prepend(permissions)};
+    body.prepend(permissions);
+    permissions.textContent=t("Comprobando permisos…","Checking permissions…");
+    this.h.callWS({type:"garden_lighting_manager/control",entry:this.entry,op:"review",
+      key:this.data.revision,value:cfg}).then(reply=>{
+      grants=reply.grants;
+      permissions.replaceChildren();
+      const checks=[];
+      for(const id of added){
+        const plan=grants[id];
+        const pct=v=>v==null?"—":v+" %";
+        this.node(permissions,"strong",id+" · "+pct(plan.actual)+" → "+pct(plan.target)+" · "+
+          (plan.send?t("Se enviará una orden al guardar","Will send on save"):t("Sin orden al guardar","No command on save")));
+        this.node(permissions,"p",labels.effects+" · "+(plan.actions.map(k=>cfg.effects[k]?.name||k).join(", ")||"—"));
+        const label=this.node(permissions,"label",t("He revisado las automatizaciones externas y autorizo esta luz","I reviewed external automations and authorize this light"));
+        const check=this.node(label,"input");
+        check.type="checkbox";
+        checks.push(check);
+        check.onchange=()=>{commit.disabled=!checks.every(c=>c.checked)};
+      }
+    }).catch(err=>{
+      permissions.textContent=t("No se pudo autorizar. Revisa la disponibilidad y el controlador. ","Authorization failed. Check availability and controller. ")+(err.message||err);
+    });
+  }
+  async openJournal() {
+    const t=this.t.bind(this),entry=this.entry;
+    const {d,tools,body}=this.inspectDialog(t("Historial de decisiones","Decision history"));
+    const call=op=>this.h.callWS({type:"garden_lighting_manager/control",entry,op});
+    const fail=()=>this.node(body,"p",t("No se pudo acceder al historial.","History unavailable."));
+    try{
+      const data=await call("journal");
+      if(!this.root.contains(d))return;
+      const cfg=this.data.cfg;
+      const filters={};
+      const filtered=()=>data.rows.filter(r=>Object.entries(filters).every(([k,s])=>
+        !s.value||(k==="zones"?r.zones.includes(s.value):r[k]===s.value)));
+      const show=()=>{
+        body.replaceChildren();
+        if(data.error)fail();
+        const rows=filtered().reverse();
+        this.node(body,"small",rows.length+" / "+data.rows.length);
+        for(const r of rows)this.node(body,"p",[new Date(r.at*1000).toLocaleString(this.h.language),r.light,
+          r.origin,r.command,r.binding,cfg.effects[r.action]?.name||r.action,r.scene,r.program,r.result,
+          r.revision!=null?"v"+r.revision:"",r.level!=null?"→ "+r.level+" %":"",
+          r.actual!=null?t("Real ","Actual ")+r.actual+" %":""].filter(Boolean).join(" · "));
+      };
+      for(const [k,name] of Object.entries({light:t("Luz","Light"),zones:t("Zona","Zone"),action:t("Acción","Action"),
+        origin:t("Origen","Origin"),result:t("Resultado","Result")})){
+        const s=filters[k]=this.node(this.node(tools,"label",name),"select");
+        s.add(new Option(t("Todos","All"),""));
+        for(const v of new Set(data.rows.flatMap(r=>r[k]||[])))
+          s.add(new Option((k==="action"?cfg.effects[v]?.name:k==="zones"?cfg.zones?.[v]?.name:null)||v,v));
+        s.onchange=show;
+      }
+      this.button(tools,t("Exportar anonimizado","Export anonymized"),()=>{
+        const aliases=new Map();
+        const mask=(k,v)=>{
+          if(!v)return null;
+          if(!aliases.has(k+":"+v))aliases.set(k+":"+v,k+"-"+(aliases.size+1));
+          return aliases.get(k+":"+v);
+        };
+        const safe=filtered().map(r=>({at:r.at,origin:r.origin,result:r.result,command:r.command,
+          level:r.level,actual:r.actual,revision:r.revision,light:mask("light",r.light),action:mask("action",r.action),
+          binding:mask("input",r.binding),scene:mask("scene",r.scene),program:mask("plan",r.program),
+          zones:r.zones.map(z=>mask("zone",z))}));
+        const a=document.createElement("a");
+        a.href=URL.createObjectURL(new Blob([JSON.stringify(safe)],{type:"application/json"}));
+        a.download="glm-history.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+      });
+      this.button(tools,t("Borrar historial","Clear history"),async()=>{
+        if(!confirm(t("¿Borrar todo el historial, incluidos los eventos ocultos?","Clear all history, including hidden events?")))return;
+        try{await call("clear_journal");d.remove()}catch{fail()}
+      });
+      show();
+    }catch{fail()}
+  }
+  inputConflict(cfg, b) {
+    if (!b.entity || b.kind === "service") return false;
+    const tokens = r => r.kind === "change" ? ["rise","fall"] :
+      [r.kind === "event" ? "gesture:" + r.gesture : r.kind];
+    return cfg.inputs.some(r => r !== b && r.entity === b.entity &&
+      tokens(r).some(x => tokens(b).includes(x)));
+  }
+  detectInput(add, only) {
+    this.stopDetection?.();
+    const t=this.t.bind(this), dialog=this.node(this.root,"dialog");
+    dialog.setAttribute("aria-label",t("Detectar entrada","Detect input"));
+    this.node(dialog,"h2",t("Detectar entrada","Detect input"));
+    this.node(dialog,"p",t("Pulsa el botón o cambia el interruptor. El detector solo escucha. Las reglas ya activas siguen funcionando.",
+      "Press the button or flip the switch. Detection only listens. Existing rules remain active."));
+    const status=this.node(dialog,"p");
+    status.setAttribute("role","status");
+    const list=this.node(dialog,"div"), seen=new Set();
+    const stop=()=>{
+      if(this.stopDetection!==stop)return;
+      clearTimeout(timer);
+      this.captureInput=null;
+      this.stopDetection=null;
+      dialog.remove();
+    };
+    this.button(dialog,t("Cerrar","Close"),stop);
+    dialog.onclose=stop;
+    dialog.oncancel=stop;
+    this.stopDetection=stop;
+    const timer=setTimeout(()=>{
+      this.captureInput=null;
+      status.textContent=t("Escucha finalizada. Puedes elegir un resultado o cerrar y repetir.",
+        "Listening ended. Choose a result or close and retry.");
+    },30000);
+    status.textContent=t("Escuchando durante 30 segundos…","Listening for 30 seconds…");
+    this.captureInput=(before,after)=>{
+      if(!before || !after || before===after)return;
+      for(const [entity,s] of Object.entries(after)){
+        if(only && entity!==only)continue;
+        const old=before[entity];
+        if(!old || old.state===s.state || [old,s].some(x=>x.attributes?.restored ||
+          ["unknown","unavailable",""].includes(x.state)))continue;
+        let kind="event",gesture="";
+        if(entity.startsWith("event."))gesture=s.attributes?.event_type;
+        else if(/^(binary_sensor|input_boolean|switch|sensor)\./.test(entity) &&
+          ["on","off"].includes(old.state) && ["on","off"].includes(s.state))
+          kind=s.state==="on"?"rise":"fall";
+        else if(entity.startsWith("sensor.") && (only || /single|double|triple|long|push|click|press|hold|release/i.test(s.state)))gesture=s.state;
+        else continue;
+        if(kind==="event"&&!gesture)continue;
+        const label=entity+" · "+(gesture || (kind==="rise"?"OFF → ON":"ON → OFF"));
+        if(seen.has(label)||seen.size>=30)continue;
+        seen.add(label);
+        const choice=this.button(list,t("Usar","Use")+" · "+label,()=>{
+          stop();add({entity,kind,gesture});
+        });
+        choice.style.cssText="display:block;max-width:100%;overflow-wrap:anywhere;white-space:normal;height:auto";
+      }
+    };
+    dialog.showModal();
+  }
+  showLux(el,b) {
+    const t=this.t.bind(this), v=this.data.input_lux?.[b.id];
+    const raw=this.h.states[b.meter]?.state;
+    const current=raw && Number(raw)>=0 && Number.isFinite(Number(raw)) ? raw+" lx" : t("Sin lectura","No reading");
+    const settings=[b.meter,b.lux,b.clear_lux??b.lux,b.dwell??0,b.missing_lux??"block"];
+    const active=v && JSON.stringify(v.settings)===JSON.stringify(settings);
+    el.textContent=current+" · "+(!active?t("Pendiente de guardar","Save to evaluate"):
+      (v.dark?t("Permite encender","On allowed"):t("Encendido bloqueado","On blocked"))+
+      (v.until?" · "+t("Cambio en ","Change in ")+Math.max(0,Math.ceil(v.until-Date.now()/1000))+" s":""));
+  }
+  async refreshLux() {
+    const nodes=this.root.querySelectorAll("[data-lux-reading]");
+    if(!nodes.length || this.luxReading || this.busy || !this.h?.callWS)return;
+    const data=this.data;
+    this.luxReading=true;
+    try {
+      const result=await this.h.callWS({type:"garden_lighting_manager/control",entry:this.entry,op:"lux"});
+      if(data===this.data && result.entry===this.entry){
+        data.input_lux=result.input_lux;
+        nodes.forEach(el=>this.showLux(el,el.binding));
+      }
+    } catch { nodes.forEach(el=>el.textContent=this.t("Sin conexión","Disconnected")); }
+    finally {this.luxReading=false;}
+  }
+  luxReadingRow(parent,b) {
+    const el=this.node(parent,"small");
+    el.dataset.luxReading=b.id;
+    el.binding=b;
+    this.showLux(el,b);
+    return el;
   }
   pick(input, key) {
     const t = this.t.bind(this),
@@ -373,7 +730,7 @@ class GardenPanel extends HTMLElement {
   t(es, en) {
     return this.h.language?.startsWith("es") ? es : en;
   }
-  async request(op = "read", key, value) {
+  async request(op = "read", key, value, grants) {
     if (this.busy && !(op === "mode" && ["observe", "inhibited"].includes(key)))
       return;
     this.inflight = (this.inflight || 0) + 1;
@@ -386,6 +743,7 @@ class GardenPanel extends HTMLElement {
         op,
         key,
         value,
+        ...(grants ? {grants} : {}),
       });
       if (seq !== this.requestSeq) return;
       if (
@@ -432,6 +790,14 @@ class GardenPanel extends HTMLElement {
     } catch (error) {
       const t=this.t.bind(this);
       const errors={
+        "configuration changed":t("Otra sesión cambió la configuración. Descarga el borrador en Copias y recarga antes de continuar.","Settings changed elsewhere. Download your draft in Backups and reload."),
+        journal:t("Historial: elige entre 1 y 90 días y entre 1 y 3000 registros.","Choose 1–90 days and 1–3000 records."),
+        input_duplicate:t("Hay dos asociaciones para el mismo gesto o cambio.","Duplicate gesture or edge."),
+        input_source:t("Revisa la entidad y el gesto exacto de la entrada.","Check the input entity and gesture."),
+        input_scene:t("Elige una escena común a los destinos.","Choose a scene shared by all targets."),
+        review_permissions:t("Ha cambiado la previsión. Revisa de nuevo los permisos.","Forecast changed. Review permissions again."),
+        input_action:t("Selecciona una acción existente.","Select an existing action."),
+        input_lux:t("Revisa el sensor, el umbral superior (≥ inferior) y la espera de 0 a 3600 s.","Check sensor, upper threshold (≥ lower) and delay (0–3600 s)."),
         time:this.hourError(),"HH:MM":this.hourError(),
         Calendar:t("Selecciona una entidad de calendario válida.","Select a valid calendar."),
         "clock order":t("Revisa el orden de las horas y los días de aplicación.","Check the time and day order."),
@@ -1460,6 +1826,7 @@ class GardenPanel extends HTMLElement {
     viewport.scrollTop = top;
   }
   draw() {
+    this.stopDetection?.();
     const t = this.t.bind(this),
       data = this.data,
       cfg = data.cfg;
@@ -1493,7 +1860,12 @@ dialog{background:var(--glm-card);color:inherit;border:1px solid var(--glm-line)
 .planner .plan-tools{max-height:48dvh;overflow:auto;flex-shrink:0;align-items:end}
 .planner .plan-tools label{flex:1 1 125px;min-width:0;margin:0}
 .planner .plan-tools :is(select,input){width:100%;min-width:0;box-sizing:border-box}
-.planner .plan-tools select,.planner .plan-tools option,.criteria select,.criteria option{color:var(--primary-text-color,CanvasText);background-color:var(--card-background-color,var(--primary-background-color,Canvas))}
+select{color-scheme:inherit}
+select,select option,select optgroup,datalist option{color:var(--primary-text-color,CanvasText);background-color:var(--card-background-color,var(--primary-background-color,Canvas))}
+select option:checked,select option:hover,select option:focus{background-color:Highlight;color:HighlightText}
+select option:disabled{color:GrayText;background-color:Canvas}
+@media (forced-colors:active){select,select option,select optgroup,datalist option{forced-color-adjust:auto;color:CanvasText;background-color:Canvas}select option:checked{background-color:Highlight;color:HighlightText}select option:disabled{color:GrayText}}
+select:focus-visible{outline:2px solid var(--primary-color,Highlight)}
 .planner article{min-height:0;overflow:auto;overscroll-behavior:contain}
 .planner p[role=status]{margin:5px 0;font-size:.88em}
 @media(max-width:600px){.planner[open]{padding:8px;max-height:96dvh}.planner .plan-head h2{font-size:1em}.planner .plan-tools button{flex:auto;min-height:36px;margin:0;padding:3px 6px;font-size:.85em}}
@@ -1717,6 +2089,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       matrix: t("Asignaciones", "Assignments"),
       log: t("Diagnóstico", "Diagnostics"),
       effects: t("Acciones", "Actions"),
+      energy: t("Energía","Energy"),
       backup: t("Copias", "Backups"),
     };
     const home = this.page === "summary";
@@ -1848,6 +2221,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         matrix: "table-check",
         log: "pulse",
         effects: "lightning-bolt-outline",
+        energy:"flash-outline",
         backup: "backup-restore",
       };
       const nav = this.node(viewport, "nav");
@@ -1870,6 +2244,132 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       )
         el.open = previous;
     }
+  }
+  energyPage(main,cfg,friendly){
+    const t=this.t.bind(this),add=this.node.bind(this);
+    const settings=add(main,"section",null,"effect");
+    this.field(settings,{energy:!!cfg.energy},"energy",t("Registrar consumo","Track energy"),null,v=>{
+      cfg.energy=v;this.updateDraft();
+    });
+    add(settings,"p",t("Lecturas cada 30 s. Guarda los ajustes para aplicarlos. Las alertas nunca envían órdenes.",
+      "Readings every 30 s. Save to apply. Alerts never send commands."));
+    const controls=add(settings,"details");
+    add(controls,"summary",t("Sensores y alertas por luz","Sensors and alerts by light"));
+    const names={all:t("Instalación","Installation")};
+    const options=(units,id)=>{
+      const list={"":t("Automático","Automatic"),none:t("Ninguno","None")};
+      for(const [k,s] of Object.entries(this.h.states)){
+        if(k.startsWith("sensor.")&&units.includes(s.attributes?.unit_of_measurement)&&!s.attributes.glm_energy_entry)
+          list[k]=friendly(k)+" · "+k;
+      }
+      if(id&&!list[id])list[id]=id+" (?)";
+      return list;
+    };
+    for(const [id,l] of Object.entries(cfg.lights)){
+      names[id]=friendly(id);
+      const box=add(controls,"details",null,"block");
+      add(box,"summary",names[id]);
+      const row=add(box,"div",null,"filters");
+      const m={power:"",energy:"",alerts:false,mute:false,floor:0.1,tolerance:35,seconds:120,...l.meter};
+      const edit=(key,label,opts)=>{
+        const field=this.field(row,m,key,label,opts,()=>{l.meter={...m};this.updateDraft()});
+        return field;
+      };
+      edit("power",t("Potencia","Power"),options(["W","kW"],m.power));
+      edit("energy",t("Contador acumulado","Cumulative meter"),options(["Wh","kWh"],m.energy));
+      edit("alerts",t("Detectar anomalías","Detect anomalies"));
+      edit("mute",t("Silenciar","Mute"));
+      Object.assign(edit("floor",t("Mínimo encendida (W)","Minimum when on (W)")),{min:0,max:100000,step:"any"});
+      Object.assign(edit("tolerance",t("Tolerancia (%)","Tolerance (%)")),{min:1,max:500});
+      Object.assign(edit("seconds",t("Confirmación (s)","Confirmation (s)")),{min:30,max:86400});
+    }
+    for(const [axis,label] of [["zones",t("Zona","Zone")],["groups",t("Grupo","Group")],["profiles",t("Perfil","Profile")]])
+      for(const [id,obj] of Object.entries(cfg[axis]||{}))names[axis+"/"+id]=label+" · "+obj.name;
+    const filters=add(main,"div",null,"filters"),period=add(filters,"select");
+    period.setAttribute("aria-label",t("Periodo","Period"));
+    for(const [key,label] of Object.entries({day:t("Hoy","Today"),week:t("Semana","Week"),month:t("Mes","Month"),year:t("Año","Year")}))
+      period.add(new Option(label,key));
+    const display=add(main,"section",null,"energy-data");
+    const fmt=(n,d=3)=>n==null?"—":n.toLocaleString(this.h.language,{maximumFractionDigits:d});
+    const states={normal:"Normal",disabled:t("Avisos desactivados","Alerts disabled"),offline:t("Luz sin comunicación","Light offline"),
+      missing:t("Sin lectura","No reading"),shared:t("Medidor compartido","Shared meter"),transition:t("Transición","Transition"),
+      pending:t("Por confirmar","Pending"),off:t("Apagada","Off"),learning:t("Aprendiendo","Learning"),
+      low:t("Consumo bajo","Low consumption"),deviation:t("Desviación","Deviation")};
+    const evidence=v=>[names[v.key]||v.key,states[v.reason],fmt(v.level)+" %",fmt(v.w)+" W",
+      v.expected!=null?t("Referencia ","Reference ")+fmt(v.expected)+" W":"",v.muted?t("Silenciada","Muted"):""].filter(Boolean).join(" · ");
+    let seq=0, csv=[];
+    const render=async()=>{
+      const n=++seq;this.energyRefresh=Date.now();
+      download.disabled=true;
+      try{
+        const r=await this.h.callWS({type:"garden_lighting_manager/control",entry:this.entry,op:"energy",key:period.value});
+        if(n!==seq)return;
+        if(r.error)throw Error(t("Medición no disponible","Metering unavailable"));
+        const opened=display.querySelector("details")?.open;
+        const x=display.querySelector(".energy-table")?.scrollLeft||0;
+        const y=display.querySelector(".energy-chart")?.scrollTop||0;
+        display.replaceChildren();
+        if(r.enabled===false)add(display,"p",t("Registro desactivado. Se conserva el historial.","Recording off. History retained."));
+        else if(r.sampled)add(display,"small",t("Última lectura · ","Last sample · ")+new Date(r.sampled*1000).toLocaleString(this.h.language,{timeZone:this.h.config?.time_zone}));
+        else if(!Object.keys(r.live).length)add(display,"p",t("Esperando la primera lectura…","Waiting for first sample…"));
+        const partial=Object.values(r.live).some(v=>v.w==null);
+        add(display,"h2",fmt(r.watts,2)+" W"+(partial?t(" · Parcial"," · Partial"):""));
+        const labels=[t("Ámbito","Scope"),t("Desde","From"),t("Medidos (kWh)","Measured (kWh)"),t("Estimados (kWh)","Estimated (kWh)"),t("Horas encendida","Hours on"),t("Cobertura","Coverage")];
+        csv=[labels];
+        add(display,"p",t("Periodo actual hasta ahora y periodo anterior completo. Las horas suman el tiempo encendido de cada luz.",
+          "Current period to date and previous full period. Hours sum each light’s on-time."));
+        const wrap=add(display,"div",null,"energy-table");wrap.style.overflowX="auto";
+        const table=add(wrap,"table"),head=add(table,"tr");
+        for(const label of labels)add(head,"th",label);
+        for(const id of new Set([...Object.keys(names),...Object.keys(r.current),...Object.keys(r.previous)])){
+          for(const [data,date] of [[r.current,r.start],[r.previous,r.prior]]){
+            const v=data[id];
+            if(!v&&data===r.previous)continue;
+            const values=[names[id]||id,date,v?.measuredTime?v.measured:null,v?.estimatedTime?v.estimated:null,
+              v&&v.unknown<v.possible?v.hours:null,!v?t("Sin datos","No data"):v.partial?t("Parcial","Partial"):t("Completa","Complete")];
+            csv.push(values);
+            const tr=add(table,"tr");
+            if(data===r.previous)tr.className="muted";
+            for(const value of values)add(tr,"td",typeof value==="string"?value:fmt(value,5));
+          }
+        }
+        add(display,"h3",t("Evolución diaria · kWh","Daily trend · kWh"));
+        const days=Object.entries(r.trend);
+        const max=Math.max(.000001,...days.map(([,v])=>v.measured+v.estimated));
+        const graph=add(display,"div",null,"energy-chart");graph.style.cssText="max-height:17em;overflow:auto";
+        for(const [d,v] of days.reverse()){
+          const line=add(graph,"div",null,"filters");
+          add(line,"span",d);
+          if(!v.valid){add(line,"span","—");continue}
+          const bar=add(line,"progress");
+          bar.max=max;bar.value=v.measured+v.estimated;bar.style.accentColor="var(--primary-color)";
+          bar.setAttribute("aria-label",d);
+          add(line,"span",fmt(bar.value,5)+(v.estimatedTime?" ≈":"")+(v.partial?" *":""));
+        }
+        wrap.scrollLeft=x;graph.scrollTop=y;
+        download.disabled=false;
+        add(display,"small",t("≈ incluye estimación · * cobertura parcial","≈ includes estimate · * partial coverage"));
+        add(display,"h3",t("Lecturas y diagnóstico","Readings and diagnostics"));
+        for(const [key,v] of Object.entries(r.live)){
+          const item=add(display,"p",(v.alarm?"⚠ ":"")+evidence({...v,key}));
+          add(item,"br");add(item,"small",[v.power,v.energy].filter(Boolean).join(" · ")||"—");
+        }
+        const history=add(display,"details");history.open=!!opened;
+        add(history,"summary",t("Historial de anomalías","Anomaly history")+" ("+r.events.length+")");
+        for(const v of r.events)add(history,"p",new Date(v.at*1000).toLocaleString(this.h.language,{timeZone:this.h.config?.time_zone})+" · "+evidence(v));
+      }catch(err){if(seq===n){csv=[];display.textContent=err.message||String(err)}}
+    };
+    this.button(filters,t("Actualizar","Refresh"),render);
+    const download=this.button(filters,"CSV",()=>{
+      if(!csv.length)return;
+      const escape=v=>'"'+String(v??"").replace(/^([\s]*[=+@-])/,"'$1").replaceAll('"','""')+'"';
+      const url=URL.createObjectURL(new Blob(["\ufeff"+csv.map(row=>row.map(escape).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"}));
+      const link=document.createElement("a");link.href=url;link.download="glm-"+period.value+".csv";link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    });
+    this.readEnergy=render;
+    period.onchange=render;
+    render();
   }
   drawContent(main, header) {
     const t = this.t.bind(this),
@@ -2001,28 +2501,19 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
               return this.notice(id + " · " + error);
             }
           }
+          const conflict=cfg.inputs?.find(b=>this.inputConflict(cfg,b));
+          if(conflict){
+            this.page="lights";this.openInput=conflict.id;this.draw();
+            this.root.querySelector("[data-conflict]")?.scrollIntoView?.({block:"center"});
+            return this.notice(t("Disparo duplicado en ","Duplicate trigger on ")+conflict.entity);
+          }
           if(!this.validateScenes(cfg)) return;
-          const live = Object.keys(cfg.lights).filter(
-            (k) => cfg.lights[k].live,
-          );
-          if (
-            live.length &&
-            !confirm(
-              t(
-                "Confirma que has revisado las automatizaciones externas. Luces autorizadas: ",
-                "Confirm external automations have been reviewed. Authorized lights: ",
-              ) +
-                live.join(", ") +
-                (data.mode === "control"
-                  ? t(
-                      ". Guardar puede actuar inmediatamente.",
-                      ". Saving may act immediately.",
-                    )
-                  : ""),
-            )
-          )
-            return;
-          this.request("save", data.revision, cfg);
+          const missing=(cfg.inputs||[]).find(b=>b.kind!=="service"&&(!b.entity||b.kind==="event"&&!b.gesture?.trim()));
+          if(missing){
+            this.page="lights";this.openInput=missing.id;this.draw();
+            return this.notice(t("Completa la entrada y el gesto en Pulsadores e interruptores.","Complete input and gesture in Buttons and switches."));
+          }
+          this.reviewConfig(cfg,grants=>this.request("save", data.revision, cfg, grants));
         },
         "active",
       );
@@ -2325,7 +2816,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       }
     }
     const target = (parent, e, k, label) => {
-      if (!matches(e.scope, k)) {
+      if ((e.all && cfg.lights[k]?.exclude_global) || !matches(e.scope, k)) {
         this.node(
           parent,
           "small",
@@ -2862,8 +3353,25 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       }
     }
     if (this.page === "log") {
+      this.button(main,t("Historial de decisiones","Decision history"),()=>this.openJournal());
       this.button(main,t("Por qué se eligió esta programación","Explain schedule"),()=>this.planning("why"));
       if(this.h.user?.is_admin) this.button(main,t("Descargar diagnóstico anonimizado","Download anonymized diagnostics"),()=>this.planning("support"));
+      if (cfg.inputs?.length) {
+        const panel = this.card(main,t("Últimas órdenes de entrada","Last input commands"));
+        const outcomes={inactive:t("Modo sin control","Not in control"),started:t("Acción activada","Action started"),
+          stopped:t("Acción cancelada","Action cancelled"),applied:t("Orden aceptada","Accepted"),
+          partial:t("Aceptada en parte","Partially accepted"),condition:t("Condición incumplida","Condition not met"),
+          skipped:t("Sin destinos disponibles o condición incumplida","No available targets or unmet condition")};
+        for(const b of cfg.inputs){
+          const report=data.input_reports?.[b.id];
+          this.node(panel,"div",[b.kind==="service"?b.id:b.entity,b.kind==="event"?b.gesture:b.kind,
+            b.command,b.effect&&["start","stop","toggle_action"].includes(b.command)?cfg.effects[b.effect]?.name:
+              b.axis==="light"?friendly(b.target):cfg[b.axis+"s"]?.[b.target]?.name,
+            report?new Date(report.at*1000).toLocaleString(this.h.language):"—",
+            outcomes[report?.result]||t("Sin registro","No record")].join(" · "));
+          if(data.input_lux?.[b.id])this.luxReadingRow(panel,b);
+        }
+      }
       if (data.health) {
         master();
         const h = data.health;
@@ -3085,9 +3593,36 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         const dev = this.h.states[k];
         const row = (name, value) =>
           this.node(box, "div", name + " · " + (value ?? "—"));
+        const why=this.node(box,"details");
+        why.dataset.key="why:"+k;
+        this.node(why,"summary",t("¿Por qué está así?","Why this state?"));
+        const l=cfg.lights[k], manual=r.intervention;
+        const line=(label,v)=>this.node(why,"p",label+" · "+v);
+        line(t("Base","Base"),[cfg.profiles[l.profile]?.name,r.program||t("Predeterminada","Default"),
+          r.scene||"—",r.scheduled==null?"—":r.scheduled+" %"].filter(Boolean).join(" / "));
+        line(t("Origen","Source"),manual?.forced?t("Encendido forzado","Forced on"):cfg.effects[r.source]?.name||translate(r.source));
+        const end=r.end||r.manual_end;
+        if(end)line(t("Vence","Expires"),new Date(end*1000).toLocaleString(this.h.language));
+        else if(r.source==="manual")line("Auto",manual?.policy?.startsWith("while_")?t("Al soltar","On release"):t("Al cancelar","On cancel"));
+        const reasons={winner:t("Seleccionada","Selected"),blocked:t("Inhibida por","Blocked by"),
+          priority:t("Menor prioridad o desempate","Priority or tie-break"),forced:t("Encendido forzado","Forced on"),
+          manual:t("Control manual","Manual control"),skipped:t("Excluida","Skipped")};
+        for(const a of r.candidates||[])line(cfg.effects[a.id]?.name||a.id,
+          ["P"+a.priority,a.level+" %",reasons[a.reason],cfg.effects[a.blocked_by]?.name].filter(Boolean).join(" · "));
+        line(t("Permiso de control","Control permission"),[l.live?t("Autorizada","Authorized"):t("Sin autorizar","Not authorized"),
+          l.guard,r.authority,translate(r.gate)].filter(Boolean).join(" · "));
+        line(t("Entrega","Delivery"),[translate(r.phase||r.gate),t("Objetivo ","Target ")+(r.level??"—")+" %",t("Real ","Actual ")+(r.actual??"—")+" %"].join(" · "));
         row(t("Entidad", "Entity"), k);
         row(t("Estado", "State"), translate(r.gate));
         row(t("Autoridad", "Guard"), r.authority);
+        if(r.intervention){
+          const v=r.intervention;
+          row(t("Origen manual","Manual origin"),v.origin);
+          row(t("Vuelta a Auto","Return to Auto"),v.end?
+            new Date(v.end*1000).toLocaleString(this.h.language,{timeZone:this.h.config?.time_zone}):
+            v.policy.startsWith("while_")?t("Al salir de la posición","When released"):
+            t("Hasta cancelar o pulsar Auto","Until cancelled or Auto"));
+        }
         if (r.delivery) {
           const d = r.delivery;
           const stamp = (x) =>
@@ -3285,23 +3820,20 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           ),
         });
         this.field(box, l, "enabled", t("Horario", "Schedule"));
-        const permission = this.field(
+        this.field(
           box,
           l,
           "live",
           t("Permitir control real", "Allow live control"),
         );
-        if (data.mode === "control" && !l.live) {
-          permission.disabled = true;
-          this.node(
-            box,
-            "small",
-            t(
-              "Pasa a Observación o Inhibido para autorizar otra luz.",
-              "Switch to Observation or Inhibited to authorize another light.",
-            ),
-          );
-        }
+        this.field(box,{exclude_global:!!l.exclude_global},"exclude_global",
+          t("Excluir de acciones globales","Exclude from global actions"),null,v=>{
+            if(v) l.exclude_global=true;
+            else delete l.exclude_global;
+            this.updateDraft();
+          });
+        this.node(box,"small",t("Solo afecta a «Todas las luces». Se mantienen las acciones individuales, por zona o grupo.",
+          "Only affects All lights. Individual, zone and group actions still apply."));
         const attrs = this.h.states[k]?.attributes || {};
         const modes = attrs.supported_color_modes || [];
         const basic = modes.length === 1 && modes[0] === "onoff";
@@ -3421,6 +3953,158 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         }
       };
       renderAliases();
+      const inputCard = this.card(main, t("Pulsadores e interruptores", "Buttons and switches"));
+      this.node(inputCard,"p",t(
+        "Cada gesto ejecuta una sola orden en modo Control. Usa Seguir estado si el interruptor ya actúa sobre la salida. Para eventos del bus utiliza una automatización con run_input.",
+        "Each gesture runs one command in Control mode. Follow state if the switch already operates the output. For bus events use an automation with run_input."));
+      const addInput=(seed={})=>{
+        const id=this.uid();
+        (cfg.inputs??=[]).push({id,entity:"",kind:"event",gesture:"",command:"toggle",axis:"light",
+          target:lights[0]||"",policy:"next",seconds:300,meter:"",lux:30,...seed});
+        this.openInput=id;this.updateDraft();drawInputs();
+        rows.querySelector("details[open]")?.scrollIntoView?.({block:"nearest"});
+      };
+      const groupKey=b=>b.kind==="service"?"service":b.entity||"";
+      const drawInputs = () => {
+        rows.replaceChildren();
+        const groups=new Map();
+        for(const b of cfg.inputs||[]){
+          const key=groupKey(b);
+          if(!groups.has(key)){
+            const group=this.node(rows,"section");
+            group.style.cssText="border-left:3px solid var(--primary-color);padding:0 10px;overflow-wrap:anywhere;min-width:0";
+            groups.set(key,group);
+            this.node(group,"h3",key==="service"?"Home Assistant":key?friendly(key):t("Nueva entrada","New input"));
+            if(key && key!=="service"){
+              this.node(group,"div",key);
+              this.button(group,t("＋ Gesto","＋ Gesture"),()=>addInput({entity:key,kind:b.kind==="event"?"event":"rise"}));
+              this.button(group,t("Detectar aquí","Detect here"),()=>this.detectInput(addInput,key));
+            }
+          }
+          const box=this.node(groups.get(key),"details");
+          box.ontoggle=()=>{if(!box.open && rows.contains(box) && groupKey(b)!==key)drawInputs()};
+          box.open = this.openInput === b.id;
+          const heading = this.node(box,"summary");
+          const row = this.node(box,"div",null,"editor");
+          const refresh = () => {this.openInput=b.id;this.updateDraft();drawInputs()};
+          const field = (key,title,opts,change) => this.field(row,b,key,title,opts,change);
+          const kinds = {event:t("Gesto o evento","Gesture or event"), rise:"OFF → ON",fall:"ON → OFF",
+            change:t("Cualquier cambio","Either edge"),while_on:t("Mientras esté en ON","While ON"),
+            while_off:t("Mientras esté en OFF","While OFF"),service:t("Automatización HA","HA automation")};
+          const held = b.kind.startsWith("while_");
+          const commands = {on:t("Encender","On"),off:t("Apagar","Off"),scene:t("Aplicar escena","Apply scene")};
+          if (held || b.kind==="change") commands.follow=t("Seguir estado","Follow state");
+          if (!held) Object.assign(commands,{
+            toggle:t("Conmutar luz","Toggle light"),force:t("Conmutar encendido forzado","Toggle forced on"),
+            auto:"Auto",start:t("Activar acción","Start action"),stop:t("Cancelar acción","Stop action"),
+            toggle_action:t("Conmutar acción","Toggle action")});
+          const caption=()=>{
+            const effect=["start","stop","toggle_action"].includes(b.command);
+            const target=effect?cfg.effects[b.effect]?.name:b.axis==="light"&&b.target?friendly(b.target):cfg[b.axis+"s"]?.[b.target]?.name;
+            const actionCfg=cfg.effects[b.effect];
+            const duration=effect?(b.command==="stop"?"":actionCfg?.kind==="event"?"30 s":
+              actionCfg?.duration?actionCfg.duration+" min":t("Hasta cancelar","Until cancelled")):
+              b.command==="auto"?"":held?kinds[b.kind]:
+              b.command==="force"?t("Hasta apagar","Until off"):b.policy==="timer"?b.seconds+" s":
+              b.policy==="cancel"?t("Hasta cancelar","Until cancelled"):b.policy==="immediate"?"1 s":t("Hasta la siguiente escena","Until next scene");
+            const duplicate=this.inputConflict(cfg,b);
+            heading.toggleAttribute("data-conflict",duplicate);
+            heading.textContent=[b.kind==="service"?b.id:b.kind==="event"?b.gesture||kinds.event:kinds[b.kind],
+              commands[b.command],target,b.command==="scene"?row.querySelector('[data-field="scene"]')?.selectedOptions[0]?.textContent:"",
+              held?"":duration,duplicate?t("⚠ Disparo duplicado. Cambia el gesto.","⚠ Duplicate trigger. Change gesture."):""].filter(Boolean).join(" · ");
+          };
+          box.updateCaption=caption;
+          box.addEventListener("input",()=>{
+            rows.querySelectorAll("details").forEach(d=>d.updateCaption?.());
+          });
+          caption();
+          field("kind",t("Disparo","Trigger"),kinds,()=>{b.command="on";refresh()});
+          if(b.kind==="service") {
+            this.node(row,"small","garden_lighting_manager.run_input · entry_id = "+this.entry+" · input_id = "+b.id);
+          } else {
+            const src=field("entity",t("Entrada","Input"),null,caption);
+            if(b.kind==="event"){
+              const gestures=this.node(row,"datalist");
+              gestures.id="gestures-"+b.id;
+              const updateGestures=()=>{
+                const values=this.h.states[b.entity]?.attributes?.event_types;
+                gestures.replaceChildren(...(Array.isArray(values)&&values.length?values:
+                  ["single","double","triple","long","single_push","double_push","triple_push","long_push"])
+                  .map(x=>new Option(x,x)));
+              };
+              updateGestures();
+              src.addEventListener("input",updateGestures);
+              field("gesture",t("Gesto exacto (event_type o estado)","Exact gesture (event_type or state)"),null,caption)
+                .setAttribute("list",gestures.id);
+            }
+          }
+          field("command",t("Orden","Command"),commands,refresh);
+          const options = entries=>({"":"—",...Object.fromEntries(entries)});
+          const action=["start","stop","toggle_action"].includes(b.command);
+          if(action){
+            field("effect",t("Acción","Action"),options(Object.entries(cfg.effects).map(([id,e])=>[id,e.name])));
+          } else {
+            field("axis",t("Destino","Target"),{light:t("Luz","Light"),group:t("Grupo","Group"),zone:t("Zona","Zone")},
+              ()=>{b.target="";b.scene="";refresh()});
+            const collection=cfg[b.axis+"s"]||{};
+            field("target",t("Selección","Selection"),options(Object.entries(collection)
+              .map(([id,v])=>[id,b.axis==="light"?friendly(id):v.name])),()=>{b.scene="";refresh()});
+            if(b.command==="scene"){
+              const keys=b.axis==="light"?[b.target]:collection[b.target]?.members||[];
+              const rules=keys.map(k=>cfg.profiles[cfg.lights[k]?.profile]?.rules||[]);
+              field("scene",t("Escena predeterminada","Default scene"),options((rules[0]||[])
+                .filter(r=>rules.every(rs=>rs.some(x=>x.id===r.id&&x.enabled!==false))).map(r=>[r.id,r.name])));
+            }
+            if(b.command==="force")this.node(box,"p",t(
+              "Ignora la luminosidad y las acciones hasta otra pulsación o una orden manual. Al apagar, espera a la siguiente escena.",
+              "Bypasses lux and actions until pressed again or a manual command. Off lasts until the next scene."));
+            else if(!held && b.command!=="auto"){
+              field("policy",t("Volver a Auto","Return to Auto"),{
+                next:t("Siguiente escena","Next scene"),timer:t("Tras un plazo","After a delay"),
+                cancel:t("Hasta cancelar","Until cancelled"),immediate:t("Inmediato (1 s)","Immediate (1 s)")},refresh);
+              if(b.policy==="timer"){
+                const seconds=field("seconds",t("Duración (s)","Duration (s)"));
+                seconds.min=1;seconds.max=604800;
+              }
+            }
+          }
+          if(!["off","auto","force","stop"].includes(b.command)){
+            const meter=field("meter",t("Sensor de lux (opcional)","Lux sensor (optional)"));
+            meter.setAttribute("list","entities");
+            const advanced=b.clear_lux!=null;
+            field("lux",advanced?t("Permitir hasta (lx)","Allow up to (lx)"):t("Lux máximos","Maximum lux")).min=0;
+            this.button(row,advanced?t("Usar umbral único","Use single threshold"):t("Estabilizar luminosidad","Stabilize light level"),()=>{
+              if(advanced){delete b.clear_lux;delete b.dwell;delete b.missing_lux;}
+              else Object.assign(b,{clear_lux:Math.min(1000000,b.lux+10),dwell:10,missing_lux:"block"});
+              refresh();
+            });
+            if(advanced){
+              field("clear_lux",t("Bloquear por encima de (lx)","Block above (lx)")).min=0;
+              const wait=field("dwell",t("Permanencia (s)","Dwell (s)"));
+              wait.min=0;wait.max=3600;
+              field("missing_lux",t("Sin lectura","No reading"),{block:t("Bloquear encendidos","Block on"),keep:t("Mantener último permiso","Keep last decision")});
+            }
+            const reading=this.luxReadingRow(box,b);
+            const updateReading=()=>{
+              reading.hidden=!b.meter;
+              reading.toggleAttribute("data-lux-reading",!!b.meter);
+              if(b.meter)this.showLux(reading,b);
+            };
+            updateReading();
+            box.addEventListener("input",updateReading);
+          }
+          caption();
+          this.button(box,t("Eliminar asociación","Remove binding"),()=>{
+            cfg.inputs.splice(cfg.inputs.indexOf(b),1);
+            if(!cfg.inputs.length)delete cfg.inputs;
+            refresh();
+          });
+        }
+      };
+      const rows = this.node(inputCard,"div");
+      drawInputs();
+      this.button(inputCard,t("＋ Asociación","＋ Binding"),()=>addInput());
+      this.button(inputCard,t("Detectar entrada","Detect input"),()=>this.detectInput(addInput));
       const delivery = this.card(
         main,
         t("Confirmación y avisos", "Confirmation and alerts"),
@@ -4115,7 +4799,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         const refresh = () => {
           const count = lights.filter(
             (k) =>
-              matches(e.scope, k) &&
+              !(e.all && cfg.lights[k]?.exclude_global) && matches(e.scope, k) &&
               (e.targets[k] ?? (e.all || e.scope ? e.level : -1)) >= 0,
           ).length;
           const duration =
@@ -4193,7 +4877,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
             "all",
             t("Todas las luces", "All lights"),
             null,
-            () => updateInheritance(),
+            () => {renderMembers();updateInheritance();refresh()},
           );
         const brightness = this.field(
           box,
@@ -4630,7 +5314,29 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       }
       this.refreshActionButtons();
     }
+    if(this.page==="energy")this.energyPage(main,cfg,friendly);
     if (this.page === "backup") {
+      const restore=this.card(main,t("Configuración anterior","Previous settings"));
+      this.node(restore,"p",t("Se guarda una versión. Al recuperarla se desactivan los permisos de control real en el borrador.","One previous version is kept. Control permissions are disabled in the restored draft."));
+      this.button(restore,t("Recuperar borrador anterior","Restore previous draft"),async()=>{
+        try{
+          const reply=await this.h.callWS({type:"garden_lighting_manager/control",entry:this.entry,op:"previous"});
+          if(data!==this.data)return;
+          if(reply.revision!==data.revision)return this.notice(t("Configuración modificada. Recarga primero.","Settings changed. Reload first."));
+          const prev=reply.previous;
+          if(!prev)return this.notice(t("Aún no hay copia anterior.","No previous settings yet."));
+          if(!confirm(t("¿Sustituir el borrador por la revisión ","Replace draft with revision ")+prev.revision+" · "+new Date(prev.at*1000).toLocaleString()+"?"))return;
+          for(const l of Object.values(prev.cfg.lights))l.live=false;
+          data.cfg=prev.cfg;
+          this.updateDraft();this.draw();
+        }catch{this.notice(t("No se pudo recuperar la copia.","Restore failed."))}
+      });
+      const retention=this.card(main,t("Historial de decisiones","Decision history"));
+      const policy={days:14,limit:500,...cfg.journal};
+      for(const [k,name,max] of [["days",t("Días","Days"),90],["limit",t("Máximo de registros","Record limit"),3000]]){
+        const field=this.field(retention,policy,k,name,null,()=>{cfg.journal={...policy};this.updateDraft()});
+        field.min=1;field.max=max;
+      }
       const area = this.node(main, "textarea");
       this.button(
         main,

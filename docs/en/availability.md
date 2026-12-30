@@ -6,7 +6,7 @@
 
 After installing GLM from Marketplace, restart Home Assistant and reload each browser or app. GLM updates the `v` parameter of existing modules in UI-managed Resources. It preserves other parameters and warns if it finds duplicates. Review duplicate entries before deleting any.
 
-For a new installation, add the JavaScript module only if you intend to use the cards. With YAML resources, use `/garden_lighting_manager/glm-actions.js?v=0.19.0` and reload the resources. If synchronization fails, review the log and edit the existing resource without duplicating it.
+For a new installation, add the JavaScript module only if you intend to use the cards. With YAML resources, use `/garden_lighting_manager/glm-actions.js?v=0.20.0` and reload the resources. If synchronization fails, review the log and edit the existing resource without duplicating it.
 
 ## Lights and styles
 

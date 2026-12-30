@@ -1,5 +1,7 @@
 # Garden Lighting Manager · GLM
 
+Physical input gestures and lux conditions, individual control permissions, configuration review and recovery, decision history, public sensors and optional energy monitoring. Enable energy monitoring in GLM to use `custom:glm-energy`.
+
 **English** · [Español](README.es.md) · [Documentation index](docs/en/index.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
 [Wiki](https://github.com/DiegoFerG/ha-garden-lighting-manager/wiki) · [Community](https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions) · [Report a bug or suggest a feature](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/new/choose) · [Changelog](CHANGELOG.md) · [Releases](https://github.com/DiegoFerG/ha-garden-lighting-manager/releases) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md)
@@ -8,7 +10,7 @@
 
 A custom Home Assistant integration for solar and time-based profiles, ambient lighting and temporary actions. Lights are managed independently through `light` entities. No specific brand or additional server is required.
 
-**0.19.0 · Stable release.** Start in observation mode. The panel displays targets and lets you test sessions without sending commands. Local automated tests use simulated devices. Field tests covered three lights, an HA restart, control handover and an extended night selected by a calendar.
+**0.20.0 · Stable release.** Start in observation mode. The panel displays targets and lets you test sessions without sending commands. Local automated tests use simulated devices. Field tests covered three lights, an HA restart, control handover and an extended night selected by a calendar.
 
 In **Lights → Confirmation and alerts**, configure the delay, retries and notifications. Consult the [external dashboard and testing guide](docs/en/setup.md#control-from-another-dashboard) before activating Control.
 
@@ -119,7 +121,7 @@ In **Actions → Edit**, customize the name, MDI icon, color, display order (0�
 
 To test a quick-action card in parallel, keep the previous cards. After updating and restarting Home Assistant, register the dashboard resource as a **JavaScript module** once if it is missing:
 
-`/garden_lighting_manager/glm-actions.js?v=0.19.0`
+`/garden_lighting_manager/glm-actions.js?v=0.20.0`
 
 In Developer tools → States, copy the `entry_id` attribute from a GLM switch. Add one manual card per installation.
 
@@ -138,7 +140,7 @@ The sensor's `decisions` attribute includes `scene_icon`, `scene_icon_color`, `n
 
 From Overview choose **All actions** to access enabled actions temporarily. **Quick only** restores the usual view. A hidden action that is active appears separately until it is cancelled or expires. In **Actions**, a crossed-out eye identifies hidden actions. The collapsed row lets you activate, test for 30 seconds or cancel an action. Save or discard pending edits before executing. In Control mode, these buttons can operate lights.
 
-After updating, restart Home Assistant. GLM updates the existing UI-managed resource. If you use YAML, change the suffix to `?v=0.19.0`. Reload the browser. Keep the existing card YAML and open its visual editor, or search for **GLM · Garden Lighting Manager** in the card picker. Select an installation by name. If names are duplicated, check the ID shown next to the name.
+After updating, restart Home Assistant. GLM updates the existing UI-managed resource. If you use YAML, change the suffix to `?v=0.20.0`. Reload the browser. Keep the existing card YAML and open its visual editor, or search for **GLM · Garden Lighting Manager** in the card picker. Select an installation by name. If names are duplicated, check the ID shown next to the name.
 
 Each card retains its own layout. **Reset layout** preserves the installation and dashboard grid options. Height is a minimum so long names can fit. If text sizes are omitted, theme defaults apply. Example layout with the active-action background in the theme's primary color:
 
@@ -157,7 +159,7 @@ active_background: true
 
 ## Lovelace cards
 
-[Guide to summary, next change, lights, diagnostics and timeline](docs/en/lovelace-cards.md). These five cards share the same resource as Quick actions. To refresh cached resources, use `?v=0.19.0`.
+[Guide to summary, next change, lights, diagnostics and timeline](docs/en/lovelace-cards.md). These six cards share the same resource as Quick actions. To refresh cached resources, use `?v=0.20.0`.
 
 [Updating and validating the stable release](docs/en/lovelace-cards.md#updating-to-the-stable-release).
 

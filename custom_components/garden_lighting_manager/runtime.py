@@ -3,7 +3,7 @@
 import asyncio
 import logging
 from collections import deque
-from copy import deepcopy
+from copy import copy, deepcopy
 from time import monotonic
 
 from homeassistant.core import callback
@@ -14,10 +14,11 @@ from homeassistant.helpers.event import (
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from . import engine
+from . import engine, inputs
 from .availability import Availability, authorized
 from .exceptions import Agenda
 from .exceptions import calendars as calendar_ids
+from .journal import Journal
 from .schedule import build, expiry
 
 DOMAIN = "garden_lighting_manager"
@@ -36,8 +37,14 @@ class Manager:
         self.availability = Availability()
         self.listeners = set()
         self.reports = {}
+        self.input_reports = {}
+        self.lux = {}
+        self.input_edges = {}
         self.agenda = Agenda()
+        self.journal = Journal(hass, f"{DOMAIN}.{entry.entry_id}")
         self.log = deque(maxlen=150)
+        # No queued calls. A later cycle re-evaluates any deferred light.
+        self.inflight = hass.data.setdefault("_glm_inflight", {})
         self.sent = {}
         self.delivery = {}
         self.ack = {}
@@ -59,6 +66,7 @@ class Manager:
                 cfg=engine.initial(self.entry.data["lights"]), state={}, revision=0
             )
         self.data = data
+        await self.journal.load()
         engine.validate(self.cfg)
         # Legacy entries already controlling a light must keep operating.
         data.setdefault(
@@ -224,6 +232,12 @@ class Manager:
         if self.unsubscribe:
             self.unsubscribe()
         ids = set(self.cfg["lights"]) | calendar_ids(self.cfg)
+        self.input_sources = {b["entity"] for b in self.cfg.get("inputs", [])
+                              if b["kind"] != "service"}
+        ids.update(self.input_sources)
+        ids.update(b["meter"] for b in self.cfg.get("inputs", []) if b.get("meter"))
+        self.input_reports.clear()
+        self.input_edges.clear()
         ids.update(
             e["trigger"] for e in self.cfg["effects"].values() if e.get("trigger")
         )
@@ -273,7 +287,13 @@ class Manager:
             self.cfg["lights"], entity, new.state if new else None,
             dt_util.now().timestamp(), self.log,
         )
-        if event.data["entity_id"] in self.monitored or any(
+        if entity in self.input_sources and new:
+            stamp = getattr(new, "last_updated", None)
+            if stamp is not None:
+                if entity in self.input_edges and stamp <= self.input_edges[entity]:
+                    return
+                self.input_edges[entity] = stamp
+        if entity in self.input_sources or event.data["entity_id"] in self.monitored or any(
             e.get("trigger") == event.data["entity_id"]
             for e in self.cfg["effects"].values()
         ):
@@ -302,14 +322,14 @@ class Manager:
         )
         return trace
 
-    async def run(self, op="tick", key=None, value=None):
+    async def run(self, op="tick", key=None, value=None, *, grants=None):
         if self.stopped:
             return
         pause = op == "mode" and key in ("observe", "inhibited")
         if pause:
             self.pausing += 1
         try:
-            await self._cycle(op, key, value)
+            return await self._cycle(op, key, value, grants)
         except Exception:
             if op == "tick" or pause:
                 self.cycle_failed = True
@@ -320,7 +340,11 @@ class Manager:
             if pause:
                 self.pausing -= 1
 
-    async def _cycle(self, op, key, value):
+    async def _cycle(self, op, key, value, grants=None):
+        preview = op == "review"
+        if preview:
+            op = "save"
+        newly_live = []
         started = monotonic()
         if op == "mode":
             engine.check(key in MODES, "Invalid mode")
@@ -348,7 +372,8 @@ class Manager:
                 self.pending = False
             now = dt_util.now()
             ts = now.timestamp()
-            candidate = deepcopy(self.data)
+            # Previous configuration is immutable and never participates in arbitration.
+            candidate = dict(self.data, cfg=deepcopy(self.cfg), state=deepcopy(self.data["state"]))
             cfg = candidate["cfg"]
             state = candidate["state"]
             if op == "save":
@@ -364,6 +389,7 @@ class Manager:
                             ),
                             "duplicate live light",
                         )
+                candidate["previous"] = dict(cfg=self.cfg, revision=self.data["revision"], at=ts)
                 candidate["cfg"] = cfg
                 candidate["revision"] += 1
                 for k, old in self.cfg["lights"].items():
@@ -380,7 +406,6 @@ class Manager:
                             not self.status.get(k, {}).get("arrival_end"),
                             "Cancel arrival before disconnecting a local timer",
                         )
-                self.sent.clear()
                 for ident in list(state.get("history", {})):
                     if cfg["lights"].get(ident, {}).get("contact") != self.cfg[
                         "lights"
@@ -499,12 +524,9 @@ class Manager:
             if op == "save":
                 for k, l in cfg["lights"].items():
                     if l["live"] and not self.cfg["lights"].get(k, {}).get("live"):
+                        newly_live.append(k)
                         engine.check(
-                            self.mode != "control",
-                            "Switch to observation or inhibited before adding permissions",
-                        )
-                        engine.check(
-                            not state["sessions"],
+                            self.mode == "control" or not state["sessions"],
                             "Stop sessions before enabling control",
                         )
                         if not l.get("contact"):
@@ -553,10 +575,44 @@ class Manager:
                 candidate["revision"] += 1
                 self.sent.clear()
                 self.ack.clear()
+            old_inputs = self.input_reports.copy()
+            staged = copy(self) if op == "save" else self
+            if staged is not self:
+                staged.input_reports = self.input_reports.copy()
+            inputs.measure_lux(staged, cfg, ts, due)
+            held = inputs.apply(
+                staged, cfg, state, op, key, value, calendars, ts,
+                candidate["mode"] == "control" and self.hass.is_running and not self.pausing,
+            )
+            if op == "save":
+                plan = {}
+                for k in newly_live:
+                    light = cfg["lights"][k]
+                    result = engine.resolve(cfg, state, k, calendars.get(light["profile"], []), ts, held.get(k))
+                    if self.mode == "control":
+                        engine.check(not self.pausing and self.healthy and self.hass.is_running,
+                                     "Engine not ready")
+                        checks = self.checks(k, light, result, problems.get(k))
+                        engine.check(checks["ready"], k + ": " + ", ".join(checks["reasons"]))
+                        engine.check(k not in self.inflight, k + ": pending")
+                    target = result["level"]
+                    plan[k] = dict(
+                        actual=self.brightness(k), target=target, source=result["source"],
+                        send=target is not None and self.mode == "control" and (bool(light.get("bridge")) or
+                            self.brightness(k) != (max(1, round(target)) if target else 0)),
+                        actions=[eid for eid, effect in cfg["effects"].items()
+                                 if effect["enabled"] and engine.action_level(cfg, effect, k) >= 0],
+                    )
+                if preview:
+                    return plan
+                if self.mode == "control" and (plan or grants):
+                    engine.check(grants == plan, "review_permissions")
             if candidate != self.data:
                 await self.store.async_save(candidate)
                 self.data = candidate
                 if op == "save":
+                    self.lux = staged.lux
+                    self.input_reports = staged.input_reports
                     self.watch()
                     ids = calendar_ids(cfg)
                     self.agenda.failed.intersection_update(ids)
@@ -571,14 +627,17 @@ class Manager:
             delay = policy.get("delay", 5)
             wake = []
             for removed in self.delivery.keys() - cfg["lights"].keys():
+                self.sent.pop(removed, None)
                 self.delivery.pop(removed)
                 self.ack.pop(removed, None)
             previous = self.status
+            # One wait budget for the entire batch, even with many slow devices.
+            wait_until = monotonic() + 0.1
             self.status = {}
             self.faults.intersection_update(cfg["lights"])
             for k, l in cfg["lights"].items():
                 events = calendars.get(l["profile"], [])
-                result = engine.resolve(cfg, state, k, events, ts)
+                result = engine.resolve(cfg, state, k, events, ts, held.get(k))
                 self.status[k] = result
                 if result["upcoming"]:
                     due.append(result["upcoming"][0])
@@ -614,6 +673,13 @@ class Manager:
                     k, dict(attempts=0)
                 ).copy()
                 result["delivery"] = report
+                if k in self.inflight:
+                    report.update(phase="pending" if mode == "ready" else mode)
+                    wake.append(dt_util.now().timestamp() + 0.5)
+                    if mode != "ready":
+                        self.sent.pop(k, None)
+                        self.ack.pop(k, None)
+                    continue
                 if mode != "ready":
                     report.update(phase=mode, next=None)
                     self.faults.discard(k)
@@ -687,6 +753,10 @@ class Manager:
                     params["brightness_pct"] = round(target)
                 if entity.attributes.get("supported_features", 0) & 32:
                     params["transition"] = result["transition"]
+                if len(self.inflight) >= 3:
+                    report.update(phase="recalculating")
+                    wake.append(dt_util.now().timestamp() + 0.5)
+                    continue
                 sent = dt_util.now().timestamp()
                 fade_end = sent + (
                     result["transition"] if bridge or "transition" in params else 0
@@ -709,45 +779,14 @@ class Manager:
                 wake.append(until)
                 if sent < fade_end:
                     wake.append(fade_end)
-                try:
-                    async with asyncio.timeout(10):
-                        if bridge:
-                            command = dict(
-                                seq=state["history"][k][0],
-                                sent=dt_util.now().timestamp(),
-                                level=round(target),
-                                fade=result["transition"],
-                                manual=l["manual"],
-                                end=deadline,
-                            )
-                            reply = await self.hass.services.async_call(
-                                "rest_command",
-                                bridge,
-                                {"command": command},
-                                blocking=True,
-                                return_response=True,
-                            )
-                            if not reply or reply.get("status") != 200:
-                                report.update(error="bridge_error", phase="pending")
-                                result["gate"] = "local_sync"
-                                self.faults.add(k)
-                                self.ack.pop(k, None)
-                            else:
-                                self.faults.discard(k)
-                                self.ack[k] = signature
-                            continue
-                        await self.hass.services.async_call(
-                            "light",
-                            "turn_on" if target else "turn_off",
-                            params,
-                            blocking=True,
-                        )
-                        self.faults.discard(k)
-                except Exception as err:
-                    report.update(error=type(err).__name__, phase="pending")
-                    self.faults.add(k)
-                    result["gate"] = "error"
-                    _LOGGER.exception("Unable to set %s", k)
+                task = asyncio.create_task(self._deliver(
+                    k, l, state, result, report, signature, target, deadline, params
+                ))
+                self.inflight[k] = task
+                # Fast calls retain normal order. A stalled transport releases the cycle.
+                await asyncio.wait({task}, timeout=max(0, wait_until - monotonic()))
+                if not task.done():
+                    wake.append(dt_util.now().timestamp() + 0.5)
             if self.stopped:
                 return
             for row in self.status.values():
@@ -770,8 +809,66 @@ class Manager:
                 if k in self.faults:
                     issues.append("error")
                 r["checks"]["ready"] = not issues
+            try:
+                self.journal.record(self, ts, previous, op, key, value, old_inputs,
+                                    targets if op in ("manual", "targets") else [])
+            except Exception:
+                self.journal.failure()
             self.last_cycle = dt_util.now()
             self.last_success = monotonic()
             self.duration = round((self.last_success - started) * 1000, 1)
             self.cycle_failed = False
             self.notify()
+
+    async def _deliver(self, k, light, state, result, report, signature, target, deadline, params):
+        """Recheck permission immediately before handoff. Never queue a second call per light."""
+        bridge = light.get("bridge")
+        def current():
+            return (not self.stopped and not self.pausing and self.mode == "control"
+                    and self.hass.is_running and self.cfg["lights"].get(k) == light
+                    and engine.gate(light, self.brightness(k), self.read(light["guard"])) == "ready"
+                    and self.sent.get(k, (None,))[0] == signature)
+        try:
+            if not current() or (bridge and self.read(light["contact"]) != signature[2]):
+                self.sent.pop(k, None)
+                report.update(phase="recalculating", sent=None, next=None)
+                return
+            async with asyncio.timeout(10):
+                if bridge:
+                    command = dict(seq=state["history"][k][0], sent=dt_util.now().timestamp(),
+                                   level=round(target), fade=result["transition"],
+                                   manual=light["manual"], end=deadline)
+                    reply = await self.hass.services.async_call(
+                        "rest_command", bridge, {"command": command}, blocking=True, return_response=True
+                    )
+                    if not current():
+                        return
+                    if not reply or reply.get("status") != 200:
+                        self.delivery[k].update(error="bridge_error", phase="pending")
+                        result["gate"] = "local_sync"
+                        self.faults.add(k)
+                        self.ack.pop(k, None)
+                        return
+                    self.ack[k] = signature
+                else:
+                    await self.hass.services.async_call(
+                        "light", "turn_on" if target else "turn_off", params, blocking=True
+                    )
+                if current():
+                    self.faults.discard(k)
+                    # Preserve a confirmation window after a slow service returns.
+                    # An earlier wakeup will re-evaluate the actual light state.
+                    remaining = self.sent[k][1]
+                    delay = self.cfg.get("delivery", {}).get("delay", 5)
+                    check_at = dt_util.now().timestamp() + delay
+                    if check_at > remaining:
+                        self.sent[k] = (signature, check_at)
+                        self.delivery[k]["next"] = check_at
+        except Exception as err:
+            if current():
+                self.delivery[k].update(error=type(err).__name__, phase="pending")
+                self.faults.add(k)
+                result["gate"] = "error"
+            _LOGGER.exception("Unable to set %s", k)
+        finally:
+            self.inflight.pop(k, None)

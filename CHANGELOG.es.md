@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## 0.20.0
+
+Gestos de entradas físicas y condiciones de luminosidad, permisos por luz, revisión y recuperación de configuración, historial de decisiones, sensores públicos y monitorización energética opcional. Activa Energía en GLM para usar `custom:glm-energy`.
+
 ## 0.19.0
 
 Versión estable con previsión de escenas, cronología y tarjetas ultracompactas, programación y diagnóstico más claros, sincronización de recursos y control efectivo de instalaciones mixtas. Mejoras incluidas en esta versión:

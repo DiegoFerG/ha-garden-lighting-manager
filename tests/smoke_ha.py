@@ -48,8 +48,9 @@ async def smoke(folder):
         entry = result["result"]
         assert entry.state == config_entries.ConfigEntryState.LOADED, entry.state
         manager = hass.data[DOMAIN][entry.entry_id]
+        assert hass.services.has_service(DOMAIN, "run_input")
         assert manager.status["light.preview"]["gate"] == "observe"
-        from custom_components.garden_lighting_manager import ws_plan
+        from custom_components.garden_lighting_manager import ws, ws_plan
         from custom_components.garden_lighting_manager.calendar import SceneCalendar
 
         calendar = SceneCalendar(manager)
@@ -67,6 +68,11 @@ async def smoke(folder):
         await unwrap(ws_plan)(hass, conn, msg)
         assert errors == ["unauthorized"] and not replies
         conn.user.is_admin = True
+        draft = json.loads(json.dumps(manager.cfg))
+        draft["lights"]["light.preview"].update(live=True, exclude_global=True)
+        await unwrap(ws)(hass, conn, dict(msg, op="review", key=manager.data["revision"], value=draft))
+        assert not replies[-1]["grants"]["light.preview"]["send"]
+        assert not manager.cfg["lights"]["light.preview"]["live"]
         await unwrap(ws_plan)(hass, conn, msg)
         assert "light.preview" not in json.dumps(replies[-1])
         assert replies[-1]["lights"]["light1"]["decision"]["actual"] == 0
@@ -86,6 +92,46 @@ async def smoke(folder):
         )
         assert manager.status["light.preview"]["level"] == 75
         assert hass.states.get("light.preview").state == "off"
+        binding = dict(id="demo", kind="service", command="on", axis="light", target="light.preview")
+        await manager.run("save", manager.data["revision"], dict(manager.cfg, inputs=[binding]))
+        await hass.services.async_call(
+            DOMAIN, "run_input", {"entry_id": entry.entry_id, "input_id": "demo"}, blocking=True
+        )
+        assert manager.input_reports["demo"]["result"] == "inactive"
+        assert hass.states.get("light.preview").state == "off"
+        public = [s.attributes for s in hass.states.async_all("sensor")
+                  if s.attributes.get("entry_id") == entry.entry_id and s.attributes.get("schema_version") == 1]
+        assert len(public) == 2, public
+        assert any("light.preview" in a.get("lights", {}) for a in public)
+        assert any(a.get("scenes") and "overrides" in a["scenes"][0] for a in public)
+        # Exercise the real HA registry, storage, state classes and admin endpoint.
+        draft = json.loads(json.dumps(manager.cfg))
+        draft["energy"] = True
+        draft["lights"]["light.preview"]["meter"] = {"power":"sensor.test_glm_w","alerts":True}
+        hass.states.async_set("sensor.test_glm_w","12",{"unit_of_measurement":"W"})
+        await manager.run("save",manager.data["revision"],draft)
+        from datetime import timedelta
+        now = dt_util.now()
+        manager.energy.update(now-timedelta(seconds=30))
+        manager.energy.update(now)
+        await hass.async_block_till_done()
+        await unwrap(ws)(hass,conn,dict(msg,op="energy",key="day"))
+        assert replies[-1]["watts"] == 12, replies[-1]
+        assert manager.energy.ledger.data["total"] > 0
+        assert any(s.attributes.get("glm_energy_entry")==entry.entry_id and
+                   s.attributes.get("state_class")=="total_increasing" for s in hass.states.async_all("sensor"))
+        assert any("reason" in s.attributes and "alarm" in s.attributes for s in hass.states.async_all("binary_sensor"))
+        await manager.run("save", manager.data["revision"], dict(manager.cfg, energy=False))
+        await unwrap(ws)(hass,conn,dict(msg,op="energy",key="day"))
+        assert replies[-1]["enabled"] is False and replies[-1]["watts"] is None
+        manager.energy.update(now)
+        assert not manager.energy.ledger.live
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        reloaded = hass.data[DOMAIN][entry.entry_id]
+        assert reloaded.energy.ledger.data["total"] > 0
+        assert any(row.get("binding") == "demo" for row in reloaded.journal.rows)
+        assert reloaded.data["previous"]["revision"] < reloaded.data["revision"]
         assert await hass.config_entries.async_unload(entry.entry_id)
     finally:
         await hass.async_stop()

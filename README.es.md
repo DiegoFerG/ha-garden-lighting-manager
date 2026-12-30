@@ -1,5 +1,7 @@
 # Garden Lighting Manager · GLM
 
+Gestos de entradas físicas y condiciones de luminosidad, permisos por luz, revisión y recuperación de configuración, historial de decisiones, sensores públicos y monitorización energética opcional. Activa Energía en GLM para usar `custom:glm-energy`.
+
 [English](README.md) · **Español** · [Índice de documentación](docs/es/index.md) · [Contribuciones](CONTRIBUTING.es.md) · [MIT](LICENSE)
 
 [Wiki](https://github.com/DiegoFerG/ha-garden-lighting-manager/wiki/Home-es) · [Comunidad](https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions) · [Incidencias y propuestas](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/new/choose) · [Historial de cambios](CHANGELOG.es.md) · [Versiones](https://github.com/DiegoFerG/ha-garden-lighting-manager/releases) · [Seguridad](SECURITY.md) · [Código de conducta](CODE_OF_CONDUCT.md)
@@ -8,7 +10,7 @@
 
 Integración personalizada para Home Assistant con perfiles solares y horarios, ambientes y acciones temporales. Las luces se gestionan individualmente mediante entidades `light`. No exige una marca concreta ni un servidor adicional.
 
-**0.19.0 · Versión estable.** Empieza en observación. En ese modo el panel muestra objetivos y permite simular sesiones sin enviar órdenes. Las pruebas locales usan dispositivos simulados. Las pruebas de campo cubren el control de tres luces, el reinicio de HA, la recuperación de autoridad y una jornada prolongada por calendario.
+**0.20.0 · Versión estable.** Empieza en observación. En ese modo el panel muestra objetivos y permite simular sesiones sin enviar órdenes. Las pruebas locales usan dispositivos simulados. Las pruebas de campo cubren el control de tres luces, el reinicio de HA, la recuperación de autoridad y una jornada prolongada por calendario.
 En **Luces → Confirmación y avisos** configura la espera, los reintentos y las notificaciones. Consulta la [guía de paneles externos y pruebas](docs/Guia.md#control-desde-otro-panel) antes de activar Control.
 
 En **Estado** y **Diagnóstico** elige Observación, Control o Inhibido. Control requiere permisos individuales y puede actuar de inmediato. Al actualizar, las instalaciones con luces ya autorizadas conservan el control. El respaldo es opcional. Para integrar otro panel, consulta el selector de modo y los sensores en la [guía](docs/Guia.md).
@@ -99,7 +101,7 @@ En **Acciones → Editar** puedes cambiar el nombre, icono MDI, color, orden vis
 
 Para probar la tarjeta en paralelo, conserva las tarjetas anteriores. Tras actualizar y reiniciar Home Assistant, registra una vez el recurso de tipo **Módulo JavaScript** en los recursos de los paneles.
 
-`/garden_lighting_manager/glm-actions.js?v=0.19.0`
+`/garden_lighting_manager/glm-actions.js?v=0.20.0`
 
 En Herramientas de desarrollador → Estados, copia el atributo `entry_id` de un interruptor de GLM. Añade una tarjeta manual por instalación.
 
@@ -116,7 +118,7 @@ El atributo `decisions` del sensor incluye por luz `scene_icon`, `scene_icon_col
 
 En Estado, pulsa **Todas las acciones** para acceder temporalmente a las habilitadas. **Solo rápidas** recupera la vista habitual. Una acción oculta que esté activa aparece aparte hasta que se cancele o caduque. En **Acciones**, el ojo tachado identifica las ocultas. La fila plegada permite activar, probar durante 30 segundos o cancelar. Guarda o descarta las ediciones pendientes antes de ejecutar. En modo Control estos botones pueden actuar sobre las luces.
 
-Tras actualizar, reinicia Home Assistant. GLM actualiza el recurso existente gestionado desde la interfaz. Si usas YAML, cambia el sufijo a `?v=0.19.0`. Recarga el navegador. Conserva el YAML de la tarjeta y abre su editor visual. Para crear una nueva, busca **GLM · Garden Lighting Manager** en el selector de tarjetas. Selecciona la instalación por nombre. Si hay nombres repetidos, comprueba el identificador que aparece junto al nombre.
+Tras actualizar, reinicia Home Assistant. GLM actualiza el recurso existente gestionado desde la interfaz. Si usas YAML, cambia el sufijo a `?v=0.20.0`. Recarga el navegador. Conserva el YAML de la tarjeta y abre su editor visual. Para crear una nueva, busca **GLM · Garden Lighting Manager** en el selector de tarjetas. Selecciona la instalación por nombre. Si hay nombres repetidos, comprueba el identificador que aparece junto al nombre.
 
 Cada tarjeta conserva su propio diseño. **Restablecer diseño** mantiene la instalación y las opciones de la cuadrícula. La altura es mínima para que quepan los nombres largos. Si omites los tamaños de texto, se usan los del tema. Ejemplo opcional de diseño con fondo de acción activa en el color principal del tema.
 
@@ -133,7 +135,7 @@ active_background: true
 
 ## Tarjetas de Lovelace
 
-[Guía de resumen, próximo cambio, luces, diagnóstico y cronología](docs/tarjetas-glm.md). Las cinco tarjetas (resumen, próximo cambio, luces, diagnóstico y cronología) comparten recurso con Acciones rápidas. Para renovar la caché, utiliza `?v=0.19.0`.
+[Guía de resumen, próximo cambio, luces, diagnóstico y cronología](docs/tarjetas-glm.md). Las seis tarjetas (resumen, próximo cambio, luces, diagnóstico y cronología) comparten recurso con Acciones rápidas. Para renovar la caché, utiliza `?v=0.20.0`.
 
 [Actualización y validación de la versión estable](docs/tarjetas-glm.md#actualizar-a-la-versión-estable).
 

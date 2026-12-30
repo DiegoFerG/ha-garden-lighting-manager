@@ -5,6 +5,7 @@ from homeassistant.core import callback
 
 from .engine import action_level
 from .manager_entity import ManagerEntity
+from .public_data import catalog, snapshot
 from .runtime import DOMAIN
 
 
@@ -13,9 +14,12 @@ async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities(
         [
             LightsOn(m),
+            Overview(m, "overview", "Overview"),
+            Catalog(m, "catalog", "Scene catalog"),
             LastCycle(m, "last_cycle", "Last cycle"),
             Duration(m, "cycle_duration", "Cycle duration"),
             Errors(m, "errors", "Errors"),
+            *([EnergyTotal(m, "energy_total", "Energy")] if hasattr(m, "energy") else []),
         ]
     )
 
@@ -123,3 +127,61 @@ class LightsOn(SensorEntity):
             ],
             decisions=status,
         )
+
+
+class Overview(ManagerEntity, SensorEntity):
+    _unrecorded_attributes = frozenset({"lights", "zones", "groups", "scenes"})
+
+    @property
+    def native_value(self):
+        data = snapshot(self.manager)
+        return "multiple" if data["multiple"] else (data["current"] or {}).get("id")
+
+    @property
+    def extra_state_attributes(self):
+        return snapshot(self.manager)
+
+
+class Catalog(ManagerEntity, SensorEntity):
+    _unrecorded_attributes = frozenset({"scenes"})
+
+    @callback
+    def refresh(self):
+        revision = self.manager.data["revision"]
+        if getattr(self, "_revision", None) != revision:
+            self._revision = revision
+            super().refresh()
+
+    @property
+    def native_value(self):
+        return sum(1 for _ in catalog(self.manager.cfg))
+
+    @property
+    def extra_state_attributes(self):
+        return dict(schema_version=1, entry_id=self.manager.entry.entry_id,
+                    scenes=list(catalog(self.manager.cfg)))
+
+
+class EnergyTotal(ManagerEntity, SensorEntity):
+    """Cumulative, deduplicated installation energy."""
+    _attr_device_class = "energy"
+    _attr_state_class = "total_increasing"
+    _attr_native_unit_of_measurement = "kWh"
+
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        self.manager.energy.listeners.add(self.refresh)
+        self.async_on_remove(lambda: self.manager.energy.listeners.discard(self.refresh))
+
+    @property
+    def available(self):
+        meter = self.manager.energy
+        return bool(self.manager.cfg.get("energy") and meter.summary and meter.summary["today"].get("valid"))
+
+    @property
+    def native_value(self):
+        return round(self.manager.energy.ledger.data["total"], 7)
+
+    @property
+    def extra_state_attributes(self):
+        return {"glm_energy_entry": self.manager.entry.entry_id, "summary": self.manager.energy.summary}

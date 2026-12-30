@@ -1,8 +1,10 @@
 # Cards for Garden and other GLM installations
 
+Physical input gestures and lux conditions, individual control permissions, configuration review and recovery, decision history, public sensors and optional energy monitoring. Enable energy monitoring in GLM to use `custom:glm-energy`.
+
 **English** · [Español](../tarjetas-glm.md) · [Documentation index](index.md)
 
-The five dashboard cards use the same JavaScript module as `custom:glm-actions`. After installing GLM, restart Home Assistant, update the `?v=` parameter of the existing `/garden_lighting_manager/glm-actions.js` resource, and reload the browser once. Do not register the module twice.
+The six dashboard cards use the same JavaScript module as `custom:glm-actions`. After installing GLM, restart Home Assistant, update the `?v=` parameter of the existing `/garden_lighting_manager/glm-actions.js` resource, and reload the browser once. Do not register the module twice.
 
 On the dashboard, choose **Edit → Add card**, search for GLM and select the installation. If names are duplicated, use the entry identifier to distinguish them.
 
@@ -89,11 +91,11 @@ The summary includes a mode label, scene and action icons and a countdown to the
 This version retains card configuration. It does not require cards to be recreated, installation identifiers to be changed or automations to be modified.
 
 1. Back up Home Assistant and the dashboard configuration.
-2. In HACS or Marketplace, install `v0.19.0`. Restart Home Assistant.
+2. In HACS or Marketplace, install `v0.20.0`. Restart Home Assistant.
 3. In **Settings → Dashboards → Resources**, edit the existing JavaScript module. The six cards (including quick actions) share one URL.
 
    ```text
-   /garden_lighting_manager/glm-actions.js?v=0.19.0
+   /garden_lighting_manager/glm-actions.js?v=0.20.0
    ```
 
 4. Reload the browser and reopen the mobile app. Check that the Lights editor offers List, Grid, Compact and Ultra compact. The URL parameter refreshes the cache. Verify the installed version in the update manager.

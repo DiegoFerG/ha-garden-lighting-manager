@@ -187,7 +187,7 @@ async function test() {
   assert.equal(title.textContent, "Garden Lighting Manager");
   const nav = root.querySelector("nav");
   assert.equal(app.page, "summary");
-  assert.equal(nav.querySelectorAll("ha-icon").length, 7);
+  assert.equal(nav.querySelectorAll("ha-icon").length, 8);
   assert(root.querySelector("footer").hidden);
   assert.equal(nav.firstElementChild.textContent, "Luces");
   assert(!nav.textContent.includes("Estado"));
@@ -276,6 +276,18 @@ async function test() {
   assert(root.querySelector(".more-button"));
   root.querySelector(".back-button")?.click();
   click("Diagnóstico");
+  assert.match(root.textContent,/¿Por qué está así/);
+  const oldCall=app.h.callWS;
+  app.h.callWS=async()=>({rows:[{at:50,origin:"delivery",light:"light.demo",result:"confirmed",zones:[]},
+    {at:40,origin:"manual",light:"light.demo",result:"requested",zones:[]}]});
+  await app.openJournal();
+  const historyModal=root.querySelector("dialog.planner");
+  assert.match(historyModal.textContent,/confirmed/);
+  const statusFilter=historyModal.querySelectorAll("select")[4];
+  statusFilter.value="requested";statusFilter.onchange();
+  assert.doesNotMatch(historyModal.querySelector("article").textContent,/confirmed/);
+  historyModal.remove();
+  app.h.callWS=oldCall;
   const diagnosticHeader = root.querySelector("header");
   assert.match(root.textContent, /Observación/);
   const lamp = () => root.querySelector('[data-key="light:light.demo"]');
@@ -535,6 +547,8 @@ async function test() {
   click("Luces");
   assert(!root.querySelector("footer").hidden);
   click("Guardar");
+  assert(root.querySelector("dialog.planner"));
+  click("Confirmar guardado");
   await wait();
   assert.equal(messages.at(-1).op, "save");
   app.data.cfg = structuredClone(messages.at(-1).value);
@@ -647,8 +661,8 @@ async function test() {
     setup.style.width = width + "px";
     setup.page = "lights";
     setup.data = structuredClone(sample);
-    setup.data.mode = "observe";
-    setup.data.cfg.lights["light.demo"].live = false;
+    setup.data.mode = "control";
+    setup.data.cfg.lights["light.demo"].live = true;
     setup.h = { language: "es", states: {
       "light.demo": {attributes: {supported_color_modes: ["brightness"], supported_features: 32}},
       "light.new": {attributes: {friendly_name:"Patio", supported_color_modes:["onoff"], supported_features:0}},
@@ -659,23 +673,84 @@ async function test() {
     setup.draw();
     const start = performance.now();
     const choice = setup.root.querySelector(".add-light select");
+    assert.match(setup.root.querySelector("style").textContent,/select option:checked/);
     choice.value = "light.new";
     choice.oninput();
     setup.root.querySelector(".add-light button").click();
+    const permission=setup.root.querySelector(".fold[open] [data-field=live]");
+    assert(!permission.disabled);
+    const exclude=setup.root.querySelector(".fold[open] [data-field=exclude_global]");
+    exclude.checked=true;
+    exclude.oninput();
+    assert.equal(setup.actionLevel(setup.data.cfg,{all:true,level:25},"light.new"),-1);
+    assert.equal(setup.actionLevel(setup.data.cfg,{all:false,targets:{"light.new":100}},"light.new"),100);
     const profileSelect = setup.root.querySelector(".fold[open] select");
     profileSelect.value = "demo";
     profileSelect.oninput();
     const save = [...setup.root.querySelectorAll("footer button")].find(b => b.textContent === "Guardar");
+    win.confirm=()=>false;
     save.click();
+    assert(!saved);
+    assert.match(setup.root.querySelector("dialog").textContent,/Todos los cambios .1./);
+    assert.match(setup.root.querySelector("dialog").textContent,/Nueva luz · Patio · Binaria/);
+    [...setup.root.querySelectorAll("dialog button")].find(b=>b.textContent==="Confirmar guardado").click();
     assert.equal(saved.lights["light.new"].profile, "demo");
     assert.equal(saved.lights["light.new"].live, false);
     console.log("Simulated add and save", width, performance.now() - start, "ms");
-    saved = null;
+    win.confirm=()=>true;
+    saved=null;
+    permission.checked=true;
+    permission.oninput();
+    setup.h.callWS=async msg=>{
+      assert.equal(msg.op,"review");
+      return {grants:{"light.new":{actual:0,target:100,send:true,actions:[]}}};
+    };
+    save.click();
+    await wait();
+    let review=setup.root.querySelector("dialog");
+    assert.match(review.textContent,/Se enviará una orden/);
+    assert(review.querySelector("button.active").disabled);
+    review.close=()=>review.onclose();
+    review.querySelector("button").click();
+    await wait();
+    assert(!saved);
+    review.remove();
+    save.click();
+    await wait();
+    review=setup.root.querySelector("dialog");
+    review.querySelector("input").checked=true;
+    review.querySelector("input").onchange();
+    assert(!review.querySelector("button.active").disabled);
+    review.querySelector("button.active").click();
+    assert(saved.lights["light.new"].live);
+    saved=null;
     setup.data.cfg.lights["light.new"].guard = "bad";
     save.click();
     assert.equal(saved, null);
     assert.match(setup.root.querySelector("output").textContent, /light.new/);
   }
+  const energy=win.document.createElement("glm-panel");
+  energy.data=structuredClone(sample);
+  energy.savedConfig=JSON.stringify(energy.data.cfg);
+  energy.page="energy";
+  energy.h={language:"es",states:{},callWS:async()=>({current:{all:{estimated:.002,estimatedTime:60,hours:.01,possible:60,unknown:0,partial:true}},
+    previous:{},trend:{},live:{},events:[],watts:12,start:"2026-01-01",prior:"2025-12-31"})};
+  energy.draw();
+  await wait();
+  assert.match(energy.root.textContent,/12 W.*0,002.*Parcial/);
+  const enable=energy.root.querySelector("input[data-field=energy]");
+  enable.checked=true;enable.oninput();
+  assert(energy.data.cfg.energy&&energy.dirty);
+  const beforeImpact={lights:{"light.a":{live:true,enabled:true,profile:"p"}},
+    profiles:{p:{rules:[{level:10,overrides:{"light.b":40}}]}}};
+  const afterImpact=structuredClone(beforeImpact);
+  afterImpact.profiles.p.rules[0].overrides["light.b"]=70;
+  assert.deepEqual(energy.lightImpact(beforeImpact,"light.a"),energy.lightImpact(afterImpact,"light.a"));
+  afterImpact.profiles.p.rules[0].overrides["light.a"]=80;
+  assert.notDeepEqual(energy.lightImpact(beforeImpact,"light.a"),energy.lightImpact(afterImpact,"light.a"));
+  energy.h.callWS=async()=>({enabled:false,watts:null,current:{},previous:{},trend:{},live:{},events:[]});
+  await energy.readEnergy();
+  assert.match(energy.root.textContent,/Registro desactivado/);
   const previousStates = monitor.h.states;
   for (const width of [360, 1280]) {
     monitor.style.width = width + "px";
@@ -712,6 +787,36 @@ async function test() {
   const aliasButton = text => [...monitor.root.querySelectorAll("button")]
     .find(b => b.textContent === text);
   assert(!aliasButton("＋ Estado externo"));
+  const preview=structuredClone(sample.cfg);
+  preview.inputs=[{id:"bad",kind:"event",command:"start",effect:"missing"}];
+  assert(monitor.configWarnings(preview).some(x=>x.includes("desactivada")));
+  const beforeDetection = calls.length;
+  const pushGesture = (state,event_type) => {
+    monitor.hass={...monitor.h,states:{...previousStates,"event.key":{state,attributes:{event_type}}}};
+  };
+  pushGesture("t1","single_push");
+  aliasButton("Detectar entrada").click();
+  pushGesture("t2","double_push");
+  assert(!sample.cfg.inputs);
+  aliasButton("Usar · event.key · double_push").click();
+  assert.equal(sample.cfg.inputs[0].gesture,"double_push");
+  assert(!monitor.captureInput);
+  aliasButton("Detectar aquí").click();
+  pushGesture("t3","double_push");
+  aliasButton("Usar · event.key · double_push").click();
+  assert.equal(monitor.root.querySelectorAll("[data-conflict]").length,2);
+  assert.equal(calls.length,beforeDetection);
+  aliasButton("Eliminar asociación").click();
+  aliasButton("Estabilizar luminosidad").click();
+  assert.equal(sample.cfg.inputs[0].clear_lux,40);
+  aliasButton("Usar umbral único").click();
+  assert.equal(sample.cfg.inputs[0].clear_lux,undefined);
+  aliasButton("Eliminar asociación").click();
+  monitor.h.states=previousStates;
+  aliasButton("＋ Asociación").click();
+  assert.equal(sample.cfg.inputs[0].command, "toggle");
+  aliasButton("Eliminar asociación").click();
+  assert(!sample.cfg.inputs);
   const light = sample.cfg.lights["light.demo"];
   light.guard = "sensor.shared";
   light.required = "HA";
@@ -1146,6 +1251,11 @@ async function test() {
       win.document.body.append(el);
       return el;
     }
+    h.states["sensor.glm_meter"]={state:"0.5",attributes:{glm_energy_entry:"garden",
+      summary:{watts:12,alerts:1,today:{valid:30,measured:0.5,estimated:0,measuredTime:30,partial:true}}}};
+    const meterCard=mount("energy");
+    assert.match(meterCard.shadowRoot.textContent,/12 W.*0,5 kWh.*Parcial.*Alertas · 1/);
+    meterCard.remove();
     const summary = mount("summary"),
       next = mount("next-change"),
       diag = mount("diagnostics", { hide_ok: true }),

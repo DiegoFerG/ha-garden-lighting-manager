@@ -1,8 +1,10 @@
 # Documentación de GLM
 
+Gestos de entradas físicas y condiciones de luminosidad, permisos por luz, revisión y recuperación de configuración, historial de decisiones, sensores públicos y monitorización energética opcional. Activa Energía en GLM para usar `custom:glm-energy`.
+
 [English](../en/index.md) · **Español** · [Presentación del repositorio](../../README.es.md)
 
-Este índice corresponde a la versión estable GLM 0.19.0. El inglés es el idioma principal y el español mantiene la documentación completa. Ambos idiomas tienen guías equivalentes y las rutas históricas en español se conservan para no romper enlaces.
+Este índice corresponde a la versión estable GLM 0.20.0. El inglés es el idioma principal y el español mantiene la documentación completa. Ambos idiomas tienen guías equivalentes y las rutas históricas en español se conservan para no romper enlaces.
 
 | Tema | English | Español |
 |---|---|---|

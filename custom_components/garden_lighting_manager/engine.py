@@ -4,6 +4,7 @@ import re
 from datetime import datetime, time, timedelta
 from math import isfinite
 
+from . import inputs
 from .availability import authorized, missing
 from .exceptions import combine, program_for, validate_exception
 
@@ -83,10 +84,16 @@ def validate(cfg):
     """Reject malformed imports before any change to the running configuration."""
     check(
         isinstance(cfg, dict)
-        and set(cfg) - {"zones", "groups", "delivery", "external_states"}
+        and set(cfg) - {"energy", "zones", "groups", "journal", "delivery", "external_states", "inputs"}
         == {"lights", "profiles", "effects"},
         "collections",
     )
+    check(type(cfg.get("energy",False)) is bool, "energy")
+    journal = cfg.get("journal", {})
+    check(isinstance(journal, dict) and set(journal) <= {"days", "limit"}, "journal")
+    for field, default, high in (("days", 14, 90), ("limit", 500, 3000)):
+        v = journal.get(field, default)
+        check(type(v) is int and 1 <= v <= high, "journal")
     policy = cfg.get("delivery", {})
     check(
         isinstance(policy, dict) and set(policy) <= {"retries", "delay", "alerts", "grace"},
@@ -117,7 +124,7 @@ def validate(cfg):
         )
         seen.add(key)
     for group, items in cfg.items():
-        if group in ("delivery", "external_states"):
+        if group in ("energy", "journal", "delivery", "external_states", "inputs"):
             continue
         check(isinstance(items, dict), group)
         check(
@@ -151,6 +158,15 @@ def validate(cfg):
     contacts = set()
     bridges = set()
     for key, l in cfg["lights"].items():
+        meter = l.get("meter", {})
+        check(isinstance(meter, dict) and set(meter) <= {"power","energy","alerts","mute","tolerance","seconds","floor"}, "meter")
+        for field in ("power","energy"):
+            ident = meter.get(field, "")
+            check(isinstance(ident,str) and (ident in ("","none") or re.fullmatch(r"sensor\.[a-z0-9_]+",ident)), "meter")
+        check(all(type(meter.get(f,False)) is bool for f in ("alerts","mute")), "meter")
+        check(number(meter.get("floor",.1),0,100000) and number(meter.get("tolerance",35),1,500)
+              and number(meter.get("seconds",120),30,86400), "meter")
+        check(type(l.get("exclude_global", False)) is bool, "exclude_global")
         check(l["profile"] == "" or l["profile"] in cfg["profiles"], "profile")
         check(
             number(l["minimum"], 1, 100) and number(l["maximum"], l["minimum"], 100),
@@ -305,6 +321,7 @@ def validate(cfg):
                 )
             check(any(scope.values()), "Empty scope")
         levels(e["targets"], True)
+    inputs.validate(cfg)
     return cfg
 
 
@@ -496,17 +513,22 @@ def action_level(cfg, effect, key):
             for axis, ids in scope.items()
         ):
             return -1
+    if effect["all"] and cfg["lights"][key].get("exclude_global"):
+        return -1
     default = effect["level"] if scope or effect["all"] else -1
     return effect["targets"].get(key, default)
 
 
-def resolve(cfg, state, key, events, now):
+def resolve(cfg, state, key, events, now, held=None):
     light = cfg["lights"][key]
     past = [r for at, r in events if at <= now]
     at, following = next(((at, r) for at, r in events if at > now), (None, None))
     rule = past[-1] if past else None
     level = rule["overrides"].get(key, rule["level"]) if rule else None
     result = dict(
+        scene_id=rule.get("id") if rule else None,
+        scene_start=next((stamp for stamp, item in reversed(events) if item is rule and stamp <= now), None),
+        candidates=[],
         program=rule.get("program") if rule else None,
         scene=rule["name"] if rule else None,
         scheduled=level,
@@ -521,19 +543,25 @@ def resolve(cfg, state, key, events, now):
         transition=light["transition"],
     )
     source = "profile"
-    override = state.get("manual", {}).get(key)
+    override = state.get("manual", {}).get(key) or held
     if not light["enabled"] or not light["profile"]:
         source = "hold"
         level = state.get("hold", {}).get(key)
     if override:
+        result["manual_end"] = override.get("end") or None
+        if override.get("origin"):
+            result["intervention"] = dict(override)
         level = override["level"]
         source = "manual"
     candidates = []
     for eid, s in state.get("sessions", {}).items():
         effect = cfg["effects"][eid]
         target = action_level(cfg, effect, key)
+        if target >= 0:
+            result["candidates"].append(dict(id=eid, priority=effect["priority"], end=s["end"], level=target))
         if (
             target < 0
+            or (override and override.get("forced"))
             or (
                 key in s["skip"]
                 and (
@@ -565,6 +593,16 @@ def resolve(cfg, state, key, events, now):
     if inhibited:
         result["inhibited"] = inhibited
     winner = max((c for c in candidates if c[2] not in blocked), default=None)
+    for item in result["candidates"]:
+        eid = item["id"]
+        item["blocked_by"] = inhibited.get(eid)
+        item["reason"] = (
+            "winner" if winner and winner[2] == eid else
+            "blocked" if eid in inhibited else
+            "priority" if eid in participants else
+            "forced" if override and override.get("forced") else
+            "skipped" if key in state["sessions"][eid]["skip"] else "manual"
+        )
     result["arrival_end"] = 0
     if winner:
         _, _, source, level = winner

@@ -1,3 +1,9 @@
+const glmMenuStyles=`select{color-scheme:inherit}
+select,select option,select optgroup,datalist option{color:var(--primary-text-color,CanvasText);background-color:var(--card-background-color,var(--primary-background-color,Canvas))}
+select option:checked,select option:hover,select option:focus{background-color:Highlight;color:HighlightText}
+select option:disabled{color:GrayText;background-color:Canvas}
+@media (forced-colors:active){select,select option,select optgroup,datalist option{forced-color-adjust:auto;color:CanvasText;background-color:Canvas}select option:checked{background-color:Highlight;color:HighlightText}select option:disabled{color:GrayText}}
+select:focus-visible{outline:2px solid var(--primary-color,Highlight)}`;
 // Keep the dashboard module and admin panel independently loadable.
 function glmColorEditor(native, commit) {
   const box = document.createElement("span");
@@ -103,6 +109,7 @@ class GLMActionsEditor extends HTMLElement {
     this.attachShadow({ mode: "open" });
   }
   set hass(hass) {
+    if(this.style)this.style.colorScheme=hass?.themes?.darkMode==null?"":hass.themes.darkMode?"dark":"light";
     this.h = hass;
     this.render();
   }
@@ -130,6 +137,7 @@ class GLMActionsEditor extends HTMLElement {
       const style = document.createElement("style");
       style.textContent = `
         :host{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px;padding-block:12px}
+        ${glmMenuStyles}
         label{display:grid;gap:6px;min-width:0}
         select,input,button{box-sizing:border-box;font:inherit;color:var(--primary-text-color);background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:8px;min-width:0;padding:10px}
         label:first-of-type,label:last-of-type,button{grid-column:1/-1}
@@ -241,6 +249,7 @@ class GLMActions extends HTMLElement {
     this.render();
   }
   set hass(hass) {
+    if(this.style)this.style.colorScheme=hass?.themes?.darkMode==null?"":hass.themes.darkMode?"dark":"light";
     this.h = hass;
     this.render();
   }
@@ -416,6 +425,7 @@ if (!customElements.get("glm-actions"))
   customElements.define("glm-actions", GLMActions);
 // Dashboard cards share the existing Lovelace resource and public sensor.
 const views = {
+  energy:["Energía","Energy"],
   timeline: ["Cronología","Timeline"],
   summary: ["Resumen", "Summary"],
   "next-change": ["Próximo cambio", "Next change"],
@@ -461,6 +471,7 @@ class DashboardEditor extends HTMLElement {
     this.draw();
   }
   set hass(h) {
+    if(this.style)this.style.colorScheme=h?.themes?.darkMode==null?"":h.themes.darkMode?"dark":"light";
     this.h = h;
     this.draw();
   }
@@ -490,7 +501,7 @@ class DashboardEditor extends HTMLElement {
     element(
       root,
       "style",
-      "label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0}select,input,button{font:inherit;color:var(--primary-text-color);background:var(--card-background-color);padding:7px;max-width:60%;border:1px solid var(--divider-color)}",
+      glmMenuStyles + "label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0}select,input,button{font:inherit;color:var(--primary-text-color);background:var(--card-background-color);padding:7px;max-width:60%;border:1px solid var(--divider-color)}",
     );
     const emit = () => {
       this.sig = null;
@@ -550,7 +561,7 @@ class DashboardEditor extends HTMLElement {
         ids.filter((x) => x[1] === n).length > 1 ? n + " · " + id : n,
       ]),
     ]);
-    for (const [key, label] of [
+    if(this.kind!=="energy") for (const [key, label] of [
       ["zone", t("Zona", "Zone")],
       ["group", t("Grupo", "Group")],
     ]) {
@@ -559,7 +570,7 @@ class DashboardEditor extends HTMLElement {
         opts.push([c[key], c[key] + " (?)"]);
       field(key, label, [["", t("Todas", "All")], ...opts]);
     }
-    if (lights.length) {
+    if (lights.length && this.kind!=="energy") {
       field(
         "lights",
         t("Luces (vacío = todas)", "Lights (empty = all)"),
@@ -608,7 +619,7 @@ class DashboardEditor extends HTMLElement {
         "#ffb300",
         "color",
       );
-      if (lights.length) {
+      if (lights.length && this.kind!=="energy") {
         const panel = element(root, "details");
         panel.open = !!this.editing;
         panel.ontoggle = () => {
@@ -849,6 +860,7 @@ class DashboardCard extends HTMLElement {
     this.draw();
   }
   set hass(h) {
+    if(this.style)this.style.colorScheme=h?.themes?.darkMode==null?"":h.themes.darkMode?"dark":"light";
     this.h = h;
     this.draw();
   }
@@ -889,8 +901,9 @@ class DashboardCard extends HTMLElement {
     this.watts = ["lights", "summary"].includes(this.kind)
       ? powerReadings(h, c, keys, this.kind === "summary")
       : {};
+    const energy=this.kind==="energy"&&c.entry_id?Object.values(h.states).find(s=>s.attributes?.glm_energy_entry===c.entry_id):null;
     const sig = JSON.stringify([
-      this.watts,
+      energy,this.watts,
       sensor,
       h.language,
       zone,
@@ -919,6 +932,21 @@ class DashboardCard extends HTMLElement {
       return line(t("Selecciona una instalación", "Select an installation"));
     if (!a || sensor.state === "unavailable")
       return line(t("GLM no disponible", "GLM unavailable"));
+    if(this.kind==="energy"){
+      const stats=energy?.attributes?.summary;
+      if(!stats||energy.state==="unavailable")return line(t("Activa Energía en GLM y espera dos lecturas.","Enable Energy in GLM and wait for two readings."));
+      const day=stats.today;
+      const num=(v,d=2)=>v==null?"—":v.toLocaleString(h.language,{maximumFractionDigits:d});
+      element(card,"strong",num(stats.watts)+" W"+(stats.partial?t(" · Parcial"," · Partial"):""));
+      line(t("Hoy","Today")+" · "+(day.valid?num(day.measured+day.estimated,5):"—")+" kWh"+(day.partial?t(" · Parcial"," · Partial"):""));
+      if(c.details!==false){
+        if(day.measuredTime)line(t("Medidos","Measured")+" · "+num(day.measured,5)+" kWh");
+        if(day.estimatedTime)line(t("Estimados","Estimated")+" · "+num(day.estimated,5)+" kWh");
+        line(t("Alertas","Alerts")+" · "+stats.alerts);
+        if(stats.sampled)element(card,"small",t("Última lectura · ","Last sample · ")+new Date(stats.sampled*1000).toLocaleTimeString(h.language,{timeZone:zone}));
+      }
+      return;
+    }
     if(this.kind==="timeline") return this.timeline(card,keys,t);
     const detail = c.details !== false,
       warnings = [];

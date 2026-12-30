@@ -1,8 +1,10 @@
 # Tarjetas de Jardín y otras instalaciones GLM
 
+Gestos de entradas físicas y condiciones de luminosidad, permisos por luz, revisión y recuperación de configuración, historial de decisiones, sensores públicos y monitorización energética opcional. Activa Energía en GLM para usar `custom:glm-energy`.
+
 [English](en/lovelace-cards.md) · **Español** · [Índice de documentación](es/index.md)
 
-Las cinco tarjetas de panel usan el mismo módulo JavaScript que `custom:glm-actions`. Después de instalar GLM, reinicia Home Assistant, actualiza el parámetro `?v=` del recurso existente `/garden_lighting_manager/glm-actions.js` y recarga el navegador una vez. Evita registrar el módulo dos veces.
+Las seis tarjetas de panel usan el mismo módulo JavaScript que `custom:glm-actions`. Después de instalar GLM, reinicia Home Assistant, actualiza el parámetro `?v=` del recurso existente `/garden_lighting_manager/glm-actions.js` y recarga el navegador una vez. Evita registrar el módulo dos veces.
 
 En el panel, elige **Editar → Añadir tarjeta**, busca GLM y selecciona la instalación. Si se repite el nombre, usa el identificador de la entrada para distinguirla.
 
@@ -89,11 +91,11 @@ El resumen añade una etiqueta de modo, iconos de escenas y acciones, y la cuent
 Esta versión conserva la configuración de las tarjetas. No requiere recrear tarjetas, cambiar los identificadores de instalación ni modificar las automatizaciones.
 
 1. Guarda una copia de seguridad de Home Assistant y la configuración del panel.
-2. En HACS o Marketplace, instala `v0.19.0`. Reinicia Home Assistant.
+2. En HACS o Marketplace, instala `v0.20.0`. Reinicia Home Assistant.
 3. En **Ajustes → Paneles → Recursos**, edita el módulo JavaScript existente. Las seis tarjetas (incluidas las acciones rápidas) comparten una única URL.
 
    ```text
-   /garden_lighting_manager/glm-actions.js?v=0.19.0
+   /garden_lighting_manager/glm-actions.js?v=0.20.0
    ```
 
 4. Recarga el navegador y vuelve a abrir la aplicación móvil. Comprueba en el editor de Luces que aparecen Lista, Cuadrícula, Compacto y Ultracompacto. El parámetro de la URL renueva la caché. Comprueba la versión instalada en el gestor de actualizaciones.

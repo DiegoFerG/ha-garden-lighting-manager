@@ -1,8 +1,10 @@
 # GLM documentation
 
+Physical input gestures and lux conditions, individual control permissions, configuration review and recovery, decision history, public sensors and optional energy monitoring. Enable energy monitoring in GLM to use `custom:glm-energy`.
+
 **English** · [Español](../es/index.md) · [Repository overview](../../README.md)
 
-This index covers the stable GLM 0.19.0 release. English is the primary language and the equivalent Spanish guides are linked alongside each topic.
+This index covers the stable GLM 0.20.0 release. English is the primary language and the equivalent Spanish guides are linked alongside each topic.
 
 | Topic | English | Español |
 |---|---|---|

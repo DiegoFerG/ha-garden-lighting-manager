@@ -14,12 +14,13 @@ from homeassistant.components import (
 )
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, Platform
-from homeassistant.core import CoreState
+from homeassistant.core import CoreState, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 
+from .energy import Monitor
 from .forecast import forecast, midnight
 from .resources import sync_module
 from .runtime import DOMAIN, Manager
@@ -97,12 +98,16 @@ async def async_setup(hass, config):
                 raise
             visible = new
 
+    from homeassistant.helpers.service import async_register_admin_service
+
     async def control(call):
         manager = hass.data[DOMAIN].get(call.data["entry_id"])
         if not manager:
             raise HomeAssistantError("Unknown GLM entry")
         try:
-            if call.service == "retry_light":
+            if call.service == "run_input":
+                await manager.run("input", call.data["input_id"])
+            elif call.service == "retry_light":
                 await manager.run("retry", call.data["light"])
             else:
                 selection = {
@@ -114,6 +119,11 @@ async def async_setup(hass, config):
         except (ValueError, KeyError) as err:
             raise HomeAssistantError(str(err)) from err
 
+    async_register_admin_service(
+        hass, DOMAIN, "run_input", control,
+        schema=vol.Schema({vol.Required("entry_id"): str, vol.Required("input_id"): str}),
+    )
+
     async def activate(call):
         managers = hass.data[DOMAIN]
         manager = managers.get(call.data["entry_id"])
@@ -124,7 +134,6 @@ async def async_setup(hass, config):
         except (KeyError, ValueError) as err:
             raise HomeAssistantError("Unknown or disabled effect") from err
 
-    from homeassistant.helpers.service import async_register_admin_service
 
     async_register_admin_service(
         hass,
@@ -177,8 +186,9 @@ async def async_setup(hass, config):
     {
         vol.Required("type"): "garden_lighting_manager/control",
         vol.Optional("entry"): str,
+        vol.Optional("grants"): dict,
         vol.Optional("op", default="read"): vol.In(
-            ["read", "preview", "save", "manual", "session", "mode", "retry"]
+            ["read", "energy", "review", "journal", "clear_journal", "previous", "lux", "preview", "save", "manual", "session", "mode", "retry"]
         ),
         vol.Optional("key"): vol.Any(str, int),
         vol.Optional("value"): vol.Any(dict, bool, int, float, None),
@@ -194,24 +204,45 @@ async def ws(hass, connection, msg):
         connection.send_result(msg["id"], dict(entries=entries))
         return
     try:
+        if msg["op"] == "energy":
+            connection.send_result(msg["id"], m.energy.report(msg.get("key","day")))
+            return
+        if msg["op"] in ("journal", "clear_journal", "previous"):
+            async with m.lock:
+                if msg["op"] == "previous":
+                    connection.send_result(msg["id"], dict(previous=m.data.get("previous"), revision=m.data["revision"]))
+                    return
+                if msg["op"] == "clear_journal":
+                    await m.journal.flush(clear=True)
+                connection.send_result(msg["id"], dict(rows=list(m.journal.rows), error=m.journal.error))
+            return
+        if msg["op"] == "lux":
+            connection.send_result(msg["id"], dict(entry=m.entry.entry_id, input_lux=m.lux))
+            return
         if msg["op"] == "preview":
             connection.send_result(msg["id"], m.preview(msg["value"]))
+            return
+        if msg["op"] == "review":
+            plan = await m.run("review", msg["key"], msg["value"])
+            connection.send_result(msg["id"], dict(grants=plan))
             return
         if msg["op"] != "read":
             if msg["op"] == "session" and type(msg.get("value")) is not bool:
                 raise ValueError("active")
-            await m.run(msg["op"], msg["key"], msg.get("value"))
+            await m.run(msg["op"], msg["key"], msg.get("value"), grants=msg.get("grants"))
         connection.send_result(
             msg["id"],
             dict(
                 entries=entries,
                 entry=m.entry.entry_id,
                 reports=m.reports,
+                input_reports=m.input_reports,
+                input_lux=m.lux,
                 health=m.diagnostics(),
                 calendar_errors=sorted(m.agenda.failed),
                 status=m.status,
                 log=list(m.log),
-                **m.data,
+                **{k: v for k, v in m.data.items() if k != "previous"},
             ),
         )
     except (
@@ -228,6 +259,8 @@ async def ws(hass, connection, msg):
 async def async_setup_entry(hass, entry):
     manager = Manager(hass, entry)
     await manager.load()
+    manager.energy = Monitor(manager)
+    await manager.energy.load()
     hass.data[DOMAIN][entry.entry_id] = manager
     try:
         last = None
@@ -251,6 +284,11 @@ async def async_setup_entry(hass, entry):
             last = incidents
 
         manager.listeners.add(alert)
+        @callback
+        def meter_tick(now):
+            manager.energy.update(now)
+
+        entry.async_on_unload(async_track_time_interval(hass, meter_tick, timedelta(seconds=30)))
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
         entry.async_on_unload(
             async_track_time_interval(hass, manager.watchdog, timedelta(seconds=10))
@@ -270,14 +308,21 @@ async def async_setup_entry(hass, entry):
 
 async def async_unload_entry(hass, entry):
     if await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
-        hass.data[DOMAIN].pop(entry.entry_id).stop()
+        manager = hass.data[DOMAIN].pop(entry.entry_id)
+        manager.stop()
+        await manager.energy.close()
+        async with manager.lock:
+            await manager.journal.flush()
         return True
     return False
 
 
 async def async_remove_entry(hass, entry):
     persistent_notification.async_dismiss(hass, DOMAIN + "_" + entry.entry_id)
-    await Manager(hass, entry).store.async_remove()
+    manager = Manager(hass, entry)
+    await manager.store.async_remove()
+    await manager.journal.store.async_remove()
+    await Monitor(manager).store.async_remove()
 
 @websocket_api.websocket_command({
     vol.Required("type"):"garden_lighting_manager/plan",
