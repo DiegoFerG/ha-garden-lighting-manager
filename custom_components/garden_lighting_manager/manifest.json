@@ -1,4 +1,10 @@
 {
+  "domain": "garden_lighting_manager",
+  "name": "Garden Lighting Manager",
+  "after_dependencies": [
+    "lovelace",
+    "recorder"
+  ],
   "codeowners": [
     "@DiegoFerG"
   ],
@@ -8,11 +14,9 @@
     "websocket_api",
     "http"
   ],
-  "documentation": "https://github.com/DiegoFerG/ha-garden-lighting-manager",
-  "domain": "garden_lighting_manager",
+  "documentation": "https://github.com/DiegoFerG/ha-garden-lighting-manager/wiki",
   "integration_type": "service",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/DiegoFerG/ha-garden-lighting-manager/issues",
-  "name": "Garden Lighting Manager",
   "version": "0.20.0-rc.1"
 }
