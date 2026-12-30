@@ -1,0 +1,78 @@
+name: Publish stable Wiki
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish changes (unchecked = dry run)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: stable-wiki
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'DiegoFerG/ha-garden-lighting-manager' && ((github.event_name == 'release' && !github.event.release.prerelease && !github.event.release.draft) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Confirm latest stable release matches documentation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          version=$(python -c 'import json; print(json.load(open("custom_components/garden_lighting_manager/manifest.json"))["version"])')
+          if [[ "$latest" != "v$version" || ( -n "$RELEASE_TAG" && "$RELEASE_TAG" != "$latest" ) ]]; then
+            echo "::error::Documentation must match the latest published stable release: $latest"
+            exit 1
+          fi
+          echo "WIKI_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Generate and validate bilingual pages
+        run: |
+          python tools/build_wiki.py
+          python tools/build_wiki.py --check
+      - name: Synchronize wiki
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH: ${{ github.event_name == 'release' || inputs.publish }}
+        run: |
+          set -euo pipefail
+          # Authenticate only to GitHub with the ephemeral job token.
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          wiki_dir=$(mktemp -d)
+          trap 'rm -rf "$wiki_dir"' EXIT
+          git clone "https://github.com/$GITHUB_REPOSITORY.wiki.git" "$wiki_dir"
+          for file in wiki/pages/*.md; do
+            cp "$file" "$wiki_dir/"
+            git -C "$wiki_dir" add -- "${file##*/}"
+          done
+          git -C "$wiki_dir" diff --cached --stat
+          if git -C "$wiki_dir" diff --cached --quiet; then
+            echo "Wiki is already current."
+          else
+            git -C "$wiki_dir" -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "docs: synchronize GLM v$WIKI_VERSION wiki"
+          fi
+          # Recheck the latest release immediately before publishing.
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          [[ "$latest" == "v$WIKI_VERSION" ]]
+          if [[ "$PUBLISH" == "true" ]]; then
+            git -C "$wiki_dir" push origin HEAD
+          else
+            git -C "$wiki_dir" push --dry-run origin HEAD
+            echo "Dry run; no wiki changes published."
+          fi
