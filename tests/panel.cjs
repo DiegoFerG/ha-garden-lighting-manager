@@ -698,6 +698,24 @@ async function test() {
     clickWizard("Añadir al borrador");
     assert.equal(setup.data.cfg.lights["light.new"].live,false);
     assert.equal(setup.data.cfg.profiles[setup.data.cfg.lights["light.new"].profile].rules.length,2);
+    assert.equal(setup.levelLabel(["light.new"],100),"Encendida");
+    assert.equal(setup.levelLabel(["light.new"],0),"Apagada");
+    const pid=setup.data.cfg.lights["light.new"].profile;
+    const profile=setup.data.cfg.profiles[pid];
+    setup.guidedScene(setup.data.cfg,pid,profile);
+    const scene=setup.root.querySelector("dialog");
+    scene.close=()=>scene.remove();
+    const sceneName=scene.querySelector('[data-field=name]');
+    sceneName.value="Test";sceneName.oninput();
+    const day=scene.querySelector('[data-field=day]');day.value="next";day.oninput();
+    for(const label of ["Revisar","Añadir al borrador"])
+      [...scene.querySelectorAll("button")].find(b=>b.textContent===label).click();
+    assert.equal(profile.rules.at(-1).name,"Test");
+    setup.support();
+    const help=setup.root.querySelector("dialog");
+    const report=JSON.parse(help.querySelector("pre").textContent);
+    assert(!JSON.stringify(report).includes("light.demo"));
+    help.remove();
     setup.data.cfg=structuredClone(beforeWizard);
     const draft=setup.data.cfg;
     draft.groups={a:{members:["light.demo"],name:"A"}};

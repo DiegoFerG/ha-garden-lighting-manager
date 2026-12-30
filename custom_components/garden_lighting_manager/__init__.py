@@ -36,6 +36,7 @@ async def async_setup(hass, config):
     from homeassistant.loader import async_get_integration
 
     version = str((await async_get_integration(hass, DOMAIN)).version)
+    hass.data[DOMAIN + "_version"] = version
 
     async def refresh_resource(event=None):
         try:
@@ -239,6 +240,7 @@ async def ws(hass, connection, msg):
             dict(
                 entries=entries,
                 entry=m.entry.entry_id,
+                glm_version=hass.data.get(DOMAIN + "_version"),
                 reports=m.reports,
                 input_reports=m.input_reports,
                 input_lux=m.lux,

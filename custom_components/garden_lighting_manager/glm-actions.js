@@ -1227,6 +1227,7 @@ class DashboardCard extends HTMLElement {
       let previous = "";
       for (const parts of intervals.values()) {
         const r = parts[0];
+        const labelFor=part=>[...new Set(part.lights.map(k=>lightValue(h,k,part.level,t).replace("\u00a0"," ")))].join(" / ");
         const day = date.format(r.start * 1000);
         if (day !== previous) element(card, "h4", day);
         previous = day;
@@ -1240,7 +1241,7 @@ class DashboardCard extends HTMLElement {
           stamp +
             " · " +
             r.scene +
-            (parts.length === 1 ? " · " + r.level + " %" : "") +
+            (parts.length === 1 ? " · " + labelFor(r) : "") +
             (r.uncertain ? " ⚠" : ""),
         );
         element(
@@ -1250,7 +1251,7 @@ class DashboardCard extends HTMLElement {
             .map(
               (part) =>
                 part.lights.map((k) => lightName(h, k)).join(", ") +
-                (parts.length === 1 ? "" : " " + part.level + " %"),
+                (parts.length === 1 ? "" : " " + labelFor(part)),
             )
             .join(" / "),
         );

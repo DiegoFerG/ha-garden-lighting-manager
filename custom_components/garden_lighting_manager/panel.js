@@ -142,6 +142,79 @@ class GardenPanel extends HTMLElement {
     clearInterval(this.timer);
     clearInterval(this.clockTimer);
   }
+  levelLabel(keys,n){
+    if(n==null)return "—";
+    const labels=new Set(keys.map(k=>this.h.states[k]?.attributes?.supported_color_modes?.join()==="onoff"&&[0,100].includes(n)
+      ? (n?this.t("Encendida","On"):this.t("Apagada","Off")) : n+" %"));
+    return [...labels].join(" / ");
+  }
+  guidedAction(cfg,add){
+    const t=this.t.bind(this),{d,body}=this.inspectDialog(t("Acción guiada","Guided action"));
+    const names=Object.fromEntries(Object.keys(cfg.lights).map(k=>[k,this.h.states[k]?.attributes?.friendly_name||k]));
+    if(!Object.keys(names).length)return this.node(body,"p",t("Añade una luz primero.","Add a light first."));
+    const model={name:"",target:Object.keys(names)[0],duration:15,level:100};
+    const draw=review=>{
+      body.replaceChildren();
+      const binary=this.h.states[model.target]?.attributes?.supported_color_modes?.join()==="onoff";
+      if(binary)model.level=100;
+      if(review){
+        this.node(body,"p",[model.name,names[model.target],model.duration+" min",this.levelLabel([model.target],model.level),cfg.lights[model.target].live?t("Autorizada","Authorized"):t("Observación","Observation")].join(" · "));
+        this.button(body,t("Atrás","Back"),()=>draw(false));
+        this.button(body,t("Añadir al borrador","Add to draft"),()=>{
+          d.close();if(this.data.cfg===cfg)add({name:model.name,kind:"temporary",enabled:true,all:false,duration:model.duration,level:model.level,targets:{[model.target]:model.level},transition:0,priority:60,blocked:[]});
+        });return;
+      }
+      this.node(body,"p",t("Iluminación temporal de una luz. Ajusta la prioridad en el editor avanzado.","Temporarily light one device. Edit priority in the advanced editor."));
+      this.field(body,model,"name",t("Nombre","Name"));
+      this.field(body,model,"target",t("Luz","Light"),names,()=>draw(false));
+      this.field(body,model,"duration",t("Minutos","Minutes"));
+      if(!binary)this.field(body,model,"level","%");
+      const error=this.node(body,"p");error.setAttribute("role","alert");
+      this.button(body,t("Revisar","Review"),()=>{
+        if(!model.name.trim()||!(model.duration>0&&model.duration<=525600&&model.level>=1&&model.level<=100))return error.textContent=t("Revisa nombre, duración y nivel.","Check name, duration and level.");
+        draw(true);
+      });
+    };draw(false);
+  }
+  guidedScene(cfg,id,plan){
+    const t=this.t.bind(this),{d,body}=this.inspectDialog(t("Crear escena","Create scene"));
+    const keys=Object.keys(cfg.lights).filter(k=>cfg.lights[k].profile===id&&cfg.lights[k].enabled);
+    const binary=keys.some(k=>this.h.states[k]?.attributes?.supported_color_modes?.join()==="onoff");
+    const rule={id:this.uid(),name:"",trigger:"time",value:"22:00",level:100,day:"same",enabled:true,overrides:{}};
+    const draw=review=>{
+      body.replaceChildren();
+      this.node(body,"p",cfg.profiles[id].name+" · "+(keys.join(", ")||t("Sin luces asignadas","No lights assigned")));
+      const line=this.node(body,"ol");
+      for(const r of [...plan.rules,rule])this.node(line,"li",[r.name||"＋",r.trigger,r.value,r.day==="next"?"+1":"",this.levelLabel(keys.length?keys:[""],r.level)].filter(x=>x!=="").join(" · "));
+      if(review){
+        this.button(body,t("Atrás","Back"),()=>draw(false));
+        this.button(body,t("Añadir al borrador","Add to draft"),()=>{
+          if(this.data.cfg!==cfg)return d.close();
+          plan.rules.push(rule);this.openRule=rule;this.openPlan=plan;d.close();this.redraw();
+        },"primary");return;
+      }
+      this.field(body,rule,"name",t("Escena","Scene"));
+      this.field(body,rule,"trigger",t("Inicio","Start"),{time:t("Hora","Time"),sunrise:t("Amanecer","Sunrise"),sunset:t("Ocaso","Sunset"),ascending:t("Sol ascendiendo","Rising sun"),descending:t("Sol descendiendo","Setting sun")},v=>{
+        if(v==="time")rule.day="same";rule.value=v==="time"?"22:00":v.startsWith("sun")?0:-6;draw(false);
+      });
+      const time=rule.trigger==="time",limit=rule.trigger.startsWith("sun")?720:90;
+      const field=this.field(body,rule,"value",time?"HH:MM":limit===720?"± min":"°");
+      if(time){
+        field.type="time";
+        this.field(body,rule,"day",t("Día","Day"),{same:t("Seleccionado","Selected"),next:t("Siguiente","Next")});
+      }else{field.min=-limit;field.max=limit;field.step="any"}
+      const slider=this.field(body,rule,"level",t("Luz","Light"));
+      slider.type="range";slider.min=0;slider.max=100;slider.step=binary?100:1;
+      const out=this.node(body,"output",this.levelLabel(keys.length?keys:[""],rule.level));
+      slider.oninput=()=>{rule.level=+slider.value;out.textContent=this.levelLabel(keys.length?keys:[""],rule.level)};
+      const error=this.node(body,"p");error.setAttribute("role","alert");
+      this.button(body,t("Revisar","Review"),()=>{
+        if(!rule.name.trim()||!field.value||!field.checkValidity())return error.textContent=t("Revisa nombre e inicio.","Check name and start.");
+        if(!time)delete rule.day;
+        draw(true);
+      });
+    };draw(false);
+  }
   support(){
     const t=this.t.bind(this),{body}=this.inspectDialog(t("Ayuda y soporte","Help & support"));
     const base="https://github.com/DiegoFerG/ha-garden-lighting-manager";
@@ -150,7 +223,7 @@ class GardenPanel extends HTMLElement {
     }
     const rows=Object.values(this.data.status||{});
     const version=value=>/^\d+\.\d+\.\d+$/.test(value)?value:null;
-    const report={glm:"0.21.0-beta.1",ha:version(this.h.config?.version),lights:rows.length,
+    const report={glm:/^[0-9]+[.][0-9]+[.][0-9]+(-[a-z]+[.][0-9]+)?$/.test(this.data.glm_version)?this.data.glm_version:null,ha:version(this.h.config?.version),lights:rows.length,
       unavailable:rows.filter(r=>r.actual==null).length,failed:rows.filter(r=>r.phase==="failed").length,
       blocked:rows.filter(r=>r.gate==="blocked").length,calendar_errors:this.data.calendar_errors?.length||0};
     this.node(body,"p",t("Las incidencias son públicas. Revisa estos datos antes de compartirlos. No se envía nada.","Issues are public. Review this data before sharing. Nothing is sent."));
@@ -163,7 +236,7 @@ class GardenPanel extends HTMLElement {
     for(const key of ["summary","lights","next-change","timeline","actions","energy","diagnostics","interventions","decisions"])
       this.node(body,"p","custom:glm-"+key);
   }
-  directory(cfg,go){
+  directory(cfg,go,related){
     const t=this.t.bind(this),{d,tools,body}=this.inspectDialog(t("Buscar en GLM","Search GLM"));
     const q=this.node(tools,"input");q.type="search";q.placeholder=t("Nombre, entidad o gesto","Name, entity or gesture");q.setAttribute("aria-label",q.placeholder);
     const types={lights:t("Luces","Lights"),zones:t("Zonas","Zones"),groups:t("Grupos","Groups"),profiles:t("Perfiles","Profiles"),rules:t("Escenas","Scenes"),effects:t("Acciones","Actions"),inputs:t("Entradas","Inputs")};
@@ -177,6 +250,15 @@ class GardenPanel extends HTMLElement {
       body.replaceChildren();
       for(const [type,id,item,name] of entries){
         const label=[types[type],name,item.entity,item.gesture,item.command,item.target,id].filter(Boolean).join(" · ");
+        if(related){
+          const profile=cfg.profiles[cfg.lights[related].profile];
+          const linked=type==="lights"?id===related:type==="profiles"?item===profile:type==="rules"?
+            profile&&[profile,...(profile.variants||[])].some(p=>p.rules.includes(item)):
+            type==="effects"?this.actionLevel(cfg,item,related)>=0:type==="inputs"?
+            (item.axis==="light"&&item.target===related||cfg[item.axis+"s"]?.[item.target]?.members.includes(related)||cfg.effects[item.effect]&&this.actionLevel(cfg,cfg.effects[item.effect],related)>=0):
+            item.members.includes(related);
+          if(!linked)continue;
+        }
         if((filter.value&&filter.value!==type)||!label.toLowerCase().includes(q.value.toLowerCase().trim()))continue;
         this.button(this.node(body,"p"),label,()=>{
           d.close();if(type==="rules")this.openRule=item;
@@ -264,7 +346,7 @@ class GardenPanel extends HTMLElement {
       }
       const summary=options[form.id]+" · "+form.name+" · "+t("Ocaso","Sunset")+" → "+(binary?"ON":form.level+" %")+" · "+form.time+" → OFF";
       if(step===3){
-        this.node(body,"p",summary);
+        this.node(body,"p",summary+(form.time<"12:00"?t(" · Día siguiente"," · Next day"):""));
         this.node(body,"p",t("Observación. Sin control real.","Observation. No live control."));
         if(form.action)this.node(body,"p",form.name+" · 15 min");
         for(const b of bindings)this.node(body,"p",[b.entity,b.gesture||b.kind,b.command,b.policy==="timer"?b.seconds+" s":b.policy].join(" · "));
@@ -1491,11 +1573,11 @@ class GardenPanel extends HTMLElement {
           for (const { r, levels } of slots) {
             const intensity =
               levels.size === 1
-                ? r.level + " %"
+                ? this.levelLabel(members,r.level)
                 : [...levels]
                     .map(
                       ([level, lights]) =>
-                        lights.map(name).join(", ") + " " + level + " %",
+                        lights.map(name).join(", ") + " " + this.levelLabel(lights,level),
                     )
                     .join(" / ");
             const from =
@@ -3208,7 +3290,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
             return;
           delete items[id];
           if (items === cfg.lights) {
-            if(cfg.inputs)cfg.inputs=cfg.inputs.filter(b=>b.axis!=="light"||b.target!==id||b.effect);
+            if(cfg.inputs)cfg.inputs=cfg.inputs.filter(b=>b.axis!=="light"||b.target!==id||["start","stop","toggle_action"].includes(b.command));
             for (const a of Object.keys(axes))
               for (const item of Object.values(cfg[a] || {}))
                 item.members = item.members.filter((k) => k !== id);
@@ -3515,7 +3597,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         ]) {
           const part = this.node(meter, "div");
           this.node(part, "small", caption);
-          this.node(part, "strong", n == null ? "—" : this.h.states[k]?.attributes?.supported_color_modes?.join()==="onoff" && [0,100].includes(n) ? (n?t("Encendida","On"):t("Apagada","Off")) : n + " %");
+          this.node(part, "strong", this.levelLabel([k],n));
           this.node(this.node(part, "div", null, "track"), "i").style.width =
             (n ?? 0) + "%";
         }
@@ -3859,11 +3941,8 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           head,
           "span",
           t("Real ", "Actual ") +
-            (r.actual ?? "—") +
-            " % · " +
-            t("Objetivo ", "Target ") +
-            (r.level ?? "—") +
-            " %",
+            this.levelLabel([k],r.actual) + " · " +
+            t("Objetivo ", "Target ") + this.levelLabel([k],r.level),
           "badge",
         );
         const dev = this.h.states[k];
@@ -3887,7 +3966,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           ["P"+a.priority,a.level+" %",reasons[a.reason],cfg.effects[a.blocked_by]?.name].filter(Boolean).join(" · "));
         line(t("Permiso de control","Control permission"),[l.live?t("Autorizada","Authorized"):t("Sin autorizar","Not authorized"),
           l.guard,r.authority,translate(r.gate)].filter(Boolean).join(" · "));
-        line(t("Entrega","Delivery"),[translate(r.phase||r.gate),t("Objetivo ","Target ")+(r.level??"—")+" %",t("Real ","Actual ")+(r.actual??"—")+" %"].join(" · "));
+        line(t("Entrega","Delivery"),[translate(r.phase||r.gate),t("Objetivo ","Target ")+this.levelLabel([k],r.level),t("Real ","Actual ")+this.levelLabel([k],r.actual)].join(" · "));
         row(t("Entidad", "Entity"), k);
         row(t("Estado", "State"), translate(r.gate));
         row(t("Autoridad", "Guard"), r.authority);
@@ -3955,7 +4034,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         row(
           t("Horario / objetivo / real", "Scheduled / target / actual"),
           [r.scheduled, r.level, r.actual]
-            .map((n) => (n == null ? "—" : n + "%"))
+            .map(n=>this.levelLabel([k],n))
             .join(" / "),
         );
         row(
@@ -4162,8 +4241,27 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         this.node(diagnostic, "small", t("Estado", "State") + " · " +
           (this.h.states[k]?.state ?? "—") + " · " + (modes.join(", ") || "—"));
         box.append(advanced);
+        this.button(advanced,t("Configurar respaldo","Configure fallback"),()=>{
+          const {d,body}=this.inspectDialog(t("Autoridad externa","External authority"));
+          const draft={guard:l.guard,required:l.required};
+          this.node(body,"p",t("GLM solo podrá actuar cuando la señal coincida. Si falta, bloqueará las órdenes. El dispositivo externo debe gestionar el respaldo.","GLM can only act while the signal matches. If missing, commands are blocked. The external device must provide fallback."));
+          this.field(body,draft,"guard",t("Señal","Signal"));
+          this.field(body,draft,"required",t("Estado permitido","Allowed state"));
+          const error=this.node(body,"p");error.setAttribute("role","alert");
+          this.button(body,t("Revisar","Review"),()=>{
+            const current=this.h.states[draft.guard]?.state;
+            if(!/^(sensor|binary_sensor|input_boolean)\.[a-z0-9_]+$/.test(draft.guard)||!draft.required.trim()||["unknown","unavailable"].includes(draft.required))return error.textContent=t("Revisa señal y estado.","Check signal and state.");
+            if(!confirm([k,draft.guard+" = "+draft.required,t("Ahora","Now")+" · "+(current??"—"),current===draft.required?t("Coincide","Matches"):t("Bloqueado","Blocked")].join("\n")))return;
+            Object.assign(l,draft);d.close();this.revealLight=k;this.redraw();
+          });
+        });
         const maintenance=section(t("Dependencias y mantenimiento","Dependencies and maintenance"));
         this.node(maintenance,"p",this.dependencies(cfg,k)||"—");
+        this.button(maintenance,t("Poner en observación","Switch to observation"),()=>{
+          if(!confirm(k+" · "+t("Se revoca el control real al guardar. Se conserva la programación.","Saving revokes live control. Scheduling is preserved.")))return;
+          l.live=false;this.revealLight=k;this.redraw();
+        }).disabled=!l.live;
+        this.button(maintenance,t("Buscar asociaciones","Find associations"),()=>this.directory(cfg,(page,area)=>{this.page=page;this.navArea=area;this.draw()},k));
         this.node(maintenance,"p",t("El destino queda en observación. Revisa autoridad, sensor local, medidor y REST. No se transfieren intervenciones activas ni se borra la entidad de Home Assistant.","The destination stays in observation. Review authority, local sensor, meter and REST. Active overrides are not transferred. Home Assistant entities are retained."));
         const target=this.field(maintenance,{next:""},"next",t("Destino","Destination"),{"":"—",...Object.fromEntries(Object.keys(this.h.states).filter(x=>x.startsWith("light.")&&!cfg.lights[x]).map(x=>[x,friendly(x)]))});
         for(const [copy,title] of [[false,t("Sustituir","Replace")],[true,t("Duplicar","Duplicate")]])this.button(maintenance,title,()=>{
@@ -4315,7 +4413,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
               b.policy==="cancel"?t("Hasta cancelar","Until cancelled"):b.policy==="immediate"?"1 s":t("Hasta la siguiente escena","Until next scene");
             const duplicate=this.inputConflict(cfg,b);
             heading.toggleAttribute("data-conflict",duplicate);
-            heading.textContent=[b.kind==="service"?b.id:b.kind==="event"?b.gesture||kinds.event:kinds[b.kind],
+            heading.textContent=[b.enabled===false||b.source_enabled===false?t("Desactivado","Disabled"):"",b.kind==="service"?b.id:b.kind==="event"?b.gesture||kinds.event:kinds[b.kind],
               commands[b.command],target,b.command==="scene"?row.querySelector('[data-field="scene"]')?.selectedOptions[0]?.textContent:"",
               held?"":duration,duplicate?t("⚠ Disparo duplicado. Cambia el gesto.","⚠ Duplicate trigger. Change gesture."):""].filter(Boolean).join(" · ");
           };
@@ -4401,6 +4499,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           }
           caption();
           this.button(box,t("Eliminar asociación","Remove binding"),()=>{
+            if(!confirm(heading.textContent+" · "+t("¿Eliminar asociación?","Remove binding?")))return;
             cfg.inputs.splice(cfg.inputs.indexOf(b),1);
             if(!cfg.inputs.length)delete cfg.inputs;
             refresh();
@@ -4811,6 +4910,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
                 redrawPlan();
               }).className = "inherit-icons";
           }
+          this.button(editor,t("Crear escena guiada","Guided scene"),()=>this.guidedScene(cfg,id,plan));
           plan.rules.forEach((r, i) => {
             const row = this.node(editor, "details", null, "rule");
             row.glmOwner=r;row.open = this.openRule === r;
@@ -5041,6 +5141,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         ),
       };
       const defaults = { ambient: 40, temporary: 60, event: 70 };
+      this.button(main,t("Acción guiada","Guided action"),()=>this.guidedAction(cfg,addEffect));
       this.button(
         main,
         t("+ Nueva acción", "+ New action"),
@@ -5645,6 +5746,11 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
             };
             diff(newer,prev.cfg,"");
             this.node(section,"summary","#"+prev.revision+" · "+new Date(prev.at*1000).toLocaleString()+" · Δ "+changes.length);
+            this.button(section,t("Exportar","Export"),()=>{
+              const a=document.createElement("a");
+              a.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,cfg:prev.cfg})],{type:"application/json"}));
+              a.download="glm-"+prev.revision+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+            });
             for(const line of changes)this.node(section,"p",line);
             this.button(section,t("Recuperar borrador","Restore draft"),()=>{
           if(this.data!==data)return d.close();

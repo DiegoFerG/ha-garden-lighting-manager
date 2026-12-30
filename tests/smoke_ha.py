@@ -131,6 +131,7 @@ async def smoke(folder):
         reloaded = hass.data[DOMAIN][entry.entry_id]
         assert reloaded.energy.ledger.data["total"] > 0
         assert any(row.get("binding") == "demo" for row in reloaded.journal.rows)
+        assert len(reloaded.data["revisions"]) >= 2
         assert reloaded.data["previous"]["revision"] < reloaded.data["revision"]
         assert await hass.config_entries.async_unload(entry.entry_id)
     finally:
