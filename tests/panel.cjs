@@ -1519,6 +1519,45 @@ async function test() {
 
     summary.remove();
   }
+  // Context-specific creation, progressive options and isolated draft review.
+  {
+    const demo=win.document.createElement("glm-panel");
+    demo.data=structuredClone(sample);
+    const cfg=demo.data.cfg;
+    demo.savedConfig=JSON.stringify(cfg);
+    demo.h={language:"es",states:{...app.h.states,"event.test":{attributes:{event_types:["single"]}}}};
+    const r=demo.root;
+    const visit=(page,area)=>{demo.page=page;demo.navArea=area;demo.draw();return [...r.querySelectorAll(".contextual")].map(b=>b.textContent)};
+    const click=label=>[...r.querySelectorAll("dialog button,.contextual")].find(b=>b.textContent===label).onclick();
+    const edit=(key,value)=>{
+      const el=r.querySelector('dialog [data-field="'+key+'"]');
+      el.value=value;el.oninput();
+    };
+    const mode=value=>{const el=r.querySelector(".glm-view select");el.value=value;el.onchange();assert.equal(demo.getAttribute("data-ui-level"),value)};
+    assert.deepEqual(visit("collections"),["Crear zona","Crear grupo"]);
+    mode("basic");
+    const before=JSON.stringify(cfg);
+    click("Crear grupo");edit("name","Test");r.querySelector("dialog").close();
+    assert.equal(JSON.stringify(cfg),before);
+    click("Crear zona");edit("name","Terraza nueva");const member=r.querySelector("dialog fieldset input");member.checked=true;member.onchange();
+    click("Revisar");assert.equal(JSON.stringify(cfg),before);click("Añadir al borrador");
+    assert.ok(Object.values(cfg.zones).some(z=>z.name==="Terraza nueva"&&z.members.length===1));
+    assert.deepEqual(visit("lights","inputs"),["Configurar pulsador o interruptor"]);
+    assert.equal(r.querySelector(".page-content").dataset.area,"inputs");
+    click("Configurar pulsador o interruptor");edit("entity","event.test");edit("gesture","single");
+    click("Revisar");click("Añadir al borrador");
+    assert.equal(cfg.inputs.at(-1).gesture,"single");
+    assert.deepEqual(visit("profiles"),["Crear perfil","Programar días","Crear escena"]);
+    assert.deepEqual(visit("effects"),["Crear acción","Crear evento"]);
+    for(const level of ["basic","intermediate","advanced"]){
+      mode(level);click("Crear acción");
+      assert.equal(!!r.querySelector('dialog [data-field="axis"]'),level!=="basic");
+      assert.equal(!!r.querySelector('dialog [data-field="priority"]'),level==="advanced");
+      r.querySelector("dialog").close();
+    }
+    assert.ok(demo.dirty);
+    mode("basic");
+  }
   // Navigation retains the active page and draft when the view level changes.
   const level = root.querySelector(".glm-view select");
   level.value = "advanced";
