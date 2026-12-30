@@ -2,7 +2,7 @@
 
 [English](README.md) · **Español** · [Índice de documentación](docs/es/index.md) · [Contribuciones](CONTRIBUTING.es.md) · [MIT](LICENSE)
 
-[Wiki](https://github.com/DiegoFerG/ha-garden-lighting-manager/wiki) · [Comunidad](https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions) · [Incidencias y propuestas](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/new/choose) · [Versiones](https://github.com/DiegoFerG/ha-garden-lighting-manager/releases) · [Seguridad](SECURITY.md) · [Código de conducta](CODE_OF_CONDUCT.md)
+[Wiki](https://github.com/DiegoFerG/ha-garden-lighting-manager/wiki) · [Comunidad](https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions) · [Incidencias y propuestas](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/new/choose) · [Historial de cambios](CHANGELOG.es.md) · [Versiones](https://github.com/DiegoFerG/ha-garden-lighting-manager/releases) · [Seguridad](SECURITY.md) · [Código de conducta](CODE_OF_CONDUCT.md)
 
 [Acciones y condiciones de activación](docs/Acciones.md)
 
@@ -133,7 +133,7 @@ active_background: true
 
 ## Tarjetas de Lovelace
 
-[Guía de resumen, próximo cambio, luces y diagnóstico](docs/tarjetas-glm.md). Las cuatro tarjetas comparten recurso con Acciones rápidas. Para renovar la caché, utiliza `?v=0.19.0`.
+[Guía de resumen, próximo cambio, luces, diagnóstico y cronología](docs/tarjetas-glm.md). Las cinco tarjetas (resumen, próximo cambio, luces, diagnóstico y cronología) comparten recurso con Acciones rápidas. Para renovar la caché, utiliza `?v=0.19.0`.
 
 [Actualización y validación de la versión estable](docs/tarjetas-glm.md#actualizar-a-la-versión-estable).
 

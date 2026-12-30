@@ -2,7 +2,7 @@
 
 **English** · [Español](README.es.md) · [Documentation index](docs/en/index.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
-[Wiki](https://github.com/DiegoFerG/ha-garden-lighting-manager/wiki) · [Community](https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions) · [Report a bug or suggest a feature](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/new/choose) · [Releases](https://github.com/DiegoFerG/ha-garden-lighting-manager/releases) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md)
+[Wiki](https://github.com/DiegoFerG/ha-garden-lighting-manager/wiki) · [Community](https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions) · [Report a bug or suggest a feature](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/new/choose) · [Changelog](CHANGELOG.md) · [Releases](https://github.com/DiegoFerG/ha-garden-lighting-manager/releases) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md)
 
 [Actions and activation conditions](docs/en/actions.md)
 
@@ -10,9 +10,9 @@ A custom Home Assistant integration for solar and time-based profiles, ambient l
 
 **0.19.0 · Stable release.** Start in observation mode. The panel displays targets and lets you test sessions without sending commands. Local automated tests use simulated devices. Field tests covered three lights, an HA restart, control handover and an extended night selected by a calendar.
 
-In **Lights → Confirmation and alerts**, configure the delay, retries and notifications. Consult the [external dashboard and testing guide (Spanish)](docs/Guia.md#control-desde-otro-panel) before activating Control.
+In **Lights → Confirmation and alerts**, configure the delay, retries and notifications. Consult the [external dashboard and testing guide](docs/en/setup.md#control-from-another-dashboard) before activating Control.
 
-In **Overview** and **Diagnostics**, select Observation, Control or Inhibited. Control requires individual light permissions and can send commands immediately. When upgrading, installations with previously authorized lights retain control. External backup control is optional. For integrations with other dashboards, see the mode selector and sensors in the [user guide (Spanish)](docs/Guia.md).
+In **Overview** and **Diagnostics**, select Observation, Control or Inhibited. Control requires individual light permissions and can send commands immediately. When upgrading, installations with previously authorized lights retain control. External backup control is optional. For integrations with other dashboards, see the mode selector and sensors in the [user guide](docs/en/setup.md).
 
 In **Lights**, search by name or entity and combine zones and groups. Choose **Show all** to clear filters. Expand a light to edit it. In **Profiles**, inherited values show their origin. An explicit zero switches the light off or makes a brightness transition immediate. **Assignments** keeps the names visible while scrolling. Expand each light and the recent log in **Diagnostics**.
 
@@ -64,7 +64,7 @@ Before upgrading, export your configuration from **Backups**. When downgrading, 
 2. Manual alternative without Marketplace or HACS: copy only the [custom_components/garden_lighting_manager](custom_components/garden_lighting_manager) directory into `/config/custom_components/` and check that `/config/custom_components/garden_lighting_manager/manifest.json` exists.
 3. Restart Home Assistant. Under **Settings → Devices & services → Add integration**, search for Garden Lighting Manager. Choose a name and a selection of lights.
 4. Open **GLM** in the sidebar with an administrator account. Reload the browser if the session was already open. Check the states in observation mode.
-5. Before activating Control, review each light's write permissions, dimmer limits and existing automations that control it. See the [commissioning and rollback procedure (Spanish)](docs/Guia.md).
+5. Before activating Control, review each light's write permissions, dimmer limits and existing automations that control it. See the [commissioning and rollback procedure](docs/en/setup.md#commissioning).
 
 When upgrading from 0.1.0, the entry is retained and the original lights start in observation mode. External programs are not migrated automatically.
 
@@ -107,7 +107,7 @@ Fixed times use Home Assistant's time zone. Automatic ordering retains the previ
 - Dynamic collections of scenes and effects, individual or global assignments, exceptions, priorities and selective blocking.
 - Fixed time, sunrise, sunset and solar elevation crossings in both directions. The calendar uses Home Assistant's configured location and time zone.
 - Manual actions, state triggers and a service for HA automations. Persistent settings and expiration times.
-- Administrative panel, diagnostic sensor, switches per effect, control conditional on an authority entity and an [optional adapter for a standalone Shelly dimmer (Spanish)](extras/shelly/README.md).
+- Administrative panel, diagnostic sensor, switches per effect, control conditional on an authority entity and an [optional adapter for a standalone Shelly dimmer](docs/en/shelly-backup.md).
 
 The GLM panel is intended for administrators. Effect switches can be used from other HA dashboards according to each user's permissions. Never publish exports of your installation or secrets.
 
@@ -157,15 +157,15 @@ active_background: true
 
 ## Lovelace cards
 
-[Guide to summary, next change, lights and diagnostics (Spanish)](docs/tarjetas-glm.md). These four cards share the same resource as Quick actions. To refresh cached resources, use `?v=0.19.0`.
+[Guide to summary, next change, lights, diagnostics and timeline](docs/en/lovelace-cards.md). These five cards share the same resource as Quick actions. To refresh cached resources, use `?v=0.19.0`.
 
-[Updating and validating the stable release (Spanish)](docs/tarjetas-glm.md#actualizar-a-la-versión-estable).
+[Updating and validating the stable release](docs/en/lovelace-cards.md#updating-to-the-stable-release).
 
 <a name="disponibilidad-y-autoridad"></a>
 
 ## Availability and authority
 
-Under **Lights → Confirmation and alerts**, the alert grace period controls the wait for unavailability warnings. Blocking remains immediate. Consult the [availability and authority guide (Spanish)](docs/disponibilidad.md) to interpret groups, sensors and logs.
+Under **Lights → Confirmation and alerts**, the alert grace period controls the wait for unavailability warnings. Blocking remains immediate. Consult the [availability and authority guide](docs/en/availability.md) to interpret groups, sensors and logs.
 
 ## Advanced notes
 

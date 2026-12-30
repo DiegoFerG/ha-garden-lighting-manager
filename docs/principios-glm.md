@@ -1,5 +1,7 @@
 # Diseño de GLM y hoja de ruta
 
+[English](en/design-principles.md) · **Español** · [Índice de documentación](es/index.md)
+
 GLM debe permitir configurar una luz con un horario desde Home Assistant y ampliar la misma instalación con entradas físicas, acciones, calendarios y varios controladores. El objetivo es que tanto el alta básica como la configuración avanzada se puedan completar desde el panel, sin editar código ni YAML de GLM. Las propuestas de esta página no implican que las funciones estén publicadas.
 
 ## Tres decisiones independientes

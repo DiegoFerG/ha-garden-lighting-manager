@@ -1,6 +1,8 @@
 # Tarjetas de Jardín y otras instalaciones GLM
 
-Las cuatro tarjetas usan el mismo módulo JavaScript que `custom:glm-actions`. Al instalar una versión que incluya la #8, reinicia Home Assistant, actualiza el parámetro `?v=` del recurso existente `/garden_lighting_manager/glm-actions.js` y recarga el navegador una vez. Evita registrar el módulo dos veces.
+[English](en/lovelace-cards.md) · **Español** · [Índice de documentación](es/index.md)
+
+Las cinco tarjetas de panel usan el mismo módulo JavaScript que `custom:glm-actions`. Después de instalar GLM, reinicia Home Assistant, actualiza el parámetro `?v=` del recurso existente `/garden_lighting_manager/glm-actions.js` y recarga el navegador una vez. Evita registrar el módulo dos veces.
 
 En el panel, elige **Editar → Añadir tarjeta**, busca GLM y selecciona la instalación. Si se repite el nombre, usa el identificador de la entrada para distinguirla.
 
@@ -10,8 +12,15 @@ En el panel, elige **Editar → Añadir tarjeta**, busca GLM y selecciona la ins
 | `custom:glm-next-change` | Primer cambio programado de la selección en hora local de Home Assistant, agrupando las luces que coinciden |
 | `custom:glm-lights` | Estado, objetivo, origen, fase, potencia disponible y controles individuales |
 | `custom:glm-diagnostics` | Incidencias de las luces seleccionadas y avisos generales del motor y los calendarios |
+| `custom:glm-timeline` | Previsión de solo lectura de la programación para las luces seleccionadas en 12, 24 o 48 horas |
 
 La previsión representa la programación base. Una acción, una orden manual o un bloqueo pueden alterar el brillo efectivo. Mientras una transición sigue en curso, la diferencia de brillo por sí sola no genera una alarma.
+
+## Idioma
+
+Las tarjetas GLM y sus editores visuales leen el idioma del frontend de Home Assistant del usuario actual (`hass.language`). Las variantes de español (como `es`) muestran etiquetas en español; los demás idiomas utilizan inglés como respaldo. No es necesario instalar otra versión, seleccionar un idioma por tarjeta ni duplicar el panel. Las fechas, horas y valores numéricos se formatean según el idioma del frontend cuando corresponde; los cambios previstos usan la zona horaria configurada en Home Assistant.
+
+Los nombres de luces y alias, acciones, escenas y títulos personalizados se conservan tal y como están guardados. El catálogo de tarjetas muestra nombres o descripciones bilingües. Al cambiar el idioma de Home Assistant del usuario, las etiquetas se actualizan cuando se refresca el estado del frontend; si es necesario, recarga el panel. El código admite estos dos idiomas y no traduce automáticamente a otras lenguas.
 
 ## Configuración
 
@@ -38,13 +47,24 @@ power_entities:
 - En diagnóstico, activa **Ocultar sin incidencias** (`hide_ok: true`) para ocultar el contenido cuando no haya avisos. Desactiva esta opción para comprobar la tarjeta.
 - En luces, **Mostrar controles** requiere un administrador para enviar órdenes. En modo Control, Encender solicita el brillo manual de la luz, Apagar solicita 0 y Auto retira la orden manual. GLM procesa las tres mediante `garden_lighting_manager.set_light`. Pueden actuar físicamente sobre las luces. Para una primera comprobación usa `controls: false`.
 
+### Cronología
+
+Selecciona **GLM · Cronología / Timeline** en el selector de tarjetas. Elige un horizonte de 12, 24 o 48 horas y, opcionalmente, filtra por zona, grupo o luces individuales. La tarjeta anticipa la programación base, no las futuras intervenciones manuales ni las anulaciones activas. Agrupa los intervalos coincidentes conservando el nivel individual de cada luz, incluido cero. Una consulta de calendario no disponible puede dejar la previsión en estado incierto.
+
+```yaml
+type: custom:glm-timeline
+entry_id: "ID_DE_INSTALACION"
+hours: 24
+details: true
+```
+
 ## Validación
 
 Comprueba en móvil y escritorio que la vista previa coincide con el panel guardado después de navegar a otra vista y volver. Compara los horarios con el panel GLM. Prueba los filtros con dos tarjetas independientes y confirma que la tarjeta de acciones conserva su diseño. Con una luz simulada, comprueba los avisos al perder y recuperar la disponibilidad.
 
 ## Presentación de las luces
 
-En el editor de Luces, elige Lista, Cuadrícula o Compacto. Las tarjetas anteriores conservan la lista. En Compacto, despliega Control para acceder a las órdenes. En Cuadrícula, el anillo representa el brillo real y el objetivo se muestra aparte. El número de columnas es un máximo que se adapta al espacio disponible.
+En el editor de Luces, elige Lista, Cuadrícula, Compacto o Ultracompacto. Las tarjetas anteriores conservan la lista. En Compacto, despliega Control para acceder a las órdenes. En Cuadrícula, el anillo representa el brillo real y el objetivo se muestra aparte. En Cuadrícula y Ultracompacto, el número de columnas es un máximo que se adapta al espacio disponible. El valor YAML de Ultracompacto es `view: ultra`.
 
 En Nombres e iconos por luz puedes escribir un alias y un icono MDI para cada entidad. Dejar un campo vacío recupera el valor de Home Assistant. Los cambios solo afectan a esa tarjeta.
 
@@ -70,13 +90,13 @@ Esta versión conserva la configuración de las tarjetas. No requiere recrear ta
 
 1. Guarda una copia de seguridad de Home Assistant y la configuración del panel.
 2. En HACS o Marketplace, instala `v0.19.0`. Reinicia Home Assistant.
-3. En **Ajustes → Paneles → Recursos**, edita el módulo JavaScript existente. Las cinco tarjetas comparten una única URL.
+3. En **Ajustes → Paneles → Recursos**, edita el módulo JavaScript existente. Las seis tarjetas (incluidas las acciones rápidas) comparten una única URL.
 
    ```text
    /garden_lighting_manager/glm-actions.js?v=0.19.0
    ```
 
-4. Recarga el navegador y vuelve a abrir la aplicación móvil. Comprueba en el editor de Luces que aparecen Lista, Cuadrícula y Compacto. El parámetro de la URL renueva la caché. Comprueba la versión instalada en el gestor de actualizaciones.
+4. Recarga el navegador y vuelve a abrir la aplicación móvil. Comprueba en el editor de Luces que aparecen Lista, Cuadrícula, Compacto y Ultracompacto. El parámetro de la URL renueva la caché. Comprueba la versión instalada en el gestor de actualizaciones.
 5. Contrasta los datos del resumen con el panel de GLM. El modo de la instalación y la autoridad efectiva sobre cada luz pueden diferir durante un bloqueo externo. Comprueba que se recupera el control previsto tras el reinicio.
 
 ### Validación de la incidencia #8

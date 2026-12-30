@@ -2,17 +2,18 @@
 
 [English](../en/index.md) · **Español** · [Presentación del repositorio](../../README.es.md)
 
-Este índice corresponde a la versión estable GLM 0.19.0. El inglés es el idioma principal y el español mantiene la documentación completa. Durante la reorganización permanecen disponibles las guías originales en sus rutas históricas.
+Este índice corresponde a la versión estable GLM 0.19.0. El inglés es el idioma principal y el español mantiene la documentación completa. Ambos idiomas tienen guías equivalentes y las rutas históricas en español se conservan para no romper enlaces.
 
 | Tema | English | Español |
 |---|---|---|
 | Instalación, inicio rápido, perfiles, escenas y tarjetas | [Overview](../../README.md) | [Presentación](../../README.es.md) |
 | Acciones y condiciones de activación | [Actions](../en/actions.md) | [Acciones](../Acciones.md) |
-| Uso y puesta en servicio | Traducción pendiente | [Guía](../Guia.md) |
-| Disponibilidad y autoridad | Traducción pendiente | [Disponibilidad](../disponibilidad.md) |
-| Tarjetas Lovelace | Traducción pendiente | [Tarjetas](../tarjetas-glm.md) |
-| Principios de diseño | Traducción pendiente | [Principios](../principios-glm.md) |
-| Respaldo Shelly opcional | Traducción pendiente | [Respaldo Shelly](../../extras/shelly/README.md) |
+| Uso y puesta en servicio | [Guide](../en/setup.md) | [Guía](../Guia.md) |
+| Disponibilidad y autoridad | [Availability](../en/availability.md) | [Disponibilidad](../disponibilidad.md) |
+| Tarjetas Lovelace | [Cards](../en/lovelace-cards.md) | [Tarjetas](../tarjetas-glm.md) |
+| Principios de diseño | [Principles](../en/design-principles.md) | [Principios](../principios-glm.md) |
+| Respaldo Shelly opcional | [Shelly backup](../en/shelly-backup.md) | [Respaldo Shelly](../../extras/shelly/README.md) |
+| Historial de versiones | [Changelog](../../CHANGELOG.md) | [Historial](../../CHANGELOG.es.md) |
 
 ## Soporte
 

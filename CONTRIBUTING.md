@@ -12,7 +12,7 @@ Maintainers identify the affected version, classify and prioritize feedback, ver
 
 ## Design principles
 
-Submit changes through a pull request from your fork. New lights must start in observation mode. Test authority guards, cancellation and recovery. Keep authority, inputs and override duration independent. Advanced features must remain optional. See the [design principles (Spanish)](docs/principios-glm.md).
+Submit changes through a pull request from your fork. New lights must start in observation mode. Test authority guards, cancellation and recovery. Keep authority, inputs and override duration independent. Advanced features must remain optional. See the [design principles](docs/en/design-principles.md).
 
 ## Documentation
 

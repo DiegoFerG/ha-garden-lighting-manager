@@ -2,17 +2,18 @@
 
 **English** · [Español](../es/index.md) · [Repository overview](../../README.md)
 
-This index covers the stable GLM 0.19.0 release. English is the primary language; the remaining detailed guides are being translated. Until each translation is available, the original Spanish guide remains accessible rather than being replaced by incomplete content.
+This index covers the stable GLM 0.19.0 release. English is the primary language and the equivalent Spanish guides are linked alongside each topic.
 
 | Topic | English | Español |
 |---|---|---|
 | Installation, quick start, profiles, scenes and cards | [Overview](../../README.md) | [Presentación](../../README.es.md) |
 | Actions and activation conditions | [Actions](actions.md) | [Acciones](../Acciones.md) |
-| Setup and commissioning | Translation pending | [Guía](../Guia.md) |
-| Availability and authority | Translation pending | [Disponibilidad](../disponibilidad.md) |
-| Lovelace cards | Translation pending | [Tarjetas](../tarjetas-glm.md) |
-| Design principles | Translation pending | [Principios](../principios-glm.md) |
-| Optional Shelly backup | Translation pending | [Respaldo Shelly](../../extras/shelly/README.md) |
+| Setup and commissioning | [Guide](setup.md) | [Guía](../Guia.md) |
+| Availability and authority | [Availability](availability.md) | [Disponibilidad](../disponibilidad.md) |
+| Lovelace cards | [Cards](lovelace-cards.md) | [Tarjetas](../tarjetas-glm.md) |
+| Design principles | [Principles](design-principles.md) | [Principios](../principios-glm.md) |
+| Optional Shelly backup | [Shelly backup](shelly-backup.md) | [Respaldo Shelly](../../extras/shelly/README.md) |
+| Release history | [Changelog](../../CHANGELOG.md) | [Historial](../../CHANGELOG.es.md) |
 
 ## Support
 
