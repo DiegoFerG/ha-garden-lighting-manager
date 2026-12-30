@@ -1,14 +1,22 @@
-# Contribuir · Contributing
+# Contributing to GLM
 
-Incluye versión de HA y GLM, pasos de reproducción, resultado esperado y observado, sin datos personales ni credenciales. Envía los cambios mediante una pull request desde tu fork. Toda luminaria nueva debe empezar en observación. Conserva los bloqueos de autoridad y prueba la cancelación y la restauración.
+**English** · [Español](CONTRIBUTING.es.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security policy](SECURITY.md)
 
-Report HA and GLM versions, reproduction steps and expected vs actual results. Remove personal identifiers, exports and credentials. Submit a pull request from your fork. New lights must start in observation mode. Test authority guards, cancellation and recovery.
+## Community and feedback
 
-## Principios de diseño · Design principles
+Use [Discussions](https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions) for questions, ideas and beta feedback. Use the [issue forms](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/new/choose) for actionable bugs and feature requests. English and Spanish are both welcome.
 
-Consulta los [principios de GLM y escenarios de aceptación](docs/principios-glm.md). Mantén independientes la autoridad, las entradas y la duración de las intervenciones. Las funciones avanzadas deben ser opcionales.
+For bug reports, include the HA and GLM versions, reproduction steps and expected versus actual results. Remove personal identifiers, exports and credentials. Report potential security vulnerabilities privately, as described in the security policy.
 
-Keep authority, input events and manual override duration independent. Advanced features must remain optional. See the [design principles and proposed roadmap](docs/principios-glm.md).
+Maintainers identify the affected version, classify and prioritize feedback, verify reproducibility and convert ready proposals into tracked issues. Link fixes to the issue and the release in which they are delivered.
+
+## Design principles
+
+Submit changes through a pull request from your fork. New lights must start in observation mode. Test authority guards, cancellation and recovery. Keep authority, inputs and override duration independent. Advanced features must remain optional. See the [design principles (Spanish)](docs/principios-glm.md).
+
+## Documentation
+
+English is the primary language and Spanish is maintained as a complete translation. Update both language versions in the same PR when behavior changes. Preserve technical identifiers and examples. Keep documentation tied to the correct release and distinguish pre-releases from stable releases. See the [documentation index](docs/en/index.md).
 
 ## Checks
 

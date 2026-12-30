@@ -1,127 +1,150 @@
 # Garden Lighting Manager · GLM
 
+**English** · [Español](README.es.md) · [Documentation index](docs/en/index.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
-[Acciones y condiciones de activación](docs/Acciones.md)
+[Wiki](https://github.com/DiegoFerG/ha-garden-lighting-manager/wiki) · [Community](https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions) · [Report a bug or suggest a feature](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/new/choose) · [Releases](https://github.com/DiegoFerG/ha-garden-lighting-manager/releases) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md)
 
-[English](README.en.md) · [Guía de configuración](docs/Guia.md) · [Contribuciones](CONTRIBUTING.md) · [MIT](LICENSE)
+[Actions and activation conditions](docs/en/actions.md)
 
-Integración personalizada para Home Assistant con perfiles solares y horarios, ambientes y acciones temporales. Las luces se gestionan individualmente mediante entidades `light`. No exige una marca concreta ni un servidor adicional.
+A custom Home Assistant integration for solar and time-based profiles, ambient lighting and temporary actions. Lights are managed independently through `light` entities. No specific brand or additional server is required.
 
-**0.19.0 · Versión estable.** Empieza en observación. En ese modo el panel muestra objetivos y permite simular sesiones sin enviar órdenes. Las pruebas locales usan dispositivos simulados. Las pruebas de campo cubren el control de tres luces, el reinicio de HA, la recuperación de autoridad y una jornada prolongada por calendario.
-En **Luces → Confirmación y avisos** configura la espera, los reintentos y las notificaciones. Consulta la [guía de paneles externos y pruebas](docs/Guia.md#control-desde-otro-panel) antes de activar Control.
+**0.19.0 · Stable release.** Start in observation mode. The panel displays targets and lets you test sessions without sending commands. Local automated tests use simulated devices. Field tests covered three lights, an HA restart, control handover and an extended night selected by a calendar.
 
-En **Estado** y **Diagnóstico** elige Observación, Control o Inhibido. Control requiere permisos individuales y puede actuar de inmediato. Al actualizar, las instalaciones con luces ya autorizadas conservan el control. El respaldo es opcional. Para integrar otro panel, consulta el selector de modo y los sensores en la [guía](docs/Guia.md).
+In **Lights → Confirmation and alerts**, configure the delay, retries and notifications. Consult the [external dashboard and testing guide (Spanish)](docs/Guia.md#control-desde-otro-panel) before activating Control.
 
+In **Overview** and **Diagnostics**, select Observation, Control or Inhibited. Control requires individual light permissions and can send commands immediately. When upgrading, installations with previously authorized lights retain control. External backup control is optional. For integrations with other dashboards, see the mode selector and sensors in the [user guide (Spanish)](docs/Guia.md).
 
-En **Luces**, busca por nombre o entidad y combina zonas y grupos. Pulsa **Ver todas** para limpiar los filtros. Despliega cada luz para editarla. En **Perfiles**, los valores heredados muestran su origen. Un cero explícito apaga la luz o hace inmediato el cambio de brillo. En **Asignaciones**, desplaza la tabla manteniendo visibles los nombres. **Diagnóstico** permite desplegar cada luz y el registro reciente.
+In **Lights**, search by name or entity and combine zones and groups. Choose **Show all** to clear filters. Expand a light to edit it. In **Profiles**, inherited values show their origin. An explicit zero switches the light off or makes a brightness transition immediate. **Assignments** keeps the names visible while scrolling. Expand each light and the recent log in **Diagnostics**.
 
-En **Acciones**, pulsa **Buscar** para elegir una entidad por nombre o ID. La acción abierta muestra el estado actual y evalúa las condiciones del borrador cada segundo sin ejecutar la acción. En una acción temporal, el disparador debe cambiar al estado indicado cuando se cumplan las condiciones. **Diagnóstico** se actualiza cada cinco segundos salvo si hay cambios sin guardar. Muestra el último resultado automático registrado por acción desde la carga de la integración. Los resultados se mantienen en memoria y se descartan al editar la acción. Una sesión activa puede quedar inhibida en una luz concreta.
+In **Actions**, choose **Find** to select an entity by name or ID. The open action editor displays the current state and evaluates draft conditions every second without executing the action. For temporary actions, the trigger must transition to the specified state while the conditions are met. **Diagnostics** refreshes every five seconds unless there are unsaved changes. It shows the last recorded automatic outcome per action since the integration loaded. Results remain in memory and are discarded when an action is edited. An active session can be inhibited for an individual light.
 
-## Condiciones combinadas
+<a name="condiciones-combinadas"></a>
 
-En **Perfiles → Aplicar según → Condiciones combinadas** puedes mezclar días de la semana, fechas, periodos y calendarios en grupos anidados. **Y** exige todas las reglas, **O** acepta cualquiera y **NO** exige que ninguna se cumpla. Cada condición de calendario permite filtrar el título, consultar el día siguiente y exigir que no haya evento coincidente. Un calendario inaccesible da un resultado desconocido, incluso al negar la condición. La programación solo se aplica si el conjunto da verdadero.
+## Combined conditions
 
-### Noche prolongada
+In **Profiles → Apply by → Combined conditions**, combine weekdays, dates, date ranges and calendars in nested groups. **AND** requires all rules, **OR** accepts any, and **NOT** requires none to match. Calendar conditions can filter the title, check the following day and require the absence of matching events. An inaccessible calendar produces an unknown result, even if the condition is negated. A schedule is selected only when the overall result is true.
 
-1. Edita la programación existente de viernes y sábado. Cambia a Condiciones combinadas y pulsa **Plantilla · Noche prolongada**. Conserva sus escenas, incluida la de madrugada con **Día siguiente**.
-2. En la primera fila de calendario selecciona los festivos. En las otras dos selecciona los calendarios de trabajo de cada persona. Si compartís calendario, usa filtros de título distintos. Cada turno debe figurar como evento en la fecha de trabajo. Se cuentan todos los días ocupados por el evento.
-3. Deshabilita cualquier programación independiente de víspera que prolongue la noche por sí sola. Comprueba que la predeterminada contiene el apagado habitual y guarda.
+<a name="noche-prolongada"></a>
 
-Ejemplo con apagado habitual a las 00:15 y prolongado a las 02:00. El viernes, el sábado o la víspera de un festivo se prolonga la iluminación solo si ambos calendarios laborales están libres al día siguiente. Si trabaja alguien, se sigue la programación que corresponda entre las demás habilitadas. Las excepciones de mayor prioridad pueden prevalecer. El día de referencia sigue siendo el de inicio de la jornada tras pasar medianoche.
+### Extended night
 
-## Festivos, vísperas y vacaciones
+1. Edit the existing Friday and Saturday schedule. Switch to Combined conditions and choose **Preset · Extended night**. Retain its scenes, including the early-morning scene with **Next day**.
+2. Select the holiday calendar in the first calendar row, and each person's work calendar in the other two. If the calendar is shared, use different title filters. Each shift must be recorded as an event on its work date. Every day occupied by an event counts.
+3. Disable any independent eve schedule that would extend the night on its own. Make sure the default schedule contains the normal cutoff, then save.
 
-En **Perfiles**, duplica una programación para conservar sus escenas. En **Aplicar según** elige una opción.
+For example, the normal cutoff is 00:15 and the extended cutoff is 02:00. On Friday, Saturday or the eve of a holiday, lighting is extended only if both work calendars are free the following day. If either person is working, the applicable remaining enabled schedule is used. Higher-priority exceptions may take precedence. After midnight, the reference date is still the day on which the lighting cycle began.
 
-- **Días de la semana** conserva el reparto semanal habitual.
-- **Fecha o periodo** admite un día, un intervalo con ambos extremos incluidos y repetición anual por mes y día. Deja el final vacío para un solo día. Con repetición anual puedes cruzar de diciembre a enero.
-- **Calendario de Home Assistant** usa cada día local ocupado por un evento. Puedes filtrar por parte del título sin distinguir mayúsculas. **Aplicar la víspera** adelanta un día cada fecha del evento. Usa un calendario de festivos o un filtro específico para evitar que una cita cualquiera cambie la iluminación.
+<a name="festivos-vísperas-y-vacaciones"></a>
 
-Por ejemplo, duplica Fin de semana, elige el calendario de festivos y activa la víspera. Si el miércoles es festivo, la jornada del martes puede terminar el miércoles a las 02:00 con **Día siguiente**. Las excepciones sustituyen la programación completa de la jornada. Gana la excepción con mayor prioridad (1–100) y, en empate, la primera de la lista. Esta prioridad es independiente de las acciones.
+## Holidays, eves and vacations
 
-GLM consulta `calendar.get_events` cada 15 minutos y al cambiar la entidad. Las fechas y títulos solo se conservan en memoria. Si falla la consulta, el panel avisa, se omite ese calendario y se reintenta al cabo de un minuto. Siguen disponibles las demás excepciones y la semana habitual.
+In **Profiles**, duplicate a schedule to retain its scenes. Choose an option under **Apply by**.
 
-## Transiciones por escena
+- **Weekdays** retains the regular weekly distribution.
+- **Date or period** supports a single day, an inclusive interval and annual repetition by month and day. Leave the end blank for one day. Annual ranges can cross from December into January.
+- **Home Assistant calendar** uses each local day occupied by an event. Filter by part of its title, ignoring case. **Apply the eve** shifts each event date back one day. Use a holiday calendar or a specific filter to avoid changing lighting for unrelated appointments.
 
-Cada escena permite definir de 0 a 300 segundos. **Transición por luz** tiene preferencia, seguida de la transición de la escena y del valor de **Luces**. Deja el campo vacío para heredar. Cero solicita un cambio inmediato. Las acciones conservan su propia transición. En **Diagnóstico** se muestra el tiempo solicitado. La ejecución depende del dispositivo.
+For example, duplicate Weekend, select the holiday calendar and enable the eve. If Wednesday is a holiday, Tuesday's lighting cycle can end Wednesday at 02:00 using **Next day**. Exceptions replace the entire schedule for the cycle. The exception with the highest priority (1–100) wins; ties use the first in the list. This priority is independent of action priorities.
 
-Antes de actualizar, exporta la configuración desde **Copias**. Para volver a una versión anterior, restaura la copia correspondiente. Las versiones antiguas desconocen los criterios de excepción.
+GLM calls `calendar.get_events` every 15 minutes and when the entity changes. Dates and titles are kept only in memory. If the request fails, the panel warns, skips that calendar and retries after one minute. Other exceptions and the regular weekly schedule remain available.
 
-## Instalación
+<a name="transiciones-por-escena"></a>
 
-1. Si usas HACS, abre **Repositorios personalizados** y añade `https://github.com/DiegoFerG/ha-garden-lighting-manager` como **Integración**. Descarga Garden Lighting Manager. [Abrir en HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=DiegoFerG&repository=ha-garden-lighting-manager&category=integration).
-2. Alternativa manual sin HACS. Copia únicamente la carpeta [custom_components/garden_lighting_manager](custom_components/garden_lighting_manager) dentro de `/config/custom_components/` y comprueba que existe `/config/custom_components/garden_lighting_manager/manifest.json`.
-3. Reinicia Home Assistant. En **Ajustes → Dispositivos y servicios → Añadir integración**, busca Garden Lighting Manager. Elige un nombre y una selección de luces.
-4. Abre **GLM** en la barra lateral desde una cuenta administradora. Recarga el navegador si tenías la sesión abierta. Comprueba los estados en observación.
-5. Antes de activar el control, revisa individualmente los permisos de escritura, los límites del regulador y las automatizaciones que ya controlan cada luz. [Procedimiento de prueba y reversión](docs/Guia.md).
+## Per-scene transitions
 
-Si actualizas desde 0.1.0, se conserva la entrada y se inicializan las luces originales en observación. No hay migración automática de programas externos.
+Each scene supports a transition of 0–300 seconds. The per-light transition takes precedence, followed by the scene transition and the value in **Lights**. Leave the field blank to inherit. Zero requests an immediate change. Actions retain their own transitions. **Diagnostics** shows the requested duration; execution depends on the device.
 
-## Ejemplo rápido
+Before upgrading, export your configuration from **Backups**. When downgrading, restore the matching backup. Older versions do not recognize newer exception criteria.
 
-1. En **Perfiles**, revisa el ejemplo Access. Cambia las horas y los brillos a tu gusto.
-2. En **Acciones**, crea «Peli en la piscina» con prioridad 60, duración 180 minutos y todas las luces al 5 %.
-3. En **Asignaciones**, fija una luz al 0 % para apagarla y otra al 10 %. En Arrival asigna un 75 % a la segunda y excluye la primera con −1.
-4. Guarda y abre **Estado**. Inicia la película y después Arrival. El segundo objetivo pasa del 10 al 75 %. Cancela Arrival y comprueba que recupera el 10 %. Al acabar la película se recalcula el perfil vigente.
-5. Para Android Auto, elige el interruptor de Arrival en los favoritos de la aplicación Companion. Su nombre depende de la entrada de GLM.
+<a name="instalación"></a>
 
-## Zonas y grupos
+## Installation
 
-En **Zonas y grupos** crea zonas por ubicación y grupos por función. Marca los miembros de cada conjunto y guarda. Una luz admite varias zonas y grupos. Estas etiquetas solo organizan las luces en GLM. No cambian el cableado, el controlador ni los permisos de envío de órdenes.
+1. In Home Assistant 2026.11 or later, open **Settings → Marketplace → Custom repositories** and add `https://github.com/DiegoFerG/ha-garden-lighting-manager` as an **Integration**. Download Garden Lighting Manager. GLM is not yet listed in the default catalog. On older Home Assistant versions using HACS, follow the equivalent procedure in HACS. [Open in Marketplace or HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=DiegoFerG&repository=ha-garden-lighting-manager&category=integration).
+2. Manual alternative without Marketplace or HACS: copy only the [custom_components/garden_lighting_manager](custom_components/garden_lighting_manager) directory into `/config/custom_components/` and check that `/config/custom_components/garden_lighting_manager/manifest.json` exists.
+3. Restart Home Assistant. Under **Settings → Devices & services → Add integration**, search for Garden Lighting Manager. Choose a name and a selection of lights.
+4. Open **GLM** in the sidebar with an administrator account. Reload the browser if the session was already open. Check the states in observation mode.
+5. Before activating Control, review each light's write permissions, dimmer limits and existing automations that control it. See the [commissioning and rollback procedure (Spanish)](docs/Guia.md).
 
-- En **Estado** filtra las tarjetas sin cambiar las acciones. Desmarca los filtros para ver todas las luces.
-- En **Acciones → Destinatarios → Zonas y grupos** selecciona una o varias zonas o grupos. Basta coincidir con una opción de cada categoría seleccionada. Por ejemplo, Piscina y Grupo 2 incluye solo los miembros de ese grupo dentro de la piscina. Una luz que coincide varias veces se procesa una sola vez.
-- Al guardar cambios de miembros se recalculan también las acciones en curso. Los ajustes individuales se conservan y solo se aplican dentro de la selección. Al volver al modo individual o global vuelven a contar todos los ajustes guardados. Desvincula las acciones antes de eliminar una zona o grupo.
-- **Aplicar perfil** copia la asignación a las luces seleccionadas en ese momento. Revisa la lista y pulsa **Guardar**. Cada luz mantiene un solo perfil aunque pertenezca a varios grupos. El horario y los permisos de control no cambian.
-- Exporta una copia antes de actualizar. Las configuraciones anteriores se admiten sin crear grupos automáticamente. Para volver a una versión anterior restaura también su configuración.
+When upgrading from 0.1.0, the entry is retained and the original lights start in observation mode. External programs are not migrated automatically.
 
-## Programaciones semanales
+<a name="ejemplo-rápido"></a>
 
-En **Perfiles**, la programación predeterminada conserva las escenas existentes. Pulsa **Nueva programación** para partir de una copia independiente o duplica una variante. Ponle un nombre, selecciona los días y ajusta las escenas. Cada día admite una sola variante habilitada por perfil. Al deshabilitarla, los días libres vuelven a la predeterminada.
+## Quick example
 
-Para apagar a las 00:15 salvo las noches del viernes y el sábado, mantén el apagado predeterminado a las 00:15 y selecciona **Día siguiente**. Crea una variante para **V y S** con apagado a las **02:00 del día siguiente**. Guarda y comprueba en **Estado** el próximo cambio. La noche del sábado termina así el domingo a las 02:00.
+1. In **Profiles**, review the example Access profile. Adjust times and brightness levels as needed.
+2. Under **Actions**, create an action called “Movie by the pool” with priority 60, a duration of 180 minutes and all lights at 5%.
+3. Under **Assignments**, set one light to 0% to switch it off and another to 10%. In Arrival, set the second light to 75% and exclude the first with −1.
+4. Save and open **Overview**. Start the movie action, then Arrival. The second target changes from 10% to 75%. Cancel Arrival and check that it returns to 10%. When the movie action ends, the current profile is recalculated.
+5. For Android Auto, select the Arrival switch in the Companion app favorites. Its name depends on the GLM entry.
 
-Las horas fijas usan la zona horaria de Home Assistant. **Automático por orden** conserva la interpretación anterior de medianoche. Para evitar ambigüedades, indica el día explícitamente y ordena las escenas por hora de ejecución. Al cambiar al horario de verano, las 02:00 inexistentes en Madrid se ejecutan a las 03:00. En otoño se usa la primera aparición de las 02:00.
+<a name="zonas-y-grupos"></a>
 
-## Alcance
+## Zones and groups
 
-- Colecciones dinámicas de escenas y efectos, asignación individual o global, excepciones, prioridades y bloqueos selectivos.
-- Hora fija, amanecer, ocaso y elevación solar en ambas direcciones. El calendario usa la ubicación y la zona horaria configuradas en HA.
-- Acciones manuales, disparadores por estado y servicio para automatizaciones de HA. Persistencia de configuraciones y vencimientos.
-- Panel, sensor de diagnóstico, interruptores por efecto, control condicionado por entidad de autoridad y [adaptador opcional para un regulador Shelly independiente](extras/shelly/README.md).
+Under **Zones and groups**, create location-based zones and function-based groups. Select each set's members and save. A light may belong to multiple zones and groups. These classifications only organize lights within GLM; they do not change wiring, controllers or command permissions.
 
-El panel GLM es administrativo. Se pueden usar los interruptores de efecto desde otros paneles de HA, según los permisos de cada usuario. No publiques exportaciones de tu instalación ni secretos.
+- In **Overview**, filter the cards without changing actions. Clear the filters to see all lights.
+- Under **Actions → Targets → Zones and groups**, choose one or more zones or groups. A light must match at least one selection in each selected category. For example, Pool and Group 2 includes only the members of Group 2 in the pool zone. A light that matches more than once is processed only once.
+- Saving membership changes also recalculates running actions. Individual settings are retained and only apply within the selection. Returning to individual or global targeting restores the reach of all saved settings. Unlink actions before deleting a zone or group.
+- **Apply profile** copies the assignment to the currently selected lights. Review the list and choose **Save**. Each light retains a single profile even if it belongs to several groups. Its schedule and control permissions do not change.
+- Export a backup before updating. Previous configurations are supported without automatically creating groups. Restore the matching configuration when downgrading.
 
-## Acciones rápidas dinámicas y escenas
+<a name="programaciones-semanales"></a>
 
-En **Acciones → Editar** puedes cambiar el nombre, icono MDI, color, orden visual (0–9999, menor primero) y visibilidad. A igualdad de orden se mantiene la secuencia de configuración. Ocultar conserva el interruptor, las sesiones y los disparadores. La prioridad sigue siendo independiente. En **Perfiles**, cada escena admite su propio icono y color. **Usar tema** quita el color personalizado.
+## Weekly schedules
 
-Para probar la tarjeta en paralelo, conserva las tarjetas anteriores. Tras actualizar y reiniciar Home Assistant, registra una vez el recurso de tipo **Módulo JavaScript** en los recursos de los paneles.
+In **Profiles**, the default schedule retains existing scenes. Choose **New schedule** to start with an independent copy, or duplicate a variant. Name it, select weekdays and adjust the scenes. Each day can belong to one enabled variant per profile. Disabling a variant returns unassigned days to the default schedule.
+
+To switch off at 00:15 except on Friday and Saturday nights, keep the default cutoff at 00:15 and choose **Next day**. Create a Friday/Saturday variant with a cutoff at **02:00 the following day**. Save and check the next change in **Overview**. Saturday night's cycle therefore ends on Sunday at 02:00.
+
+Fixed times use Home Assistant's time zone. Automatic ordering retains the previous midnight inference. To avoid ambiguity, identify the day explicitly and order scenes by execution time. During the spring daylight-saving transition in Madrid, the nonexistent 02:00 runs at 03:00. In autumn, the first occurrence of 02:00 is used.
+
+<a name="alcance"></a>
+
+## Features and scope
+
+- Dynamic collections of scenes and effects, individual or global assignments, exceptions, priorities and selective blocking.
+- Fixed time, sunrise, sunset and solar elevation crossings in both directions. The calendar uses Home Assistant's configured location and time zone.
+- Manual actions, state triggers and a service for HA automations. Persistent settings and expiration times.
+- Administrative panel, diagnostic sensor, switches per effect, control conditional on an authority entity and an [optional adapter for a standalone Shelly dimmer (Spanish)](extras/shelly/README.md).
+
+The GLM panel is intended for administrators. Effect switches can be used from other HA dashboards according to each user's permissions. Never publish exports of your installation or secrets.
+
+<a name="acciones-rápidas-dinámicas-y-escenas"></a>
+
+## Dynamic quick actions and scene icons
+
+In **Actions → Edit**, customize the name, MDI icon, color, display order (0–9999, lower first) and visibility. At equal display order the configuration sequence is retained. Hiding an action preserves its switch, sessions and triggers. Action priority is independent. In **Profiles**, each scene supports an icon and color. **Use theme** removes the custom color.
+
+To test a quick-action card in parallel, keep the previous cards. After updating and restarting Home Assistant, register the dashboard resource as a **JavaScript module** once if it is missing:
 
 `/garden_lighting_manager/glm-actions.js?v=0.19.0`
 
-En Herramientas de desarrollador → Estados, copia el atributo `entry_id` de un interruptor de GLM. Añade una tarjeta manual por instalación.
+In Developer tools → States, copy the `entry_id` attribute from a GLM switch. Add one manual card per installation.
 
 ```yaml
 type: custom:glm-actions
-entry_id: "SUSTITUIR_POR_EL_ENTRY_ID"
+entry_id: "YOUR_ENTRY_ID"
 ```
 
-La tarjeta descubre los interruptores con `glm_action` y muestra los habilitados, disponibles y visibles de esa instalación. Usa `action_name`, `icon`, `icon_color`, `display_order`, `display_index`, `quick_visible`, `action_kind` y `end` (segundos Unix). Pulsar ejecuta o cancela la acción, incluidos los ensayos de 30 s de acciones por evento. En Control puede actuar sobre luces reales.
+The card discovers switches with `glm_action` and displays the enabled, available and visible actions for that installation. It uses `action_name`, `icon`, `icon_color`, `display_order`, `display_index`, `quick_visible`, `action_kind` and `end` (Unix seconds). Tapping executes or cancels an action, including 30-second tests of event actions. In Control mode, this can operate real lights.
 
-El atributo `decisions` del sensor incluye por luz `scene_icon`, `scene_icon_color`, `next_icon` y `next_icon_color`. Los valores vacíos o nulos indican el aspecto predeterminado. Se conserva el formato de `upcoming`.
+The sensor's `decisions` attribute includes `scene_icon`, `scene_icon_color`, `next_icon` and `next_icon_color` for each light. Empty or null values indicate default appearance. The `upcoming` format is retained.
 
-### Acciones ocultas y editor visual
+<a name="acciones-ocultas-y-editor-visual"></a>
 
-En Estado, pulsa **Todas las acciones** para acceder temporalmente a las habilitadas. **Solo rápidas** recupera la vista habitual. Una acción oculta que esté activa aparece aparte hasta que se cancele o caduque. En **Acciones**, el ojo tachado identifica las ocultas. La fila plegada permite activar, probar durante 30 segundos o cancelar. Guarda o descarta las ediciones pendientes antes de ejecutar. En modo Control estos botones pueden actuar sobre las luces.
+### Hidden actions and visual editor
 
-Tras actualizar, reinicia Home Assistant. GLM actualiza el recurso existente gestionado desde la interfaz. Si usas YAML, cambia el sufijo a `?v=0.19.0`. Recarga el navegador. Conserva el YAML de la tarjeta y abre su editor visual. Para crear una nueva, busca **GLM · Garden Lighting Manager** en el selector de tarjetas. Selecciona la instalación por nombre. Si hay nombres repetidos, comprueba el identificador que aparece junto al nombre.
+From Overview choose **All actions** to access enabled actions temporarily. **Quick only** restores the usual view. A hidden action that is active appears separately until it is cancelled or expires. In **Actions**, a crossed-out eye identifies hidden actions. The collapsed row lets you activate, test for 30 seconds or cancel an action. Save or discard pending edits before executing. In Control mode, these buttons can operate lights.
 
-Cada tarjeta conserva su propio diseño. **Restablecer diseño** mantiene la instalación y las opciones de la cuadrícula. La altura es mínima para que quepan los nombres largos. Si omites los tamaños de texto, se usan los del tema. Ejemplo opcional de diseño con fondo de acción activa en el color principal del tema.
+After updating, restart Home Assistant. GLM updates the existing UI-managed resource. If you use YAML, change the suffix to `?v=0.19.0`. Reload the browser. Keep the existing card YAML and open its visual editor, or search for **GLM · Garden Lighting Manager** in the card picker. Select an installation by name. If names are duplicated, check the ID shown next to the name.
+
+Each card retains its own layout. **Reset layout** preserves the installation and dashboard grid options. Height is a minimum so long names can fit. If text sizes are omitted, theme defaults apply. Example layout with the active-action background in the theme's primary color:
 
 ```yaml
 type: custom:glm-actions
-entry_id: "SUSTITUIR_POR_EL_ENTRY_ID"
+entry_id: "YOUR_ENTRY_ID"
 columns: 2
 button_height: 110
 icon_size: 36
@@ -130,12 +153,25 @@ status_size: 13
 active_background: true
 ```
 
-## Tarjetas de Lovelace
+<a name="tarjetas-de-lovelace"></a>
 
-[Guía de resumen, próximo cambio, luces y diagnóstico](docs/tarjetas-glm.md). Las cuatro tarjetas comparten recurso con Acciones rápidas. Para renovar la caché, utiliza `?v=0.19.0`.
+## Lovelace cards
 
-[Actualización y validación de la versión estable](docs/tarjetas-glm.md#actualizar-a-la-versión-estable).
+[Guide to summary, next change, lights and diagnostics (Spanish)](docs/tarjetas-glm.md). These four cards share the same resource as Quick actions. To refresh cached resources, use `?v=0.19.0`.
 
-## Disponibilidad y autoridad
+[Updating and validating the stable release (Spanish)](docs/tarjetas-glm.md#actualizar-a-la-versión-estable).
 
-En **Luces → Confirmación y avisos**, la tolerancia de avisos controla la espera por indisponibilidad. El bloqueo sigue siendo inmediato. Consulta la [guía de disponibilidad y autoridad](docs/disponibilidad.md) para interpretar los grupos, sensores y registros.
+<a name="disponibilidad-y-autoridad"></a>
+
+## Availability and authority
+
+Under **Lights → Confirmation and alerts**, the alert grace period controls the wait for unavailability warnings. Blocking remains immediate. Consult the [availability and authority guide (Spanish)](docs/disponibilidad.md) to interpret groups, sensors and logs.
+
+## Advanced notes
+
+- Administrators can use `garden_lighting_manager.set_light`, `garden_lighting_manager.retry_light` and `garden_lighting_manager.set_panel_visible`. Direct access at `/garden-lighting` remains available when the sidebar entry is hidden. External dashboards can use the Mode selector (`observe`, `control`, `inhibited`), Healthy, Ready, Last cycle, Cycle duration and Errors.
+- The example Access profile uses sunrise, sunset, a descending −6° solar crossing, 23:15 and 00:15. Priority ties use the latest start and then the ID; authorization and blocking still apply. Blank targets inherit the selection, −1 excludes a light and 0 explicitly switches it off. Arrival may temporarily suspend an earlier manual off; restart options depend on the action. Cancelling recalculates each participating light independently.
+- Effect switches expose `entry_id` and `effect` for the administrative action `garden_lighting_manager.set_effect`, which accepts the boolean `active`. Optional state triggers respond to transitions, not initial unknown or unavailable values. Use HA automations for advanced conditions. A blank authority condition permits control when real commands have been authorized; a configured guard must match exactly. Stop active actions before changing controllers.
+- Imports initially disable writes; disable Control before uninstalling. HA itself provides no physical failover. The Shelly example is optional, experimental and for standalone dimmers. Never replace an existing PLC arbitration script. Keep device credentials only in local secrets.
+- Quick-action card layout options include `columns` (1–6), `button_height` (minimum, 64–300 px), `icon_size` (16–96 px), `name_size` (10–36 px), `status_size` (10–32 px) and `active_background` (boolean). The lights card offers list, grid, compact and ultra-compact layouts. A partial power reading covers only meters reporting data.
+- The alert grace period supports 0–300 seconds (default 0) and delays consolidated unavailability alerts only. Raw counters and immediate blocking on loss of authority remain unchanged. The sensor's `availability` attribute distinguishes missing lights, authority groups, blocked lights and delivery failures.
