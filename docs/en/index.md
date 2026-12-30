@@ -19,7 +19,7 @@ This index covers the stable GLM 0.19.0 release. English is the primary language
 
 - [GitHub Discussions](https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions) — questions, ideas and beta feedback.
 - [Issues](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/new/choose) — report a bug or suggest a feature.
-- [Wiki](https://github.com/DiegoFerG/ha-garden-lighting-manager/wiki) — bilingual navigation under development.
+- [Wiki](https://github.com/DiegoFerG/ha-garden-lighting-manager/wiki) — bilingual documentation portal.
 - [Security policy](../../SECURITY.md) and [code of conduct](../../CODE_OF_CONDUCT.md).
 
-The wiki will be generated or updated from the reviewed stable documentation. Never use development-branch instructions as if they were part of the stable release.
+The wiki is generated from the reviewed stable documentation. Never use development-branch instructions as if they were part of the stable release.

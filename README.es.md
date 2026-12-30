@@ -2,7 +2,7 @@
 
 [English](README.md) · **Español** · [Índice de documentación](docs/es/index.md) · [Contribuciones](CONTRIBUTING.es.md) · [MIT](LICENSE)
 
-[Wiki](https://github.com/DiegoFerG/ha-garden-lighting-manager/wiki) · [Comunidad](https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions) · [Incidencias y propuestas](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/new/choose) · [Historial de cambios](CHANGELOG.es.md) · [Versiones](https://github.com/DiegoFerG/ha-garden-lighting-manager/releases) · [Seguridad](SECURITY.md) · [Código de conducta](CODE_OF_CONDUCT.md)
+[Wiki](https://github.com/DiegoFerG/ha-garden-lighting-manager/wiki/Home-es) · [Comunidad](https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions) · [Incidencias y propuestas](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/new/choose) · [Historial de cambios](CHANGELOG.es.md) · [Versiones](https://github.com/DiegoFerG/ha-garden-lighting-manager/releases) · [Seguridad](SECURITY.md) · [Código de conducta](CODE_OF_CONDUCT.md)
 
 [Acciones y condiciones de activación](docs/Acciones.md)
 
