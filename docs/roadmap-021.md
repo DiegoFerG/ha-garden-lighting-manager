@@ -86,6 +86,13 @@ GLM expone los datos que calcula, almacena o gestiona directamente. La temperatu
 - Solicitar la inclusión mediante PR en [hacs/default](https://github.com/hacs/default), atender la revisión y comprobar la instalación directa desde el catálogo tras su aprobación.
 - Abrir un periodo de feedback, registrar incidencias y priorizar correcciones de estabilidad y usabilidad para 1.0. La fecha de inclusión depende de la revisión externa.
 
+
+### Feedback y comunidad antes de la publicación
+
+- [#53 — Canales de feedback en GitHub](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/53): habilitar Discussions, formularios de issues, etiquetas, flujo de triaje, enlaces de soporte y preparar un hilo en la comunidad de Home Assistant. Puede empezar inmediatamente, independiente de la versión de GLM.
+- [#52 — Ayuda y soporte en GLM](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/52): sección integrada en el panel para documentación, incidencias, propuestas, comunidad, novedades y exportación local de diagnóstico anonimizado, con revisión voluntaria y permisos adecuados.
+- Tener estos mecanismos operativos antes de la solicitud al Marketplace. Priorizar estabilidad y usabilidad a partir de feedback real durante las versiones 0.x. Sin telemetría ni envío automático de datos.
+
 La simulación avanzada permanece fuera del alcance hasta después de 1.0. La preparación del repositorio puede avanzar en paralelo al desarrollo de 0.21, sin alterar los criterios de entrega de esa versión. [Requisitos oficiales](https://contributors.home-assistant.io/marketplace/guides/catalog/).
 
 ## Criterios de aceptación
