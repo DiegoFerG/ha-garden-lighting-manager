@@ -2,7 +2,7 @@
 
 Gestos de entradas físicas y condiciones de luminosidad, permisos por luz, revisión y recuperación de configuración, historial de decisiones, sensores públicos y monitorización energética opcional. Activa Energía en GLM para usar `custom:glm-energy`.
 
-[English](README.md) · **Español** · [Índice de documentación](docs/es/index.md) · [Contribuciones](CONTRIBUTING.es.md) · [MIT](LICENSE)
+[English](README.md) · **Español** · [Índice de documentación](docs/es/index.md) · [Roadmap hacia 1.0](ROADMAP.es.md) · [Contribuciones](CONTRIBUTING.es.md) · [MIT](LICENSE)
 
 [Wiki](https://github.com/DiegoFerG/ha-garden-lighting-manager/wiki/Home-es) · [Comunidad](https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions) · [Incidencias y propuestas](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/new/choose) · [Historial de cambios](CHANGELOG.es.md) · [Versiones](https://github.com/DiegoFerG/ha-garden-lighting-manager/releases) · [Seguridad](SECURITY.md) · [Código de conducta](CODE_OF_CONDUCT.md)
 
