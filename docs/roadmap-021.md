@@ -33,6 +33,8 @@ Facilitar la configuración cotidiana desde Home Assistant, conservar el acceso 
 - Documentar el contrato público de Overview y Scene catalog, las unidades, los valores nulos y la diferencia entre objetivo, lectura y autoridad. Incluir ejemplos copiables de tarjetas y automatizaciones que usen campos públicos reales, con identificadores de ejemplo.
 - Verificar enlaces relativos, versiones del manifiesto y ejemplos de configuración mediante pruebas automáticas donde sea viable.
 
+- [#57](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/57): implementar GitHub Wiki bilingüe, con Home inglesa y equivalente español, navegación compartida, guías para usuarios de todos los niveles y enlaces de soporte. La fuente de documentación versionada permanece en el repositorio principal (#56); publicar la wiki a partir de la documentación estable con un proceso reproducible, sin mantener dos copias editoriales independientes ni mezclar betas. Hito previo al Marketplace.
+
 ## 2. Interfaz
 
 - Inventariar todas las pantallas, diálogos y editores. Unificar navegación, terminología, indicadores y presentación de errores.
