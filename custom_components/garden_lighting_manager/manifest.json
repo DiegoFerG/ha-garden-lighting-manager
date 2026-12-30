@@ -1,6 +1,10 @@
 {
   "domain": "garden_lighting_manager",
   "name": "Garden Lighting Manager",
+  "after_dependencies": [
+    "lovelace",
+    "recorder"
+  ],
   "codeowners": [
     "@DiegoFerG"
   ],
