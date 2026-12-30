@@ -13,5 +13,76 @@
     "error": {
       "missing": "Indica un nombre y selecciona al menos una luz."
     }
+  },
+  "services": {
+    "set_effect": {
+      "name": "Activar o cancelar efecto",
+      "description": "Inicia o cancela una sesión GLM con los identificadores de los atributos de su interruptor.",
+      "fields": {
+        "entry_id": {
+          "name": "ID de instalación GLM"
+        },
+        "effect": {
+          "name": "ID de efecto"
+        },
+        "active": {
+          "name": "Activo"
+        }
+      }
+    },
+    "set_light": {
+      "name": "Controlar luces GLM",
+      "description": "Elige una luz o una zona y/o grupo. Omite el brillo para recuperar el control automático.",
+      "fields": {
+        "entry_id": {
+          "name": "ID de instalación GLM"
+        },
+        "light": {
+          "name": "Luz"
+        },
+        "zone": {
+          "name": "ID de zona GLM"
+        },
+        "group": {
+          "name": "ID de grupo GLM"
+        },
+        "brightness": {
+          "name": "Brillo"
+        }
+      }
+    },
+    "retry_light": {
+      "name": "Reintentar una luz GLM con fallo",
+      "description": "Recalcula el objetivo vigente y comprueba los permisos antes de iniciar otro intento.",
+      "fields": {
+        "entry_id": {
+          "name": "ID de instalación GLM"
+        },
+        "light": {
+          "name": "Luz"
+        }
+      }
+    },
+    "set_panel_visible": {
+      "name": "Mostrar u ocultar GLM",
+      "description": "Cambia la visibilidad en la barra lateral para todas las instalaciones GLM. La URL de administración sigue disponible.",
+      "fields": {
+        "visible": {
+          "name": "Visible"
+        }
+      }
+    },
+    "run_input": {
+      "name": "Ejecutar una entrada configurada",
+      "description": "Ejecuta una asociación de servicio desde una automatización. Requiere modo Control de GLM y acceso de administrador.",
+      "fields": {
+        "entry_id": {
+          "name": "ID de instalación GLM"
+        },
+        "input_id": {
+          "name": "ID de asociación de servicio"
+        }
+      }
+    }
   }
 }

@@ -1,5 +1,7 @@
 # Energía y anomalías de GLM
 
+[English](en/energy.md) · **Español** · [Índice](es/index.md)
+
 El registro es opcional. Activa **GLM → Energía → Registrar consumo**. En Sensores y alertas por luz selecciona Automático, una entidad concreta o Ninguno. Guarda y espera dos muestras, hasta un minuto. El registro funciona con el navegador cerrado.
 
 Comprueba las fuentes en Lecturas y diagnóstico. El contador debe ser acumulativo en Wh o kWh. La potencia se lee en W o kW. Sin medidor se pueden contabilizar horas de encendido.
@@ -18,6 +20,8 @@ details: true
 - Cada contador compartido se suma una vez por conjunto que incluya todos sus miembros. No se reparte entre luces arbitrariamente. La potencia compartida tampoco se suma dos veces. Las horas son la suma de horas por luz. Las zonas y grupos pueden solaparse. El perfil es el asignado con horario habilitado durante la muestra, incluso en intervenciones manuales.
 - Compara día, semana desde el lunes, mes o año en hora local con el periodo anterior completo. El periodo actual aún está en curso. Consulta las barras diarias y descarga **CSV** para ambos periodos. Una raya indica ausencia de datos. Parcial indica tiempo o fuentes sin cobertura. Los cambios de contador y de asignación pueden dejar intervalos sin atribuir.
 - GLM conserva unas dos anualidades de resúmenes diarios y los últimos 200 avisos por instalación. Guarda por lotes de unos cinco minutos y al descargar la integración. Un apagado abrupto puede perder las muestras más recientes.
+
+En 0.21 los sensores opcionales ofrecen kWh de instalación y suma de horas por luz para cada periodo, además de potencia actual en W. Solo el contador histórico original es acumulativo. Los periodos parciales pueden tener lagunas.
 
 ## Diagnóstico (#38)
 

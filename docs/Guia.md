@@ -1,6 +1,6 @@
 # Uso y puesta en servicio
 
-[Validación RC1](rc1-020.md) · [Datos públicos](datos-publicos.md) · [Energía](energia.md)
+[English](en/setup.md) · **Español** · [Índice de documentación](es/index.md)
 
 [Acciones y condiciones de activación](Acciones.md)
 
@@ -36,7 +36,7 @@ data:
   active: true
 ```
 
-Usa `active: false` para cancelar. Un ON repetido no reinicia la cuenta atrás. Los vencimientos son absolutos. Al reiniciar se descartan sesiones vencidas. Una sesión activa puede volver a aplicarse tras recuperar la autoridad.
+Usa `active: false` para cancelar. Un ON repetido no reinicia la cuenta atrás con el comportamiento descrito en esta guía; consulta la [guía de acciones](Acciones.md) para la opción configurable de reinicio. Los vencimientos son absolutos. Al reiniciar se descartan sesiones vencidas. Una sesión activa puede volver a aplicarse tras recuperar la autoridad.
 
 ## Copias y cambios
 

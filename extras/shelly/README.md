@@ -1,5 +1,7 @@
 # Respaldo local opcional · experimental
 
+[English](../../docs/en/shelly-backup.md) · **Español** · [Índice de documentación](../../docs/es/index.md)
+
 Ejemplo para un Shelly Dimmer Gen4 independiente con `light:0` y entrada `input:0` tipo switch. No se distribuye con la descarga de la integración desde HACS. **No sustituye un script de arbitraje de un autómata.** No está probado en hardware. No lo habilites a distancia sobre una luz en servicio.
 
 ## Contrato

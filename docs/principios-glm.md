@@ -1,5 +1,7 @@
 # Diseño de GLM y hoja de ruta
 
+[English](en/design-principles.md) · **Español** · [Índice de documentación](es/index.md)
+
 GLM debe permitir configurar una luz con un horario desde Home Assistant y ampliar la misma instalación con entradas físicas, acciones, calendarios y varios controladores. El objetivo es que tanto el alta básica como la configuración avanzada se puedan completar desde el panel, sin editar código ni YAML de GLM. Las propuestas de esta página no implican que las funciones estén publicadas.
 
 ## Tres decisiones independientes
@@ -30,7 +32,3 @@ Separar el modo de GLM de quién controla cada luz. Mostrar el origen efectivo u
 ## Funciones de la versión estable 0.19
 
 La versión 0.19 incluye diagnósticos de autoridad, previsiones de escenas, cronología y tarjetas adaptables. Los permisos individuales y los bloqueos se mantienen independientes de la presentación. Consulta [Uso y puesta en servicio](Guia.md) y [Tarjetas Lovelace](tarjetas-glm.md).
-
-## Funciones de la candidata 0.20
-
-La candidata añade entradas físicas, intervenciones manuales, revisión de cambios y contabilidad energética. Consulta la [validación unificada](rc1-020.md). Las propuestas de la siguiente versión se gestionan en las incidencias del repositorio.

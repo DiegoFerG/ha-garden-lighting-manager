@@ -1,5 +1,7 @@
 # Acciones de GLM
 
+[English](en/actions.md) · **Español** · [Índice de documentación](es/index.md)
+
 En **Acciones → + Nueva acción**, selecciona el comportamiento. Configura la participación de las luces antes de guardar. La prioridad solo resuelve conflictos entre acciones que compiten por una misma luz, después de aplicar los bloqueos.
 
 | Tipo | Inicio automático | Final | Prioridad inicial |

@@ -1,11 +1,14 @@
 # Datos públicos de GLM · versión 1
 
+[English](en/public-data.md) · **Español** · [Índice](es/index.md)
+
 Usa los identificadores reales de las entidades de tu instalación. Ambos sensores exponen `schema_version: 1` y `entry_id`. Los cambios compatibles pueden añadir campos. Cambiar el significado o eliminar campos requiere otra versión. Los tiempos absolutos son segundos Unix UTC, las transiciones se miden en segundos y los brillos en porcentaje. Un valor nulo indica que falta el dato o no se aplica. Cero de brillo significa apagado. Los datos se calculan localmente y leerlos no ejecuta órdenes.
 
 ## Overview
 
 - Estado con el ID de la única escena base, `multiple` para varias o desconocido sin escena. `current` contiene la escena única o null. `scenes` enumera las bases activas con `profile_id, profile, program, id, name, icon, color, start, next, count`. El ID de regla es estable en su programación. `program` es el nombre de la excepción o null para la predeterminada. `next` de la escena indica la próxima transición programada. En el resumen es la primera transición o caducidad conocida.
 - `lights[entity_id]` incluye `profile_id, program, scene_id, scene, scheduled, actual, target, source, name, effective, gate, authority, allowed, forced, policy, delivery, end, next, actions, incident`. `source` es profile, hold, manual o el ID de acción. `effective` distingue profile, hold, manual, forced, action, external y blocked. El permiso configurado es `allowed`. Consulta `gate` y `delivery` para conocer si se pudo actuar. Una lectura coincidente puede estar confirmada aunque no haya hecho falta enviar ninguna orden.
+- En 0.21 se añaden `profile, scheduled_enabled, next_scene_at, next_target, reasons` por luz. `next_scene_at` solo incluye cambios programados; `next` también puede incluir vencimientos.
 - `zones[id]` y `groups[id]` contienen `name, total, known, on, actual, target, target_known, actions, next, incidents`. Cada miembro cuenta una vez por colección. No sumes colecciones solapadas. Las medias excluyen valores ausentes, cuentan los ceros y devuelven null sin muestras. `known` y `target_known` indican la cobertura. `actions` enumera los ID de las acciones candidatas sin inhibición explícita.
 
 ## Scene catalog

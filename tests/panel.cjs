@@ -1557,6 +1557,19 @@ async function test() {
     }
     assert.ok(demo.dirty);
     mode("basic");
+    // All contextual entry points use the HA frontend locale; English is fallback.
+    for (const language of ["en", "fr"]) {
+      demo.h={...demo.h,language};
+      assert.deepEqual(visit("collections"),["Create zone","Create group"]);
+      assert.deepEqual(visit("lights","inputs"),["Set up button or switch"]);
+      assert.deepEqual(visit("profiles"),["Create profile","Schedule days","Create scene"]);
+      assert.deepEqual(visit("effects"),["Create action","Create event"]);
+      click("Create action");
+      assert([...r.querySelectorAll("dialog button")].some(b=>b.textContent==="Review"));
+      r.querySelector("dialog").close();
+    }
+    demo.h={...demo.h,language:"es-ES"};
+    assert.deepEqual(visit("collections"),["Crear zona","Crear grupo"]);
   }
   // Navigation retains the active page and draft when the view level changes.
   const level = root.querySelector(".glm-view select");

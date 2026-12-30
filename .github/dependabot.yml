@@ -1,0 +1,13 @@
+# Version updates target the development branch for review and regression tests.
+# Security updates retain GitHub's default behavior on the default branch.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    target-branch: "develop"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Europe/Madrid"
+    open-pull-requests-limit: 3

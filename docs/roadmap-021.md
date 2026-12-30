@@ -1,6 +1,6 @@
 # Hoja de ruta propuesta · GLM 0.21
      
-**Estado** Borrador para revisar. La 0.20.0-rc.1 continúa en validación. Esta propuesta no modifica su código ni sus etiquetas.
+**Estado** 0.20.0 estable publicada; 0.21.0-beta.3 en consolidación sin publicar. La 0.21.0 estable será la primera candidata al catálogo por defecto del Marketplace.
 
 [Propuesta detallada de interfaz y recorridos](interfaz-021-propuesta.md). Pendiente de validar.
 
@@ -80,7 +80,7 @@ GLM expone los datos que calcula, almacena o gestiona directamente. La temperatu
 
 ## 6. Hito previo a 1.0: inclusión en el Marketplace de Home Assistant
 
-**Prioridad alta.** Publicar GLM en el catálogo predeterminado con una versión 0.x estable, antes de 1.0, para obtener feedback de más usuarios y usarlo al consolidar la primera versión mayor. Versión orientativa: 0.22.0, o antes si se cumplen los criterios de estabilidad y validación. No es un requisito esperar hasta 1.0.
+**Prioridad alta.** Publicar GLM en el catálogo predeterminado con una versión 0.x estable, antes de 1.0, para obtener feedback de más usuarios y usarlo al consolidar la primera versión mayor. Primera versión objetivo para el catálogo por defecto: 0.21.0 estable, con interfaz y documentación completas en inglés y español, y todos los criterios de estabilidad y validación cumplidos. No es un requisito esperar hasta 1.0.
 
 - [#51](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/51): auditar y preparar el repositorio para superar todas las comprobaciones oficiales, sin exclusiones, además de la regresión propia.
 - Validar `hacs/action` como integración (eliminar los ignores de topics y description una vez resueltos), añadir hassfest y verificar estructura, metadatos, licencia, icono, documentación y compatibilidad.

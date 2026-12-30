@@ -1,0 +1,83 @@
+name: "Bug report / Informar de un error"
+description: "Report an existing function that fails / Notifica una función que no funciona correctamente."
+title: "[Bug]: "
+labels:
+  - "bug"
+  - "feedback"
+body:
+  -
+    type: "markdown"
+    attributes:
+      value: "Thank you for helping improve GLM! English and Spanish are welcome. Issues are public: do not include passwords, tokens, private URLs/IPs, precise locations, personal data or unsanitized configuration/logs. Use [Discussions](https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions) for general questions.\n\n¡Gracias por ayudar a mejorar GLM! Puedes escribir en español o inglés. Las incidencias son públicas: no incluyas contraseñas, tokens, URLs/IP privadas, ubicaciones exactas, datos personales ni configuraciones o registros sin anonimizar. Usa Discussions para consultas generales."
+  -
+    type: "checkboxes"
+    id: "existing"
+    attributes:
+      label: "Before submitting / Antes de enviar"
+      options:
+        -
+          label: "I searched existing issues / He buscado incidencias existentes"
+          required: true
+  -
+    type: "input"
+    id: "glm-version"
+    attributes:
+      label: "GLM version / Versión de GLM"
+      description: "Exact installed version, including beta or RC if applicable. / Versión exacta instalada, incluida beta o RC si procede."
+      placeholder: "0.20.0-rc.1"
+    validations:
+      required: true
+  -
+    type: "input"
+    id: "ha-version"
+    attributes:
+      label: "Home Assistant version / Versión de Home Assistant"
+      description: "Exact Home Assistant Core version. / Versión exacta de Home Assistant Core."
+      placeholder: "2026.12.0"
+    validations:
+      required: true
+  -
+    type: "dropdown"
+    id: "control-mode"
+    attributes:
+      label: "Control mode / Modo de control"
+      description: "If relevant, indicate whether GLM sends commands. / Si procede, indica si GLM envía órdenes."
+      options:
+        - "Observation / Observación"
+        - "Real control / Control real"
+        - "Mixed or unknown / Mixto o desconocido"
+        - "Not applicable / No aplicable"
+    validations:
+      required: false
+  -
+    type: "textarea"
+    id: "actual"
+    attributes:
+      label: "Actual behavior / Comportamiento observado"
+      description: "Describe what happens. / Describe qué sucede."
+    validations:
+      required: true
+  -
+    type: "textarea"
+    id: "expected"
+    attributes:
+      label: "Expected behavior / Comportamiento esperado"
+      description: "Describe what should happen. / Describe qué debería suceder."
+    validations:
+      required: true
+  -
+    type: "textarea"
+    id: "steps"
+    attributes:
+      label: "Steps to reproduce / Pasos para reproducir"
+      description: "List the steps using example entity names. / Enumera los pasos usando nombres de entidades ficticios."
+    validations:
+      required: true
+  -
+    type: "textarea"
+    id: "evidence"
+    attributes:
+      label: "Optional evidence / Evidencias opcionales"
+      description: "Attach only redacted logs, screenshots or diagnostics. Review the content first. / Adjunta únicamente registros, capturas o diagnósticos anonimizados. Revisa antes el contenido."
+    validations:
+      required: false

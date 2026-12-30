@@ -13,5 +13,76 @@
     "error": {
       "missing": "Enter a name and select at least one light."
     }
+  },
+  "services": {
+    "set_effect": {
+      "name": "Set lighting effect",
+      "description": "Start or cancel a GLM session using the identifiers from its switch attributes.",
+      "fields": {
+        "entry_id": {
+          "name": "GLM entry ID"
+        },
+        "effect": {
+          "name": "Effect ID"
+        },
+        "active": {
+          "name": "Active"
+        }
+      }
+    },
+    "set_light": {
+      "name": "Control GLM lights",
+      "description": "Choose a light or a zone and/or group. Omit brightness to resume automatic control.",
+      "fields": {
+        "entry_id": {
+          "name": "GLM entry ID"
+        },
+        "light": {
+          "name": "Light"
+        },
+        "zone": {
+          "name": "GLM zone ID"
+        },
+        "group": {
+          "name": "GLM group ID"
+        },
+        "brightness": {
+          "name": "Brightness"
+        }
+      }
+    },
+    "retry_light": {
+      "name": "Retry a failed GLM light",
+      "description": "Recalculate the current target and check permissions before starting a new attempt.",
+      "fields": {
+        "entry_id": {
+          "name": "GLM entry ID"
+        },
+        "light": {
+          "name": "Light"
+        }
+      }
+    },
+    "set_panel_visible": {
+      "name": "Show or hide GLM",
+      "description": "Change sidebar visibility for all GLM installations. The admin URL stays available.",
+      "fields": {
+        "visible": {
+          "name": "Visible"
+        }
+      }
+    },
+    "run_input": {
+      "name": "Run a configured input",
+      "description": "Execute a service binding from an automation. Requires GLM control mode and administrator access.",
+      "fields": {
+        "entry_id": {
+          "name": "GLM entry ID"
+        },
+        "input_id": {
+          "name": "Service binding ID"
+        }
+      }
+    }
   }
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+**English** · [Español](CHANGELOG.es.md)
+
+## 0.21.0-beta.3 (unreleased)
+
+Reconcile the stable branch and development CI, preserve beta 2 behavior and complete bilingual documentation for physical inputs, energy and public data. Marketplace and real-installation acceptance remain mandatory before the 0.21.0 stable release.
+
 ## 0.21.0-beta.2
 
 Contextual setup guides for lights, zones, groups, assignments, schedules, scenes, actions, events, inputs, meters and backups. Basic, Intermediate and Advanced views progressively expose controls while preserving drafts. [Validation](docs/validation-021.md).
@@ -8,22 +14,13 @@ Contextual setup guides for lights, zones, groups, assignments, schedules, scene
 
 Guided setup, search, input maintenance, revision history, optional period sensors, interventions and recent decisions cards. [Validation](docs/validation-021.md).
 
-## 0.20.0-rc.1
+## 0.20.0
 
-Release candidate for validation. Includes physical input bindings, lux gating, decision history, configuration review, individual permissions, energy monitoring and consumption alerts. [Unified validation guide](docs/rc1-020.md).
-
-Changes included in the candidate.
-
-- Share one delivery wait budget across lights, allow confirmation after slow replies, and scope profile change warnings to affected lights. Preserve incident continuity on mute, clear stale readings on pause, timestamp energy summaries and improve forced-color selectors.
-- Optional energy monitoring, shared-source accounting, period comparisons, daily charts, CSV, Lovelace energy card, cumulative kWh sensor and per-light consumption alerts with learned brightness references (#37, #38).
-- Individual live authorization with a revalidated preview, global action exclusions, grouped change review, theme-aware menus and bounded service calls (#39, #41, #42).
-- Persistent decision history, per-light explanations, configuration warnings, filtered change review, recovery drafts and read-only overview and scene catalog sensors (#31, #33, #34, #35, #40).
-- Grouped physical inputs, passive gesture detection, duplicate warnings and optional lux hysteresis with dwell time and sensor-loss policies (#32, #36).
-- Optional physical input bindings and run_input service, gesture and switch handling, lux gating, timed and forced manual interventions, and diagnostic feedback (#4, #16).
+Physical input gestures and lux conditions, individual control permissions, configuration review and recovery, decision history, public sensors and optional energy monitoring. Enable energy monitoring in GLM to use `custom:glm-energy`.
 
 ## 0.19.0
 
-Stable release with scene forecasts, timeline and ultra-compact cards, scheduling and diagnostics improvements, resource synchronization and effective control for mixed installations.
+Stable release with scene forecasts, timeline and ultra-compact cards, clearer scheduling and diagnostics, resource synchronization and effective control for mixed installations. Improvements included in this release.
 
 - #14. Show effective control counts in the panel and filtered dashboard summary. Verify live handover and recovery in all four layouts.
 - #15. List linked lights per controller and required state. Treat missing authority consistently in readiness, command gating and availability, including localized unavailable states.
@@ -40,7 +37,7 @@ Stable release with scene forecasts, timeline and ultra-compact cards, schedulin
 - #17. Simplify the light editor, grouping advanced settings and respecting supported features. New lights remain unauthorized.
 - #18. Opt in to linked default scene icons and colors per alternative schedule. Local overrides and scheduling stay independent.
 - #14: distinguish GLM mode from effective control, simplify list, grid and compact indicators, and count only selected lights in each authority group.
-- #15: name known external states per guard and required value in Lights. Unmapped mismatches now report blocked control. Aliases never authorize commands. See [the configuration guide](docs/disponibilidad.md).
+- #15: name known external states per guard and required value in Lights. Unmapped mismatches now report blocked control. Aliases never authorize commands. See [the configuration guide](docs/en/availability.md).
 - #10: configurable unavailability alert grace period, independent deadlines and recovery duration in the recent log. Default is zero seconds.
 - #11: group unmet authority requirements by entity and required state across diagnostics, sensors and dashboard cards. Preserve existing counters and immediate control gates.
 
@@ -48,13 +45,13 @@ Stable release with scene forecasts, timeline and ultra-compact cards, schedulin
 
 - Stable release of RC.1 with the same lighting logic. Includes customizable actions, scene icons and colors, visual card editors, summary, lights, diagnostics and next change cards.
 - Field validation covered control handover, restart recovery and an extended night across midnight. Brief connectivity losses can temporarily affect diagnostics for all lights sharing an authority sensor (#10, #11).
-- Restart Home Assistant and update the existing JavaScript module to `/garden_lighting_manager/glm-actions.js?v=0.18.0`. Reload each client. See [the dashboard guide](docs/tarjetas-glm.md).
+- Restart Home Assistant and update the existing JavaScript module to `/garden_lighting_manager/glm-actions.js?v=0.18.0`. Reload each client. See [the dashboard guide](docs/en/lovelace-cards.md).
 
 ## 0.18.0-rc.1
 
 - First release candidate for 0.18. No functional changes from beta 8. Updated versions, installation guidance and validation notes for #8.
 - Includes the summary, next change, lights and diagnostics cards alongside quick actions. Existing dashboards and lighting rules are preserved.
-- Restart Home Assistant, then update the existing module to `/garden_lighting_manager/glm-actions.js?v=0.18.0-rc.1` and reload each client. See [the dashboard guide](docs/tarjetas-glm.md).
+- Restart Home Assistant, then update the existing module to `/garden_lighting_manager/glm-actions.js?v=0.18.0-rc.1` and reload each client. See [the dashboard guide](docs/en/lovelace-cards.md).
 
 ## 0.18.0-beta.8
 
