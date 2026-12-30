@@ -8,6 +8,7 @@ This index covers the 0.20.0 stable baseline and the 0.21 development additions 
 
 | Topic | English | Español |
 |---|---|---|
+| Approved roadmap to 1.0 (planned features) | [Roadmap](../../ROADMAP.md) | [Roadmap](../../ROADMAP.es.md) |
 | Installation, quick start, profiles, scenes and cards | [Overview](../../README.md) | [Presentación](../../README.es.md) |
 | Actions and activation conditions | [Actions](actions.md) | [Acciones](../Acciones.md) |
 | Setup and commissioning | [Guide](setup.md) | [Guía](../Guia.md) |
