@@ -1,0 +1,60 @@
+name: "Feature request / Proponer una mejora"
+description: "Suggest a new feature or improvement / Propón una nueva funcionalidad o mejora."
+title: "[Feature]: "
+labels:
+  - "enhancement"
+  - "feedback"
+body:
+  -
+    type: "markdown"
+    attributes:
+      value: "Thank you for helping improve GLM! English and Spanish are welcome. Issues are public: do not include passwords, tokens, private URLs/IPs, precise locations, personal data or unsanitized configuration/logs. Use [Discussions](https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions) for general questions.\n\n¡Gracias por ayudar a mejorar GLM! Puedes escribir en español o inglés. Las incidencias son públicas: no incluyas contraseñas, tokens, URLs/IP privadas, ubicaciones exactas, datos personales ni configuraciones o registros sin anonimizar. Usa Discussions para consultas generales."
+  -
+    type: "checkboxes"
+    id: "existing"
+    attributes:
+      label: "Before submitting / Antes de enviar"
+      options:
+        -
+          label: "I searched existing issues / He buscado incidencias existentes"
+          required: true
+  -
+    type: "textarea"
+    id: "need"
+    attributes:
+      label: "Problem or need / Problema o necesidad"
+      description: "What are you trying to achieve? / ¿Qué necesitas conseguir?"
+    validations:
+      required: true
+  -
+    type: "textarea"
+    id: "proposal"
+    attributes:
+      label: "Proposed solution / Solución propuesta"
+      description: "Describe the improvement and how you would use it. / Describe la mejora y cómo la utilizarías."
+    validations:
+      required: true
+  -
+    type: "textarea"
+    id: "alternatives"
+    attributes:
+      label: "Alternatives / Alternativas"
+      description: "Current workaround or other options, if any. / Solución provisional u otras opciones, si las hay."
+    validations:
+      required: false
+  -
+    type: "input"
+    id: "glm-version"
+    attributes:
+      label: "GLM version / Versión de GLM"
+      description: "Optional, if already installed. / Opcional, si ya está instalado."
+    validations:
+      required: false
+  -
+    type: "textarea"
+    id: "evidence"
+    attributes:
+      label: "Optional evidence / Evidencias opcionales"
+      description: "Attach only redacted logs, screenshots or diagnostics. Review the content first. / Adjunta únicamente registros, capturas o diagnósticos anonimizados. Revisa antes el contenido."
+    validations:
+      required: false

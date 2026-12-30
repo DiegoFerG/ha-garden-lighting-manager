@@ -1,0 +1,10 @@
+blank_issues_enabled: true
+contact_links:
+  -
+    name: "Questions and community / Consultas y comunidad"
+    url: "https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions"
+    about: "Ask for help, share ideas and talk to other GLM users. / Pide ayuda, comparte ideas y habla con otros usuarios de GLM."
+  -
+    name: "Documentation / Documentación"
+    url: "https://github.com/DiegoFerG/ha-garden-lighting-manager#readme"
+    about: "Read the installation and usage documentation. / Consulta la documentación de instalación y uso."
