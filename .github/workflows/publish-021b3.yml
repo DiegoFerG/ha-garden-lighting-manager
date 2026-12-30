@@ -1,0 +1,47 @@
+name: Publish GLM 0.21 beta 3
+on:
+  push:
+    branches: [release/publish-021b3]
+    paths: [.github/workflows/publish-021b3.yml]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish and verify the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET: 327d6eea65f202c70b5c2d8bfa5d56edfd54cae1
+        run: |
+          set -euo pipefail
+          tag=v0.21.0-beta.3
+          test "$(gh api repos/$GH_REPO/git/ref/heads/feature/0.21.0 --jq .object.sha)" = "$TARGET"
+          test "$(gh api repos/$GH_REPO/git/ref/heads/develop --jq .object.sha)" = "$TARGET"
+          stable=$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)
+          test "$stable" = v0.20.0
+          gh release create "$tag" --target "$TARGET" --prerelease --latest=false --title "Garden Lighting Manager $tag" --notes-file - <<'NOTES'
+          ## English
+
+          Consolidation prerelease for testing before the planned 0.21.0 stable Marketplace submission.
+
+          - Reconciled the development branches with stable 0.20.0, preserving the beta 2 behavior and published tags.
+          - English and Spanish service metadata, expanded guides for physical inputs, energy and public data, and automatic bilingual documentation checks.
+          - Contextual wizard localization tests; strict HACS and hassfest validation, Python and JavaScript regression tests and smoke tests with Home Assistant 2026.11.0 and stable passed.
+
+          Before upgrading, export GLM configuration and back up Home Assistant. Restart HA and reload the browser. Review the [validation guide](https://github.com/DiegoFerG/ha-garden-lighting-manager/blob/v0.21.0-beta.3/docs/validation-021.md). This is a prerelease; real-installation acceptance and complete bilingual UI review remain pending.
+
+          ## Español
+
+          Versión de consolidación para pruebas antes de la prevista presentación de la 0.21.0 estable al Marketplace.
+
+          - Ramas de desarrollo reconciliadas con la 0.20.0 estable, conservando el comportamiento de la beta 2 y las etiquetas publicadas.
+          - Servicios en inglés y español, guías ampliadas de entradas físicas, energía y datos públicos y comprobación automática de la documentación bilingüe.
+          - Pruebas de idioma de los asistentes contextuales; validaciones HACS sin exclusiones y hassfest, regresión Python y JavaScript y pruebas con Home Assistant 2026.11.0 y estable superadas.
+
+          Antes de actualizar, exporta la configuración de GLM y haz copia de Home Assistant. Reinicia HA y recarga el navegador. Consulta la [guía de validación](https://github.com/DiegoFerG/ha-garden-lighting-manager/blob/v0.21.0-beta.3/docs/validation-021.md). Es una prerelease: quedan pendientes la aceptación en instalación real y la revisión completa de la interfaz bilingüe.
+          NOTES
+          test "$(gh api repos/$GH_REPO/commits/$tag --jq .sha)" = "$TARGET"
+          gh api repos/$GH_REPO/releases/tags/$tag --jq 'select(.prerelease and (.draft|not)) | .html_url' | grep -F '/releases/tag/v0.21.0-beta.3'
+          test "$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)" = "$stable"
