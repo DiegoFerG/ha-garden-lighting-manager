@@ -8,3 +8,7 @@ contact_links:
     name: "Documentation / Documentación"
     url: "https://github.com/DiegoFerG/ha-garden-lighting-manager#readme"
     about: "Read the installation and usage documentation. / Consulta la documentación de instalación y uso."
+  -
+    name: "Report a security vulnerability privately / Notificar una vulnerabilidad de forma privada"
+    url: "https://github.com/DiegoFerG/ha-garden-lighting-manager/security/advisories/new"
+    about: "Report security vulnerabilities confidentially. Do not post details in public issues. / Comunica vulnerabilidades de forma confidencial. No publiques detalles en incidencias públicas."
