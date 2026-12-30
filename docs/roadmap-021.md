@@ -76,6 +76,18 @@ GLM expone los datos que calcula, almacena o gestiona directamente. La temperatu
 - Buscador global, asistente de configuración inicial desde una instalación vacía y modo de prueba de detección de entradas que no emita órdenes por sí mismo ([#50](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/50)).
 - La simulación avanzada se reserva para después de 1.0.
 
+## 6. Hito previo a 1.0: inclusión en el Marketplace de Home Assistant
+
+**Prioridad alta.** Publicar GLM en el catálogo predeterminado con una versión 0.x estable, antes de 1.0, para obtener feedback de más usuarios y usarlo al consolidar la primera versión mayor. Versión orientativa: 0.22.0, o antes si se cumplen los criterios de estabilidad y validación. No es un requisito esperar hasta 1.0.
+
+- [#51](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/51): auditar y preparar el repositorio para superar todas las comprobaciones oficiales, sin exclusiones, además de la regresión propia.
+- Validar `hacs/action` como integración (eliminar los ignores de topics y description una vez resueltos), añadir hassfest y verificar estructura, metadatos, licencia, icono, documentación y compatibilidad.
+- Publicar una release 0.x estable después de superar las pruebas y reunir las evidencias exigidas por el catálogo.
+- Solicitar la inclusión mediante PR en [hacs/default](https://github.com/hacs/default), atender la revisión y comprobar la instalación directa desde el catálogo tras su aprobación.
+- Abrir un periodo de feedback, registrar incidencias y priorizar correcciones de estabilidad y usabilidad para 1.0. La fecha de inclusión depende de la revisión externa.
+
+La simulación avanzada permanece fuera del alcance hasta después de 1.0. La preparación del repositorio puede avanzar en paralelo al desarrollo de 0.21, sin alterar los criterios de entrega de esa versión. [Requisitos oficiales](https://contributors.home-assistant.io/marketplace/guides/catalog/).
+
 ## Criterios de aceptación
 
 1. Una persona nueva puede dar de alta una luz y crear una escena sin editar YAML ni conceder control real automáticamente.
