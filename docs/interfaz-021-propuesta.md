@@ -127,3 +127,11 @@ El asistente de nueva luz ofrecerá un paso opcional para elegir una entrada exi
 ### Eliminar luces, entradas y gestos
 
 Ofrecer acciones visibles de eliminación en cada tarjeta de luz y de pulsador o interruptor, y en cada gesto. Permitir retirar un gesto sin afectar a los demás o una entrada completa con sus asociaciones. Mostrar las dependencias y facilitar su resolución antes de guardar. Mantener el borrador y la posibilidad de descartar. La eliminación afecta exclusivamente a la configuración de GLM, conserva las entidades de Home Assistant y respeta las protecciones de control real.
+
+## Mejoras complementarias aprobadas
+
+- **Gestión de luces y Control** ([#48](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/48)). Sustituir entidades conservando configuraciones compatibles; habilitar y deshabilitar luces, entradas y gestos; duplicar configuraciones. Mostrar una vista de dependencias con navegación directa y revisión de cambios.
+- **Configuración** ([#49](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/49)). Historial acotado de revisiones guardadas con diferencias, recuperación como borrador y confirmación de permisos.
+- **Navegación, Inicio y Control** ([#50](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/50)). Buscador global de elementos, asistente inicial hasta la primera luz y horario con pulsador opcional, y prueba de detección de entradas sin emisión de órdenes por sí misma.
+
+La simulación avanzada queda prevista para después de 1.0. Las mejoras indicadas están pendientes de implementar.
