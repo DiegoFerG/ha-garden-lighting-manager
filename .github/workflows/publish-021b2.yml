@@ -1,0 +1,31 @@
+name: Publish GLM 0.21 beta 2
+on:
+  push:
+    branches: [release/publish-021b2]
+    paths: [.github/workflows/publish-021b2.yml]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish and verify the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET: 13da358074c3129c4fe7634792434c09299ee6ac
+        run: |
+          set -euo pipefail
+          tag=v0.21.0-beta.2
+          test "$(gh api repos/$GH_REPO/git/ref/heads/feature/0.21.0 --jq .object.sha)" = "$TARGET"
+          stable=$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)
+          gh release create "$tag" --target "$TARGET" --prerelease --latest=false --title "Garden Lighting Manager $tag" --notes-file - <<'NOTES'
+          Basic, Intermediate and Advanced views now reveal different controls. Setup guides follow the current section and let you review changes before saving. Back up your configuration before updating, restart Home Assistant and hard-refresh your browser.
+
+          Las vistas Básico, Intermedio y Avanzado muestran controles distintos. Los asistentes se adaptan a cada sección y permiten revisar el borrador antes de guardar. Haz una copia antes de actualizar, reinicia Home Assistant y recarga el navegador con Ctrl + F5.
+
+          [Testing guide · Guía de pruebas](https://github.com/DiegoFerG/ha-garden-lighting-manager/blob/v0.21.0-beta.2/docs/validation-021.md)
+          NOTES
+          test "$(gh api repos/$GH_REPO/commits/$tag --jq .sha)" = "$TARGET"
+          gh api repos/$GH_REPO/releases/tags/$tag --jq 'select(.prerelease and (.draft|not) and .name=="Garden Lighting Manager v0.21.0-beta.2") | .html_url' | grep -F '/releases/tag/v0.21.0-beta.2'
+          test "$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)" = "$stable"
