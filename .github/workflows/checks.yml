@@ -21,10 +21,14 @@ jobs:
       - run: node tests/shelly.cjs
   home-assistant:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        ha: ['2026.11.0', 'stable']
     steps:
       - uses: actions/checkout@v4
-      - run: docker run --rm --entrypoint python -v "$PWD:/project:ro" -w /project ghcr.io/home-assistant/home-assistant:stable tests/smoke_ha.py
+      - run: docker run --rm --entrypoint python -v "$PWD:/project:ro" -w /project ghcr.io/home-assistant/home-assistant:${{ matrix.ha }} tests/smoke_ha.py
   hacs:
     runs-on: ubuntu-latest
     steps:
@@ -32,4 +36,3 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
-          ignore: topics description
