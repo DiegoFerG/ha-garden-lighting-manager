@@ -123,3 +123,7 @@ El nivel básico, intermedio o avanzado se guarda en el navegador cuando el alma
 ### Asociación durante el alta de una luz
 
 El asistente de nueva luz ofrecerá un paso opcional para elegir una entrada existente o crear una asociación. Permitirá detectar el gesto con el detector actual, mostrar la entidad y el gesto y elegir la acción y duración. Se podrán añadir gestos independientes o saltar el paso. La detección no enviará órdenes. Se revisarán duplicados y permisos antes de guardar. La luz comenzará en observación.
+
+### Eliminar luces, entradas y gestos
+
+Ofrecer acciones visibles de eliminación en cada tarjeta de luz y de pulsador o interruptor, y en cada gesto. Permitir retirar un gesto sin afectar a los demás o una entrada completa con sus asociaciones. Mostrar las dependencias y facilitar su resolución antes de guardar. Mantener el borrador y la posibilidad de descartar. La eliminación afecta exclusivamente a la configuración de GLM, conserva las entidades de Home Assistant y respeta las protecciones de control real.
