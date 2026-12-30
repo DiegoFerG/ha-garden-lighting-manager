@@ -35,3 +35,64 @@ entry_id: YOUR_ENTRY_ID
 lights:
   - light.patio
 ```
+
+## Practical examples / Ejemplos por nivel
+
+**Basic.** In Guided setup choose a spare light, set 100% at sunset and 23:15 off. Skip inputs. In Zones create Patio and select that light. In Profiles open the new schedule and use Guided scene to add 00:30 next day at 0%. Review the ordered list before adding. Save, then open Scene calendar to check the overnight boundary. Observe the target while live control remains off.
+
+**Básico.** En Alta guiada elige una luz de prueba, programa el 100 % al ocaso y el apagado a las 23:15. Omite las entradas. Crea la zona Patio y selecciona esa luz. En Perfiles abre el horario nuevo y usa Crear escena guiada para añadir las 00:30 del día siguiente al 0 %. Revisa el orden antes de añadir. Guarda y comprueba el cruce de medianoche en el calendario. Observa el objetivo con el control real desactivado.
+
+**Intermediate.** Create group Path with two test lights assigned to the same profile. In Actions create an event with an unused input boolean as trigger, match on, release on exit and select Path. Choose 100% for binary devices. Review destinations and save. Toggle the helper and check the target in Overview. Avoid assigning the same trigger to an automation and a gesture.
+
+**Intermedio.** Crea el grupo Camino con dos luces de prueba del mismo perfil. En Acciones crea un evento con un ayudante booleano libre, coincidencia on, liberación al salir y destino Camino. Usa 100 % en luces binarias. Revisa destinos y guarda. Cambia el ayudante y comprueba el objetivo en Overview. Evita asignar el mismo disparador a una automatización y a un gesto.
+
+**Advanced.** In a test installation use Guided action for a 15-minute override with priority 60. Compare it with an overlapping ambient action at priority 40. Check the winning source in Diagnostics, cancel the override and check the remaining action. With a spare controller configure the required state using Configure fallback. Review authorization separately. In control mode verify the gate blocks commands when the signal is missing. Return the signal to its allowed value and use Auto after a manual override to resume the current schedule.
+
+**Avanzado.** En una instalación de prueba crea una acción temporal de 15 minutos con prioridad 60. Solápala con un ambiente de prioridad 40. Comprueba el origen ganador en Diagnóstico, cancela la temporal y revisa la acción restante. Con un controlador de prueba elige el estado permitido en Configurar respaldo. Revisa aparte la autorización. En modo Control verifica que la ausencia de señal bloquea las órdenes. Devuelve la señal al estado permitido y usa Auto después de una intervención manual para recuperar el horario vigente.
+
+### Dashboard / Panel
+
+Use the Overview sensor and entity IDs shown in Developer Tools, States. Find the zone key under zones. The actual and target fields are percentages. Zone averages exclude unknown values. Next includes expirations, next_scene_at only scheduled changes. Large attributes are for live use and may be absent from Recorder.
+
+Usa el sensor Overview y las entidades de Herramientas de desarrollador, Estados. Busca la clave de zona en zones. Las lecturas y objetivos son porcentajes. Las medias excluyen valores desconocidos. Next incluye vencimientos y next_scene_at solo cambios programados. Los atributos grandes son para consulta en directo y pueden faltar en el historial.
+
+```yaml
+type: markdown
+content: |
+  {% set s = 'sensor.glm_demo_overview' %}
+  {% set l = (state_attr(s,'lights') or {}).get('light.patio', {}) %}
+  {% set z = (state_attr(s,'zones') or {}).get('patio', {}) %}
+  {{ l.get('scene') or '—' }} · {{ z.get('name') or '—' }}
+
+  {% for k in ['actual','target'] %}
+  {{ k }} {{ (l[k] ~ ' %') if l.get(k) is not none else '—' }}
+  {% endfor %}
+
+  {{ l.next_scene_at | timestamp_custom('%d/%m %H:%M', true) if l.get('next_scene_at') else '—' }}
+```
+
+### Automation / Automatización
+
+Notify on loss of authority for two minutes without sending light commands. Replace both entity IDs. Paste as a single automation.
+
+Aviso tras dos minutos con la autoridad bloqueada, sin órdenes a las luces. Sustituye ambas entidades y pega como automatización individual.
+
+```yaml
+alias: GLM · Patio
+triggers:
+  - trigger: template
+    value_template: >-
+      {{ (state_attr('sensor.glm_demo_overview', 'lights') or {}).get('light.patio', {}).get('gate') == 'blocked' }}
+    for: "00:02:00"
+actions:
+  - action: persistent_notification.create
+    data:
+      title: GLM
+      message: Patio · Control bloqueado / Control blocked
+```
+
+### Card picker / Selector
+
+Search GLM in Add card and select your installation. Choose Summary for current activity, Lights for individual controls, Next change or Timeline for schedules, Actions for quick commands, Interventions for active overrides, Energy for consumption, Diagnostics for faults and Recent decisions for recent changes. The latter filters the last 30 journal entries. Use the full GLM journal for older decisions.
+
+Busca GLM en Añadir tarjeta y selecciona la instalación. Elige Resumen para la actividad actual, Luces para control individual, Próximo cambio o Cronología para horarios, Acciones para órdenes rápidas, Intervenciones para cambios activos, Energía para consumo, Diagnóstico para incidencias y Decisiones recientes para cambios. Esta última filtra las últimas 30 entradas del registro. Para consultar decisiones anteriores abre el historial de GLM.

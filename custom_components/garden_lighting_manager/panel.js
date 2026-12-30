@@ -221,6 +221,7 @@ class GardenPanel extends HTMLElement {
     for(const [path,label] of [["wiki",t("Guías","Guides")],["issues/new/choose",t("Informar de un fallo o sugerir mejoras","Report a bug or suggest improvements")],["discussions",t("Comunidad","Community")],["releases",t("Versiones","Releases")]]){
       const a=this.node(this.node(body,"p"),"a",label);a.href=base+"/"+path;a.target="_blank";a.rel="noopener noreferrer";a.style.color="var(--primary-color)";
     }
+    if(this.h.user?.is_admin){
     const rows=Object.values(this.data.status||{});
     const version=value=>/^\d+\.\d+\.\d+$/.test(value)?value:null;
     const report={glm:/^[0-9]+[.][0-9]+[.][0-9]+(-[a-z]+[.][0-9]+)?$/.test(this.data.glm_version)?this.data.glm_version:null,ha:version(this.h.config?.version),lights:rows.length,
@@ -231,6 +232,7 @@ class GardenPanel extends HTMLElement {
     this.button(body,t("Descargar diagnóstico","Download diagnostics"),()=>{
       const a=document.createElement("a");a.href="data:application/json;charset=utf-8,"+encodeURIComponent(json);a.download="glm.json";a.click();
     });
+    }
     this.node(body,"h3",t("Paneles y tarjetas","Dashboards and cards"));
     this.node(body,"p",t("Edita tu panel y elige Añadir tarjeta. Busca GLM.","Edit your dashboard and choose Add card. Search for GLM."));
     for(const key of ["summary","lights","next-change","timeline","actions","energy","diagnostics","interventions","decisions"])

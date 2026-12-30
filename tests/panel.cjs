@@ -712,6 +712,10 @@ async function test() {
       [...scene.querySelectorAll("button")].find(b=>b.textContent===label).click();
     assert.equal(profile.rules.at(-1).name,"Test");
     setup.support();
+    const publicHelp=setup.root.querySelector("dialog");
+    assert(!publicHelp.querySelector("pre"));publicHelp.remove();
+    setup.h.user={is_admin:true};
+    setup.support();
     const help=setup.root.querySelector("dialog");
     const report=JSON.parse(help.querySelector("pre").textContent);
     assert(!JSON.stringify(report).includes("light.demo"));

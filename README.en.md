@@ -1,5 +1,7 @@
 # Garden Lighting Manager
 
+**0.21.0-beta.1 in development** · [Examples and validation](docs/validation-021.md)
+
 [RC1 validation](docs/rc1-020.md) · [Public data](docs/datos-publicos.md) · [Energy](docs/energia.md)
 
 [Español](README.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
