@@ -31,7 +31,7 @@ El nivel se guarda como preferencia de presentación. Cambiarlo conserva todos l
 
 | Asistente | Pasos |
 |---|---|
-| Añadir luz | Entidad, zona, perfil, revisión |
+| Añadir luz | Entidad, zona, perfil, asociación opcional de pulsador o interruptor, revisión |
 | Crear escena | Nombre, luces, brillo, horario, revisión |
 | Crear programación | Días, orden de escenas, revisión |
 | Asociar pulsador | Detectar gesto, elegir acción, destinos, revisión |
@@ -119,3 +119,7 @@ El nivel básico, intermedio o avanzado se guarda en el navegador cuando el alma
 - Cambiar el nivel, recargar y comprobar la preferencia. Con almacenamiento bloqueado se utiliza la vista básica.
 - Editar un borrador, navegar y comprobar Guardar y Descartar. Revisar la confirmación de permisos antes de cualquier control real.
 - Las pruebas DOM de `tests/panel.cjs` cubren navegación, nivel, persistencia y acceso a entradas y asignaciones. La validación visual en Home Assistant queda pendiente.
+
+### Asociación durante el alta de una luz
+
+El asistente de nueva luz ofrecerá un paso opcional para elegir una entrada existente o crear una asociación. Permitirá detectar el gesto con el detector actual, mostrar la entidad y el gesto y elegir la acción y duración. Se podrán añadir gestos independientes o saltar el paso. La detección no enviará órdenes. Se revisarán duplicados y permisos antes de guardar. La luz comenzará en observación.
