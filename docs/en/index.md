@@ -1,0 +1,25 @@
+# GLM documentation
+
+**English** · [Español](../es/index.md) · [Repository overview](../../README.md)
+
+This index covers the stable GLM 0.19.0 release. English is the primary language and the equivalent Spanish guides are linked alongside each topic.
+
+| Topic | English | Español |
+|---|---|---|
+| Installation, quick start, profiles, scenes and cards | [Overview](../../README.md) | [Presentación](../../README.es.md) |
+| Actions and activation conditions | [Actions](actions.md) | [Acciones](../Acciones.md) |
+| Setup and commissioning | [Guide](setup.md) | [Guía](../Guia.md) |
+| Availability and authority | [Availability](availability.md) | [Disponibilidad](../disponibilidad.md) |
+| Lovelace cards | [Cards](lovelace-cards.md) | [Tarjetas](../tarjetas-glm.md) |
+| Design principles | [Principles](design-principles.md) | [Principios](../principios-glm.md) |
+| Optional Shelly backup | [Shelly backup](shelly-backup.md) | [Respaldo Shelly](../../extras/shelly/README.md) |
+| Release history | [Changelog](../../CHANGELOG.md) | [Historial](../../CHANGELOG.es.md) |
+
+## Support
+
+- [GitHub Discussions](https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions) — questions, ideas and beta feedback.
+- [Issues](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/new/choose) — report a bug or suggest a feature.
+- [Wiki](https://github.com/DiegoFerG/ha-garden-lighting-manager/wiki) — bilingual navigation under development.
+- [Security policy](../../SECURITY.md) and [code of conduct](../../CODE_OF_CONDUCT.md).
+
+The wiki will be generated or updated from the reviewed stable documentation. Never use development-branch instructions as if they were part of the stable release.

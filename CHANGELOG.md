@@ -1,5 +1,7 @@
 # Changelog
 
+**English** · [Español](CHANGELOG.es.md)
+
 ## 0.19.0
 
 Stable release with scene forecasts, timeline and ultra-compact cards, clearer scheduling and diagnostics, resource synchronization and effective control for mixed installations. Improvements included in this release.
@@ -19,7 +21,7 @@ Stable release with scene forecasts, timeline and ultra-compact cards, clearer s
 - #17. Simplify the light editor, grouping advanced settings and respecting supported features. New lights remain unauthorized.
 - #18. Opt in to linked default scene icons and colors per alternative schedule. Local overrides and scheduling stay independent.
 - #14: distinguish GLM mode from effective control, simplify list, grid and compact indicators, and count only selected lights in each authority group.
-- #15: name known external states per guard and required value in Lights. Unmapped mismatches now report blocked control. Aliases never authorize commands. See [the configuration guide](docs/disponibilidad.md).
+- #15: name known external states per guard and required value in Lights. Unmapped mismatches now report blocked control. Aliases never authorize commands. See [the configuration guide](docs/en/availability.md).
 - #10: configurable unavailability alert grace period, independent deadlines and recovery duration in the recent log. Default is zero seconds.
 - #11: group unmet authority requirements by entity and required state across diagnostics, sensors and dashboard cards. Preserve existing counters and immediate control gates.
 
@@ -27,13 +29,13 @@ Stable release with scene forecasts, timeline and ultra-compact cards, clearer s
 
 - Stable release of RC.1 with the same lighting logic. Includes customizable actions, scene icons and colors, visual card editors, summary, lights, diagnostics and next change cards.
 - Field validation covered control handover, restart recovery and an extended night across midnight. Brief connectivity losses can temporarily affect diagnostics for all lights sharing an authority sensor (#10, #11).
-- Restart Home Assistant and update the existing JavaScript module to `/garden_lighting_manager/glm-actions.js?v=0.18.0`. Reload each client. See [the dashboard guide](docs/tarjetas-glm.md).
+- Restart Home Assistant and update the existing JavaScript module to `/garden_lighting_manager/glm-actions.js?v=0.18.0`. Reload each client. See [the dashboard guide](docs/en/lovelace-cards.md).
 
 ## 0.18.0-rc.1
 
 - First release candidate for 0.18. No functional changes from beta 8. Updated versions, installation guidance and validation notes for #8.
 - Includes the summary, next change, lights and diagnostics cards alongside quick actions. Existing dashboards and lighting rules are preserved.
-- Restart Home Assistant, then update the existing module to `/garden_lighting_manager/glm-actions.js?v=0.18.0-rc.1` and reload each client. See [the dashboard guide](docs/tarjetas-glm.md).
+- Restart Home Assistant, then update the existing module to `/garden_lighting_manager/glm-actions.js?v=0.18.0-rc.1` and reload each client. See [the dashboard guide](docs/en/lovelace-cards.md).
 
 ## 0.18.0-beta.8
 

@@ -1,5 +1,7 @@
 # Disponibilidad y autoridad
 
+[English](en/availability.md) · **Español** · [Índice de documentación](es/index.md)
+
 ## Instalación y recursos
 
 Tras instalar GLM desde Marketplace, reinicia Home Assistant y recarga cada navegador o aplicación. GLM actualiza el parámetro `v` de los módulos existentes en Recursos gestionados desde la interfaz. Conserva los demás parámetros y avisa si encuentra duplicados. Revisa las entradas duplicadas antes de eliminar ninguna.
