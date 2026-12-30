@@ -8,6 +8,7 @@ Este índice corresponde a la versión estable GLM 0.20.0. El inglés es el idio
 
 | Tema | English | Español |
 |---|---|---|
+| Roadmap aprobado hasta 1.0 (funcionalidades previstas) | [Roadmap](../../ROADMAP.md) | [Roadmap](../../ROADMAP.es.md) |
 | Instalación, inicio rápido, perfiles, escenas y tarjetas | [Overview](../../README.md) | [Presentación](../../README.es.md) |
 | Acciones y condiciones de activación | [Actions](../en/actions.md) | [Acciones](../Acciones.md) |
 | Uso y puesta en servicio | [Guide](../en/setup.md) | [Guía](../Guia.md) |
