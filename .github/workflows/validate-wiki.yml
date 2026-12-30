@@ -1,0 +1,24 @@
+name: Validate bilingual Wiki
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Validate stable documentation (skip prereleases)
+        run: |
+          version=$(python -c 'import json; print(json.load(open("custom_components/garden_lighting_manager/manifest.json"))["version"])')
+          if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            python tools/build_wiki.py
+            python tools/build_wiki.py --check
+          else
+            echo "Prerelease: public wiki generation is not applicable."
+          fi
