@@ -1,0 +1,49 @@
+name: Publish GLM 0.21 beta 9
+on:
+  push:
+    branches: [release/publish-021b9]
+    paths: [.github/workflows/publish-021b9.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish and verify the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET: c038ed4e5df77e1c637d74dd47027a06a6b6f661
+        run: |
+          set -euo pipefail
+          tag=v0.21.0-beta.9
+          test "$(gh api repos/$GH_REPO/git/ref/heads/feature/021-beta9 --jq .object.sha)" = "$TARGET"
+          for run in 52970814977 52970815087; do
+            test "$(gh api repos/$GH_REPO/actions/runs/$run --jq .head_sha)" = "$TARGET"
+            test "$(gh api repos/$GH_REPO/actions/runs/$run --jq .conclusion)" = success
+          done
+          stable=$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)
+          test "$stable" = v0.20.0
+          gh release create "$tag" --target "$TARGET" --prerelease --latest=false --title "Global Lighting Manager $tag" --notes-file - <<'NOTES'
+          ## English
+          
+          - Alphabetical expandable zone tree, contextual subzone creation, parent editing and retained expansion in the current panel session.
+          - Cross-functional groups combine whole zones, descendants and individually selected lights. Membership follows later zone changes and shared lights count once.
+          - Existing actions, inputs, filters, profile assignment, energy, Lovelace summaries and command permissions are preserved. Referenced zones are protected against deletion.
+          - 112 Python tests, JavaScript regressions, HA 2026.11.0 and stable, Marketplace/HACS and hassfest passed.
+          
+          Export your current GLM settings first and test in Observation. Restore a matching previous export before downgrading. Field validation of the beta 9 tree and group behavior remains pending (#96), as does dusk crossing from beta 6 (#92).
+          
+          ## Español
+          
+          - Árbol de zonas desplegable y alfabético, alta contextual de subzonas, cambio de zona superior y conservación del despliegue durante la sesión.
+          - Grupos transversales con zonas completas, sus descendientes y luces individuales; la pertenencia se actualiza al cambiar las zonas y las luces compartidas cuentan una vez.
+          - Compatibilidad con acciones, entradas, filtros, perfiles, energía, Lovelace y permisos existentes. Protección contra el borrado de zonas referenciadas.
+          - 112 pruebas Python, regresiones JavaScript, HA 2026.11.0 y estable, Marketplace/HACS y hassfest superadas.
+          
+          Exporta la configuración y prueba primero en Observación. Restaura una exportación anterior compatible para retroceder. Pendientes las pruebas reales del árbol/grupos (#96) y la prueba de anochecer de beta 6 (#92).
+          NOTES
+          test "$(gh api repos/$GH_REPO/commits/$tag --jq .sha)" = "$TARGET"
+          gh api repos/$GH_REPO/releases/tags/$tag --jq 'select(.prerelease and (.draft|not)) | .html_url' | grep -F '/releases/tag/v0.21.0-beta.9'
+          test "$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)" = "$stable"
