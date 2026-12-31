@@ -1,0 +1,49 @@
+name: Publish GLM 0.21 beta 12
+on:
+  push:
+    branches: [release/publish-021b12]
+    paths: [.github/workflows/publish-021b12.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish and verify the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET: 0356debca694b852954dc3de027cb9f296e5973f
+          TESTED: 52b96b0c35c51371c9d1fcd109f357d5bf039a00
+        run: |
+          set -euo pipefail
+          tag=v0.21.0-beta.12
+          test "$(gh api repos/$GH_REPO/git/ref/heads/develop --jq .object.sha)" = "$TARGET"
+          test "$(gh api repos/$GH_REPO/git/commits/$TARGET --jq .tree.sha)" = "$(gh api repos/$GH_REPO/git/commits/$TESTED --jq .tree.sha)"
+          for run in 53055469491 53055469512; do
+            test "$(gh api repos/$GH_REPO/actions/runs/$run --jq .head_sha)" = "$TESTED"
+            test "$(gh api repos/$GH_REPO/actions/runs/$run --jq .conclusion)" = success
+          done
+          stable=$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)
+          test "$stable" = v0.20.0
+          gh release create "$tag" --target "$TARGET" --prerelease --latest=false --title "Global Lighting Manager $tag" --notes-file - <<'NOTES'
+          ## English
+          - Guided gesture setup: toggle on/Auto, day/night, optional solar elevation.
+          - Review before replacement or duplication: dependencies, binary capabilities and live permissions.
+          - Configuration revisions: unique sorted history, explicit draft replacement and stale dialog guard.
+          - Help: installed release link and administrator-only anonymized diagnostics preview and download.
+          - Validation: Python and JS regression, HA minimum and stable, HACS and hassfest passed. Field validation pending.
+
+          ## Español
+          - Asistentes de gestos: conmutar encendido/Automático, día/noche y elevación solar opcional.
+          - Revisión previa a sustituir o duplicar: dependencias, capacidad binaria y permisos.
+          - Revisiones de configuración: historial ordenado sin duplicados, recuperación como borrador y protección frente a diálogos obsoletos.
+          - Ayuda: enlace a la versión instalada y vista previa/descarga de diagnóstico anonimizado exclusivamente para administradores.
+          - Validación: regresión Python y JS, HA mínima y estable, HACS y hassfest correctas. Pendiente validación de campo.
+
+          Export settings before updating / Exporta los ajustes antes de actualizar. Restart HA and reload browser / Reinicia HA y recarga el navegador.
+          NOTES
+          test "$(gh api repos/$GH_REPO/commits/$tag --jq .sha)" = "$TARGET"
+          gh api repos/$GH_REPO/releases/tags/$tag --jq 'select(.prerelease and (.draft|not)) | .html_url' | grep -F '/releases/tag/v0.21.0-beta.12'
+          test "$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)" = "$stable"
