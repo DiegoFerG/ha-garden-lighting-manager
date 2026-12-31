@@ -1,6 +1,8 @@
-# GLM 0.21.0-beta.8 · Development validation / Validación de desarrollo
+# GLM 0.21.0-beta.9 · Development validation / Validación de desarrollo
 
 ## English
+
+**Beta 9** — Start in Observation after exporting a backup. Check that the existing House/Garden hierarchy is retained, branches expand independently and siblings are alphabetic. Create a subzone, move it and verify the parent count. Create a functional group with two overlapping zones and an additional individual light. Confirm unique membership; adding/removing a zone light changes the group without editing it. Check deletion protection, overlap of two action scopes, profile assignment, cards and expiring actions; existing grants and LOGO authority remain unchanged. Do not downgrade without restoring a matching export.
 
 **Beta 8** — Export before upgrading and test in Observation. In Zones and groups create Garden and Pool, choose Garden as Pool’s parent, add a light to Pool, then target Garden in an action or filter. Confirm inherited membership, no duplicated light, no cycle in parent choices, existing flat actions unchanged, and an export/import round trip. Restore a pre-beta-8 export before downgrading. Full expandable tree and zone-based groups follow in beta 9.
 
@@ -22,6 +24,8 @@
 6. Add GLM cards from the dashboard picker. Compare recent decisions and interventions against the panel. Check mobile, keyboard, light/dark themes and an empty selection. Help & support previews a local count-only report with versions. Review it before sharing publicly.
 
 ## Español
+
+**Beta 9** — Empieza en Observación tras exportar una copia. Comprueba que se conserva Casa/Jardín, que las ramas se despliegan independientemente y que las hermanas están ordenadas alfabéticamente. Crea y mueve una subzona. Crea un grupo funcional con dos zonas solapadas y una luz individual adicional. Comprueba miembros únicos; al añadir o quitar una luz de zona cambia el grupo sin editarlo. Comprueba protección de borrado, solapamiento de acciones, perfiles, tarjetas y expiración; permisos y autoridad LOGO no cambian. Para retroceder restaura una copia de la versión correspondiente.
 
 **Beta 8** — Exporta antes de actualizar y prueba en Observación. En Zonas y grupos crea Jardín y Piscina, elige Jardín como zona superior de Piscina, añade una luz a Piscina y selecciona Jardín en una acción o filtro. Comprueba inclusión heredada, ausencia de duplicados, que no permite ciclos, que las acciones planas no cambian y que exportar/importar conserva la jerarquía. Restaura una exportación anterior a beta 8 si retrocedes. Árbol completo y grupos por zonas en beta 9.
 

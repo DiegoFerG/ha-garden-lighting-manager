@@ -94,3 +94,39 @@ class Collections(TestCase):
         self.cfg["zones"]["path"]["parent"] = ""
         e.validate(self.cfg)
         self.assertEqual(e.collection_members(self.cfg, "zones", "path"), set(self.keys))
+
+    def test_group_zone_links_are_dynamic_union(self):
+        import json
+
+        self.cfg["zones"]["garden"] = dict(name="Garden", members=[])
+        self.cfg["zones"]["pool"]["parent"] = "garden"
+        group = self.cfg["groups"]["one"]
+        group.update(members=[self.keys[0]], zones=["garden", "pool", "path"])
+        self.scope.update(zones=[], groups=["one"])
+        self.assertEqual(self.targets(), [75] * 5)
+        self.assertEqual(e.targets(self.cfg, {"group": "one"}), self.keys)
+        self.assertEqual(e.targets(self.cfg, {"group": "one", "zone": "path"}), self.keys[3:])
+        self.effect["application"] = dict(
+            kind="night", elevation=-6, all=False, lights=[], zones=[], groups=["one"]
+        )
+        self.assertTrue(e.application_required(self.cfg, self.effect, self.keys[4]))
+        self.cfg["zones"]["path"]["members"] = [self.keys[3]]
+        self.assertFalse(e.application_required(self.cfg, self.effect, self.keys[4]))
+        self.effect.pop("application")
+        self.assertEqual(self.targets(), [75, 75, 75, 75, None])
+        restored = e.validate(json.loads(json.dumps(self.cfg)))
+        self.assertEqual(restored, self.cfg)
+        self.assertFalse(any(light["live"] for light in restored["lights"].values()))
+
+    def test_group_zone_invalid_references(self):
+        group = self.cfg["groups"]["one"]
+        for invalid in ("pool", None, ["missing"], ["pool", "pool"], [{}]):
+            group["zones"] = invalid
+            with self.assertRaises(ValueError):
+                e.validate(self.cfg)
+        group["zones"] = ["pool"]
+        e.validate(self.cfg)
+        del self.cfg["zones"]["pool"]
+        self.scope["zones"] = ["path"]
+        with self.assertRaises(ValueError):
+            e.validate(self.cfg)

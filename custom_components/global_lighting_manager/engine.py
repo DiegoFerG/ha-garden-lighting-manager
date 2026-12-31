@@ -81,11 +81,16 @@ def validate_appearance(item):
 
 
 def collection_members(cfg, axis, ident):
-    """Return unique effective members; group memberships remain explicit."""
+    """Resolve direct lights and zone descendants, including zones linked to groups."""
     items = cfg.get(axis, {})
     if ident not in items:
         return set()
     members = set()
+    if axis == "groups":
+        members.update(items[ident]["members"])
+        for zone in items[ident].get("zones", []):
+            members.update(collection_members(cfg, "zones", zone))
+        return members
     pending, visited = [ident], set()
     while pending:
         current = pending.pop()
@@ -192,6 +197,14 @@ def validate(cfg):
                 "Invalid members",
             )
     validate_zone_tree(cfg)
+    for group in cfg.get("groups", {}).values():
+        zones = group.get("zones", [])
+        check(
+            isinstance(zones, list)
+            and all(isinstance(z, str) and z in cfg.get("zones", {}) for z in zones)
+            and len(zones) == len(set(zones)),
+            "Invalid group zones",
+        )
     contacts = set()
     bridges = set()
     for key, l in cfg["lights"].items():

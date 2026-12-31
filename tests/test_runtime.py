@@ -622,7 +622,7 @@ class ManagerTests(IsolatedAsyncioTestCase):
         cfg["lights"][other] = dict(cfg["lights"][LIGHT], profile="other")
         cfg["profiles"]["other"] = deepcopy(cfg["profiles"]["access"])
         cfg["zones"] = {"pool": dict(name="Pool", members=[LIGHT, other])}
-        cfg["groups"] = {"front": dict(name="Front", members=[LIGHT])}
+        cfg["groups"] = {"front": dict(name="Front", members=[LIGHT], zones=["pool"])}
         cfg["effects"]["second"] = dict(cfg["effects"]["arrival"], priority=70,
                                          name="Second", blocked=["arrival"])
         await m.run("save", 0, cfg)
@@ -634,6 +634,8 @@ class ManagerTests(IsolatedAsyncioTestCase):
         self.assertEqual(data["zones"]["pool"]["known"], 1)
         self.assertEqual(data["zones"]["pool"]["total"], 2)
         self.assertEqual(data["groups"]["front"]["target"], 75)
+        self.assertEqual(data["groups"]["front"]["total"], 2)
+        self.assertEqual(data["groups"]["front"]["zone_ids"], ["pool"])
         self.assertEqual(data["lights"][LIGHT]["source"], "second")
         self.assertEqual(data["lights"][LIGHT]["effective"], "blocked")
         candidates = {c["id"]: c for c in m.status[LIGHT]["candidates"]}

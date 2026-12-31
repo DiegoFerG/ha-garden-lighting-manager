@@ -90,6 +90,8 @@ When upgrading from 0.1.0, the entry is retained and the original lights start i
 
 Under **Zones and groups**, create location-based zones and function-based groups. Select each set's members and save. A light may belong to multiple zones and groups. These classifications only organize lights within GLM; they do not change wiring, controllers or command permissions.
 
+- Expand physical zones in the alphabetic tree. Use **New subzone** or select a parent in the zone editor. A parent automatically includes all descendant lights, counted once even if they are shared.
+- In a functional group, select **Whole zones** and any additional individual lights. Membership follows subsequent changes to linked zones and includes descendants. A referenced zone cannot be removed until the group link is removed.
 - In **Overview**, filter the cards without changing actions. Clear the filters to see all lights.
 - Under **Actions → Targets → Zones and groups**, choose one or more zones or groups. A light must match at least one selection in each selected category. For example, Pool and Group 2 includes only the members of Group 2 in the pool zone. A light that matches more than once is processed only once.
 - Saving membership changes also recalculates running actions. Individual settings are retained and only apply within the selection. Returning to individual or global targeting restores the reach of all saved settings. Unlink actions before deleting a zone or group.

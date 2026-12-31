@@ -194,7 +194,7 @@ class GlobalPanel extends HTMLElement {
     const names=map=>Object.fromEntries(Object.entries(map||{}).map(([id,x])=>[id,x.name||friendly(id)]));
     const profiles=names(cfg.profiles),lights=names(cfg.lights);
     const list=Object.keys(lights),first=Object.keys(profiles)[0];
-    const m={name:"",parent:"",members:[],pid:first,variant:"",time:"23:15",level:100,day:[],transition:0,axis:"light",target:list[0],entity:"",gesture:"",kind:"event",command:"toggle",policy:"next",seconds:300,duration:15,priority:kind==="event"?70:60,match:"on",release:true,enabled:true,power:"",energy:"",copies:cfg.journal?.copies??5,days:cfg.journal?.days??14,limit:cfg.journal?.limit??500,actionType:"temporary",inherit_icons:false};
+    const m={name:"",parent:"",zones:[],members:[],pid:first,variant:"",time:"23:15",level:100,day:[],transition:0,axis:"light",target:list[0],entity:"",gesture:"",kind:"event",command:"toggle",policy:"next",seconds:300,duration:15,priority:kind==="event"?70:60,match:"on",release:true,enabled:true,power:"",energy:"",copies:cfg.journal?.copies??5,days:cfg.journal?.days??14,limit:cfg.journal?.limit??500,actionType:"temporary",inherit_icons:false};
     const prompts={
       zones:t("Agrupa luces por ubicación, por ejemplo, terraza.","Group lights by location, such as a terrace."),
       groups:t("Agrupa luces que funcionen juntas aunque estén en distintas zonas.","Group lights that work together across locations."),
@@ -245,8 +245,10 @@ class GlobalPanel extends HTMLElement {
         if(expert)number("transition",t("Transición (s)","Transition (s)"),0,300);
       }
       if(kind==="zones")field("parent",t("Zona superior","Parent zone"),{"":t("Sin zona superior","No parent"),...this.zoneParents(cfg,"__new__")});
+      if(kind==="groups"&&Object.keys(cfg.zones||{}).length)
+        choose(body,t("Zonas completas (incluyen subzonas)","Whole zones (including subzones)"),m.zones,this.zoneOptions(cfg));
       if(["zones","groups","assign","profile"].includes(kind)){
-        if(list.length)choose(body,t("Luces","Lights"),m.members,expert?Object.fromEntries(list.map(k=>[k,lights[k]+" · "+k])):lights);
+        if(list.length)choose(body,kind==="groups"?t("Luces individuales","Individual lights"):t("Luces","Lights"),m.members,expert?Object.fromEntries(list.map(k=>[k,lights[k]+" · "+k])):lights);
         if(!basic&&list.length)this.button(body,t("Seleccionar todas","Select all"),()=>{m.members=[...list];draw()});
       }
       if(["event","input"].includes(kind)){
@@ -273,7 +275,7 @@ class GlobalPanel extends HTMLElement {
           if(!options[m.axis])m.axis=Object.keys(options)[0];
           field("axis",t("Destino","Target"),options,()=>{m.target="";m.command=m.axis==="effect"?"start":"toggle";draw()});
         }
-        const targets=names(cfg[m.axis+"s"]);
+        const targets=m.axis==="zone"?this.zoneOptions(cfg):names(cfg[m.axis+"s"]);
         if(!Object.hasOwn(targets,m.target))m.target=Object.keys(targets)[0];
         field("target",axes[m.axis],targets,draw);
         if(kind==="input"){
@@ -327,14 +329,20 @@ class GlobalPanel extends HTMLElement {
         if(["assign","action","event","input"].includes(kind)&&!members.length&&m.axis!=="effect")return fail(t("Selecciona al menos una luz.","Select at least one light."));
         if(["input","event"].includes(kind)&&!m.entity)return fail(t("Elige la entidad de entrada.","Choose the input entity."));
         if(["action","event","profile"].includes(kind)&&![0,100].includes(m.level)&&members.some(k=>this.h.states[k]?.attributes.supported_color_modes?.join()==="onoff"))return fail(t("Usa 0 o 100 % con luces binarias.","Use 0 or 100% for binary lights."));
-        const summary=[name],steps=[];
+        const summary=[name],steps=[];let reviewMembers=members;
         if(["profile","assign"].includes(kind)&&members.length)summary.push(t("Se activará el horario de las luces seleccionadas.","Scheduling will be enabled for selected lights."));
         if(kind==="schedule")summary.push(m.enabled?t("Habilitada","Enabled"):t("Deshabilitada","Disabled"));
         if(kind==="event")summary.push(m.release?t("Cancelar al salir","Cancel on exit"):t("Mantener al salir","Keep on exit"));
         if(["action","event","profile"].includes(kind))summary.push(t("Transición","Transition")+" "+m.transition+" s");
         if(["zones","groups"].includes(kind)){
           if(Object.values(cfg[kind]||{}).some(x=>x.name.trim().toLowerCase()===name.toLowerCase()))return fail(t("Ese nombre ya existe.","Name already used."));
-          steps.push(()=>{(cfg[kind]??={})[id]={name,members:[...members],...(kind==="zones"&&m.parent?{parent:m.parent}:{})};this.openSet=id});
+          if(kind==="groups"&&m.zones.length){
+            summary.push(t("Zonas vinculadas","Linked zones")+": "+m.zones.map(z=>this.zonePath(cfg,z)).join(", "));
+            const linked=new Set([...members,...m.zones.flatMap(z=>this.collectionMembers(cfg,"zones",z))]);
+            summary.push(linked.size+t(" luces únicas"," unique lights"));reviewMembers=[...linked];
+          }
+          if(kind==="zones"&&m.parent)summary.push(this.zonePath(cfg,m.parent));
+          steps.push(()=>{(cfg[kind]??={})[id]={name,members:[...members],...(kind==="zones"&&m.parent?{parent:m.parent}:{}),...(kind==="groups"&&m.zones.length?{zones:[...m.zones]}:{})};this.openSet=id});
         }else if(kind==="schedule"){
           if(!p.rules.length||!days.length||m.enabled&&p.variants?.some(v=>v.enabled&&(!v.mode||v.mode==="weekly")&&v.days.some(day=>days.includes(day))))return fail(t("Elige días libres y un perfil con escenas.","Choose unused days and a profile with scenes."));
           summary.push(p.name,...days.map(i=>weekdays[i]),...p.rules.map(r=>r.name));
@@ -374,7 +382,7 @@ class GlobalPanel extends HTMLElement {
         body.replaceChildren();
         this.node(body,"h3",t("Revisar borrador","Review draft"));
         for(const value of summary.filter(Boolean))this.node(body,"div",value);
-        for(const k of members)this.node(body,"div",friendly(k)+" · "+(cfg.lights[k]?.live?t("Autorizada","Authorized"):t("Observación","Observation")));
+        for(const k of reviewMembers)this.node(body,"div",friendly(k)+" · "+(cfg.lights[k]?.live?t("Autorizada","Authorized"):t("Observación","Observation")));
         this.node(body,"p",t("Los cambios solo se aplicarán al guardar.","Changes only take effect when saved."));
         this.button(body,t("Atrás","Back"),draw);
         this.button(body,t("Añadir al borrador","Add to draft"),()=>{
@@ -615,6 +623,11 @@ class GlobalPanel extends HTMLElement {
   }
   collectionMembers(cfg,axis,id) {
     const items=cfg[axis]||{}, pending=[id], visited=new Set(), members=new Set();
+    if(axis==="groups"&&Object.hasOwn(items,id)){
+      for(const k of items[id].members||[])members.add(k);
+      for(const zone of items[id].zones||[])for(const k of this.collectionMembers(cfg,"zones",zone))members.add(k);
+      return [...members];
+    }
     while(pending.length){
       const current=pending.pop();
       if(!items[current]||visited.has(current))continue;
@@ -631,9 +644,18 @@ class GlobalPanel extends HTMLElement {
     }
     return labels.join(" / ");
   }
+  sortedCollections(items){
+    return Object.entries(items||{}).sort((a,b)=>
+      String(a[1].name).localeCompare(String(b[1].name),this.h?.language||"en",{sensitivity:"base",numeric:true})||a[0].localeCompare(b[0]));
+  }
+  zoneOptions(cfg){
+    // Full paths remain unambiguous in selectors and are sorted independently of insertion order.
+    return Object.fromEntries(Object.keys(cfg.zones||{}).sort((a,b)=>
+      this.zonePath(cfg,a).localeCompare(this.zonePath(cfg,b),this.h?.language||"en",{sensitivity:"base",numeric:true})).map(id=>[id,this.zonePath(cfg,id)]));
+  }
   zoneParents(cfg,id){
     const result={}, zones=cfg.zones||{};
-    for(const k of Object.keys(zones)){
+    for(const k of Object.keys(this.zoneOptions(cfg))){
       let current=k;const seen=new Set();
       while(current&&zones[current]&&!seen.has(current)&&current!==id){
         seen.add(current);current=zones[current].parent;
@@ -1707,7 +1729,7 @@ class GlobalPanel extends HTMLElement {
         (k) =>
           (!f.light || k === f.light) &&
           (!f.profile || cfg.lights[k].profile === f.profile) &&
-          (!f.group || cfg.groups[f.group].members.includes(k)),
+          (!f.group || this.collectionMembers(cfg,"groups",f.group).includes(k)),
       );
       const warnings = new Set();
       const inspect = (r) => {
@@ -2621,7 +2643,7 @@ td:first-child{position:sticky;left:0;background:var(--glm-card);z-index:1;max-w
 .effect>summary strong{flex:1;min-width:110px}
 .effect>summary .muted{font-weight:400}
 .grid>[hidden]{display:none!important}.collections{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
-.collection-list label{display:flex;justify-content:space-between;border-top:1px solid var(--glm-line);overflow-wrap:anywhere}
+.zone-content{padding:0 10px 8px;min-width:0}.zone-children{border-inline-start:2px solid var(--glm-line);padding-inline-start:8px;margin-inline-start:4px}.zone-children>.zone-node{margin:4px 0;border-radius:10px}.zone-node>summary{padding:10px;gap:6px;min-width:0}.zone-node>summary strong{min-width:0;overflow-wrap:anywhere}.zone-settings{padding:0 10px 8px}.zone-settings>summary{color:var(--glm-ink);font-weight:500}.linked-zones{min-width:0;border:1px solid var(--glm-line);border-radius:8px;padding:8px}.collection-list label{display:flex;justify-content:space-between;border-top:1px solid var(--glm-line);overflow-wrap:anywhere}
 .scope{padding:10px 14px;background:var(--glm-soft);border-radius:12px;margin:12px 0}
 .scope small{overflow-wrap:anywhere}
 .scope button[aria-pressed=true]{background:var(--glm-primary);color:var(--glm-on-primary)}
@@ -3232,7 +3254,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       const scope = this.node(parent, "div", null, "scope");
       const buttons = [];
       for (const [a, label] of Object.entries(axes)) {
-        const items = Object.entries(cfg[a] || {});
+        const items = a==="zones"?Object.keys(this.zoneOptions(cfg)).map(id=>[id,cfg[a][id]]):this.sortedCollections(cfg[a]);
         if (!items.length) continue;
         const row = this.node(scope, "div", null, "week");
         this.node(row, "strong", label);
@@ -3276,122 +3298,141 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         ),
       );
       let updateBulk;
+      const refreshers=[];
+      const updateAll=()=>{for(const refresh of refreshers)refresh();updateBulk?.();this.updateDraft()};
       const columns = this.node(main, "div", null, "collections");
+      const requested=this.openSet;
+      this.openSet=null;
+      // Preserve expansion during redraws, separately for each GLM installation.
+      this.collectionOpen??=new Set();
+      const stateKey=(axis,id)=>[this.data.entry,axis,id].join("/");
+      const reveal=new Set();
+      if(requested){
+        const zones=cfg.zones||{};
+        let id=requested;
+        while(id&&zones[id]&&!reveal.has(id)){reveal.add(id);id=zones[id].parent}
+      }
       for (const [a, label] of Object.entries(axes)) {
         const section = this.card(columns, label);
         const items = (cfg[a] ??= {});
         const noun = a === "zones" ? t("Zona", "Zone") : t("Grupo", "Group");
-        this.node(
-          section,
-          "small",
-          a === "zones"
-            ? t(
-                "Ubicación física, como Piscina o Terraza.",
-                "Physical location, such as Pool or Terrace.",
-              )
-            : t(
-                "Función común, como iluminación de toda la noche.",
-                "Shared purpose, such as all-night lighting.",
-              ),
-        );
-        this.button(
-          section,
-          a === "zones"
-            ? t("+ Nueva zona", "+ New zone")
-            : t("+ Nuevo grupo", "+ New group"),
-          () => {
-            let n = 1;
-            while (Object.values(items).some((x) => x.name === noun + " " + n))
-              n++;
-            const id = this.uid();
-            items[id] = { name: noun + " " + n, members: [] };
-            this.openSet = id;
-            this.redraw();
-            const field = this.root.querySelector(
-              ".collection-list[open] input",
-            );
-            field?.focus();
-            field?.select();
-          },
-          "active",
-        );
-        for (const [id, item] of Object.entries(items).reverse()) {
-          const card = this.node(
-            section,
-            "details",
-            null,
-            "effect collection-list",
-          );
-          card.open = id === this.openSet;
-          const head = this.node(card, "summary");
-          const title = this.node(head, "strong", item.name);
-          const count = this.node(head, "span", null, "badge");
-          const editor = this.node(card, "div", null, "editor");
-          const refresh = () => {
-            updateBulk?.();
-            title.textContent = a==="zones"?this.zonePath(cfg,id):item.name;
-            const effective=this.collectionMembers(cfg,a,id);
-            count.textContent =
-              effective.length === 1
-                ? t("1 luz", "1 light")
-                : effective.length + t(" luces", " lights");
+        this.node(section,"small",a==="zones"?
+          t("Despliega una zona para navegar por sus subzonas.","Expand a zone to navigate its subzones."):
+          t("Combina zonas completas y luces individuales; las luces compartidas se cuentan una vez.","Combine whole zones and individual lights; shared lights count once."));
+        const add=(parent="")=>{
+          let n=1;
+          while(Object.values(items).some(x=>x.name===noun+" "+n))n++;
+          const id=this.uid();
+          items[id]={name:noun+" "+n,members:[],...(parent?{parent}:{})};
+          this.openSet=id;
+          this.redraw();
+          const field=[...this.root.querySelectorAll(".collection-list")].find(el=>el.dataset.collectionId===id)
+            ?.querySelector('input[data-field="name"]');
+          field?.focus();field?.select();
+        };
+        this.button(section,a==="zones"?t("+ Nueva zona","+ New zone"):t("+ Nuevo grupo","+ New group"),()=>add(),"active");
+        const tree=this.node(section,"div",null,a==="zones"?"zone-tree":"group-tree");
+        const sorted=this.sortedCollections(items);
+        const byParent=new Map();
+        for(const [id,item] of sorted){
+          const parent=a==="zones"&&item.parent&&Object.hasOwn(items,item.parent)?item.parent:"";
+          if(!byParent.has(parent))byParent.set(parent,[]);
+          byParent.get(parent).push([id,item]);
+        }
+        const visited=new Set();
+        const render=(parent,id,item)=>{
+          if(visited.has(id))return;visited.add(id);
+          const card=this.node(parent,"details",null,"effect collection-list"+(a==="zones"?" zone-node":""));
+          card.dataset.collectionId=id;
+          card.dataset.collectionAxis=a;
+          const state=stateKey(a,id);
+          card.open=requested===id||a==="zones"&&reveal.has(id)||this.collectionOpen.has(state);
+          if(card.open)this.collectionOpen.add(state);
+          card.ontoggle=()=>{
+            if(!card.isConnected)return;
+            if(card.open)this.collectionOpen.add(state);else this.collectionOpen.delete(state);
           };
-          refresh();
-          this.field(editor, item, "name", t("Nombre", "Name"), null, refresh);
+          const head=this.node(card,"summary");
+          const title=this.node(head,"strong",item.name);
+          const count=this.node(head,"span",null,"badge");
+          const children=byParent.get(id)||[];
+          const refresh=()=>{
+            title.textContent=item.name;
+            const size=this.collectionMembers(cfg,a,id).length;
+            count.textContent=size===1?t("1 luz","1 light"):size+t(" luces"," lights");
+          };
+          refreshers.push(refresh);refresh();
+          // A branch opens to its children first; configuration stays in an explicit fold.
+          if(a==="zones"){
+            const content=this.node(card,"div",null,"zone-content");
+            if(children.length){
+              const childList=this.node(content,"div",null,"zone-children");
+              for(const [childId,child] of children)render(childList,childId,child);
+            }
+            this.button(content,t("+ Nueva subzona","+ New subzone"),()=>add(id));
+          }
+          const fold=a==="zones"&&children.length?this.node(card,"details",null,"zone-settings"):card;
+          if(fold!==card){
+            this.node(fold,"summary",t("Configurar zona","Configure zone"));
+            fold.open=requested===id;
+          }
+          const editor=this.node(fold,"div",null,"editor");
+          this.field(editor,item,"name",t("Nombre","Name"),null,updateAll);
           if(a==="zones"){
             this.field(editor,item,"parent",t("Zona superior","Parent zone"),{"":t("Sin zona superior","No parent"),...this.zoneParents(cfg,id)},()=>{this.openSet=id;this.redraw()}).value=item.parent||"";
             this.node(editor,"small",t("Luces directas (las de las subzonas se incluyen automáticamente).","Direct lights (subzone lights are included automatically)."));
+          }else if(Object.keys(cfg.zones||{}).length){
+            const linked=this.node(editor,"fieldset",null,"linked-zones");
+            this.node(linked,"legend",t("Zonas completas","Whole zones"));
+            for(const [zone,path] of Object.entries(this.zoneOptions(cfg))){
+              const check=this.field(linked,{on:(item.zones||[]).includes(zone)},"on",path,null,on=>{
+                item.zones=on?[...(item.zones||[]),zone]:(item.zones||[]).filter(z=>z!==zone);
+                updateAll();
+              });
+              check.dataset.zoneRef=zone;
+            }
+            this.node(editor,"small",t("Luces individuales adicionales","Additional individual lights"));
           }
-          for (const k of lights)
-            this.field(
-              editor,
-              { on: item.members.includes(k) },
-              "on",
-              friendly(k),
-              null,
-              (on) => {
-                item.members = on
-                  ? [...item.members, k]
-                  : item.members.filter((x) => x !== k);
-                refresh();
-              },
-            );
-          const used = Object.values(cfg.effects).filter((e) =>
-            e.scope?.[a].includes(id) || e.application?.[a].includes(id),
-          );
-          const children=a==="zones"&&Object.values(items).some(z=>z.parent===id);
-          const bound=(cfg.inputs||[]).some(b=>b.axis===a.slice(0,-1)&&b.target===id);
-          if(children||bound)this.node(editor,"small",t("Antes de eliminar, mueve las subzonas y desvincula las entradas.","Move subzones and unlink inputs before deleting."));
-          else if (used.length)
-            this.node(
-              editor,
-              "small",
-              t(
-                "Antes de eliminar, desvincula estas acciones: ",
-                "Unlink these actions before deleting: ",
-              ) + used.map((e) => e.name).join(", "),
-            );
-          else
-            this.button(
-              editor,
-              t("Eliminar", "Delete"),
-              () => {
-                if (
-                  confirm(
-                    t(
-                      "¿Eliminar sin borrar las luces? ",
-                      "Delete without removing lights? ",
-                    ) + item.name,
-                  )
-                ) {
-                  delete items[id];
-                  this.lightFilter = null;
-                  this.redraw();
-                }
-              },
-              "danger",
-            );
-        }
+          for(const k of lights){
+            const check=this.field(editor,{on:item.members.includes(k)},"on",friendly(k),null,on=>{
+              item.members=on?[...item.members,k]:item.members.filter(x=>x!==k);updateAll();
+            });
+            check.dataset.lightMember=k;
+          }
+          const blockers=()=>{
+            const messages=[];
+            const used=Object.values(cfg.effects).filter(e=>e.scope?.[a].includes(id)||e.application?.[a].includes(id));
+            if(a==="zones"&&Object.values(items).some(z=>z.parent===id))
+              messages.push(t("Mueve las subzonas antes de eliminar.","Move subzones before deleting."));
+            if((cfg.inputs||[]).some(b=>b.axis===a.slice(0,-1)&&b.target===id))
+              messages.push(t("Desvincula las entradas antes de eliminar.","Unlink inputs before deleting."));
+            const linkedGroups=a==="zones"?Object.values(cfg.groups||{}).filter(g=>(g.zones||[]).includes(id)):[];
+            if(linkedGroups.length)
+              messages.push(t("Antes de eliminar, desvincula estos grupos: ","Unlink these groups before deleting: ")+linkedGroups.map(g=>g.name).join(", "));
+            if(used.length)
+              messages.push(t("Antes de eliminar, desvincula estas acciones: ","Unlink these actions before deleting: ")+used.map(e=>e.name).join(", "));
+            return messages;
+          };
+          const warning=this.node(editor,"small");
+          const remove=this.button(editor,t("Eliminar","Delete"),()=>{
+            const blocked=blockers();
+            if(blocked.length){this.notice(blocked.join(" "));return}
+            if(confirm(t("¿Eliminar sin borrar las luces? ","Delete without removing lights? ")+item.name)){
+              delete items[id];this.collectionOpen.delete(state);this.lightFilter=null;this.redraw();
+            }
+          },"danger");
+          const refreshDelete=()=>{
+            const blocked=blockers();
+            warning.textContent=blocked.join(" ");
+            warning.hidden=!blocked.length;remove.disabled=Boolean(blocked.length);
+          };
+          refreshers.push(refreshDelete);refreshDelete();
+        };
+        if(a==="zones"){
+          for(const [id,item] of byParent.get("")||[])render(tree,id,item);
+          // Keep invalid imported drafts inspectable; the backend rejects invalid parents/cycles.
+          for(const [id,item] of sorted)if(!visited.has(id))render(tree,id,item);
+        }else for(const [id,item] of sorted)render(tree,id,item);
       }
       if (hasSets) {
         const bulk = this.card(
