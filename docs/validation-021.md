@@ -1,6 +1,9 @@
-# GLM 0.21.0-beta.6 · Development validation / Validación de desarrollo
+# GLM 0.21.0-beta.7 · Development validation / Validación de desarrollo
 
 ## English
+
+**Beta 7** — In Diagnostics at Basic view, select a light under Why is my light in this state? Compare actual and target (including zero and unknown), source, delivery status and next steps. In Observation, check a light without individual permission and one with an external guard blocked or unavailable. Verify simultaneous reasons are visible, selecting another light is read-only, and links open the corresponding editors. With pending night-only targets, verify the explanation without enabling control. With unsaved settings, save or discard before inspecting a consistent snapshot. Field validation of the beta 6 dusk crossing remains pending.
+
 
 **Beta 6** — Create an ambient action in a test installation with mixed targets. Under Application conditions select Only at night for a group using the configured solar threshold. Start it in daylight: the session remains active; only selected targets wait. Observe dusk, dawn, cancellation, expiry, and restart without issuing commands in Observation. Verify a lower-priority action remains eligible while the condition is false. In Lights → Discover and adopt, ignore and restore a spare light, select the pending light, assign an optional zone and classification, review and add to draft. Verify no real permission is granted; discard the draft. Re-test replacement and revision recovery. If Marketplace reports a reverse domain change, use Install another version and select beta 6 explicitly; do not uninstall Global.
 
@@ -17,6 +20,9 @@
 6. Add GLM cards from the dashboard picker. Compare recent decisions and interventions against the panel. Check mobile, keyboard, light/dark themes and an empty selection. Help & support previews a local count-only report with versions. Review it before sharing publicly.
 
 ## Español
+
+**Beta 7** — En Diagnóstico, vista Básica, selecciona una luz en ¿Por qué está así mi luz? Contrasta real y objetivo (incluidos cero y desconocido), origen, entrega y próximos pasos. En Observación, comprueba una luz sin permiso individual y otra con autoridad externa bloqueada o no disponible. Verifica los bloqueos simultáneos, que seleccionar otra luz no cambia la configuración y que los enlaces abren los editores correspondientes. Con destinos nocturnos pendientes, verifica la explicación sin habilitar Control. Si hay cambios sin guardar, guarda o descarta para consultar datos coherentes. Sigue pendiente la prueba real de anochecer de beta 6.
+
 
 **Beta 6** — Crea una acción ambiental de prueba con destinos mixtos. En Condiciones de aplicación selecciona Solo de noche para un grupo y el umbral solar configurado. Actívala de día: permanece activa y solo esperan los destinos seleccionados. Observa anochecer, amanecer, cancelación, caducidad y reinicio sin enviar órdenes en Observación. Comprueba que otra acción de prioridad inferior puede actuar mientras la condición sea falsa. En Luces → Descubrir y adoptar, ignora y recupera una luz de prueba, selecciona la pendiente, asigna zona y clasificación opcionales, revisa y añade al borrador. Comprueba que no se concede permiso real y descarta. Repite sustitución y recuperación de revisiones. Si Marketplace indica un cambio de dominio inverso, usa Instalar otra versión y selecciona beta 6 explícitamente; no desinstales Global.
 

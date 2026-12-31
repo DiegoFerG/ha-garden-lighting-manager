@@ -2,6 +2,10 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## 0.21.0-beta.7
+
+Guided per-light diagnostics in Basic view (#52): actual/target, source, simultaneous readiness blockers, pending night conditions, delivery confirmation and read-only troubleshooting links. Field dusk crossing from beta 6 remains pending.
+
 ## 0.21.0-beta.6
 
 Continuous night-only target conditions for active actions (#92), configurable solar threshold, all/individual/zone/group selection, pending state in panel and cards. Discover, ignore, restore and adopt HA lights into a draft without grants (#50); preserve condition references on replacement/removal and revision recovery (#48, #49).

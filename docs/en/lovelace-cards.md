@@ -97,11 +97,11 @@ The summary includes a mode label, scene and action icons and a countdown to the
 Updates within the same Global installation retain card configuration. A reinstall from Garden creates a new entry ID: select the new installation in each card and update external automation references. See the [Garden migration guide](migration-global.md).
 
 1. Back up Home Assistant and the dashboard configuration.
-2. In HACS or Marketplace, install `v0.21.0-beta.6`. Restart Home Assistant.
+2. In HACS or Marketplace, install `v0.21.0-beta.7`. Restart Home Assistant.
 3. In **Settings → Dashboards → Resources**, edit the existing JavaScript module. The six cards (including quick actions) share one URL.
 
    ```text
-   /global_lighting_manager/glm-actions.js?v=0.21.0-beta.6
+   /global_lighting_manager/glm-actions.js?v=0.21.0-beta.7
    ```
 
 4. Reload the browser and reopen the mobile app. Check that the Lights editor offers List, Grid, Compact and Ultra compact. The URL parameter refreshes the cache. Verify the installed version in the update manager.

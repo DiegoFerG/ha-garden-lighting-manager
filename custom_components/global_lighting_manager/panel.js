@@ -4021,6 +4021,81 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       this.button(main,t("Historial de decisiones","Decision history"),()=>this.openJournal());
       this.button(main,t("Por qué se eligió esta programación","Explain schedule"),()=>this.planning("why"));
       if(this.h.user?.is_admin) this.button(main,t("Descargar diagnóstico anonimizado","Download anonymized diagnostics"),()=>this.planning("support"));
+      const guide = this.card(main,t("¿Por qué está así mi luz?","Why is my light in this state?"));
+      guide.classList.add("guided-diagnostics");
+      this.node(guide,"small",t("Consulta la última decisión del motor. Esta guía no envía órdenes ni cambia la configuración.","Inspect the engine's last decision. This guide sends no commands and changes no settings."));
+      if (this.dirty) {
+        this.node(guide,"p",t("Guarda o descarta el borrador para consultar un diagnóstico coherente.","Save or discard the draft to inspect a consistent diagnosis."),"warn");
+      } else if (!lights.length) {
+        this.node(guide,"p",t("No hay luces configuradas.","No configured lights."));
+        this.button(guide,t("Abrir Luces","Open Lights"),()=>go("lights"));
+      } else {
+        const selection={light:lights.includes(this.diagnosticLight)?this.diagnosticLight:lights[0]};
+        const renderGuide=()=>{
+          this.diagnosticLight=selection.light;
+          output.replaceChildren();
+          const k=selection.light,l=cfg.lights[k],r=data.status?.[k];
+          if (!r || r.level===undefined) {
+            this.node(output,"p",t("Aún no hay una decisión del motor para esta luz.","The engine has not reported a decision for this light yet."));
+            return;
+          }
+          const level=v=>v==null?t("Desconocido","Unknown"):this.levelLabel([k],v);
+          this.node(output,"strong",t("Real: ","Actual: ")+level(r.actual)+" · "+t("Objetivo: ","Target: ")+level(r.level));
+          const source=cfg.effects[r.source]?.name || (r.source==="profile"?cfg.profiles[l.profile]?.name:translate(r.source));
+          this.node(output,"p",t("Origen del objetivo: ","Target source: ")+([source,r.scene].filter(Boolean).join(" · ")||"—"));
+          if(r.delivery) {
+            const d=r.delivery;
+            const stamp=v=>v?new Date(v*1000).toLocaleString(this.h.language):"—";
+            this.node(output,"small",[t("Entrega: ","Delivery: ")+translate(d.phase),
+              t("Intentos: ","Attempts: ")+(d.attempts??0),
+              t("Última confirmación: ","Last confirmation: ")+stamp(d.confirmed)].join(" · "));
+          }
+          const findings=new Map();
+          const add=(key,es,en,tipEs,tipEn)=>findings.set(key,[t(es,en),t(tipEs,tipEn)]);
+          const reasons=new Set([...(r.checks?.reasons||[]),r.gate]);
+          if ((data.mode||"observe")==="observe") add("observe","Modo Observación","Observation mode","GLM calcula objetivos sin controlar la luz.","GLM calculates targets without controlling the light.");
+          if (r.gate==="inhibited") add("inhibited","Control inhibido","Control inhibited","Revisa el modo maestro; inhibir no apaga la luz.","Review master mode; inhibiting does not turn the light off.");
+          if (!l.live) add("permission","Sin permiso individual","No individual permission","Revisa los permisos en Luces antes de autorizar control real.","Review permissions in Lights before authorizing live control.");
+          if (reasons.has("blocked")) add("blocked","Autoridad externa bloqueada","External authority blocked",
+            (l.guard?l.guard+" · Actual: "+(r.authority??"—")+" · Requerido: "+l.required+". ":"")+ "Recupera la autoridad desde el controlador externo; conserva la protección.",
+            (l.guard?l.guard+" · "+(r.authority??"—")+" ≠ "+l.required+". ":"")+"Coordinate handover from the external controller; keep the guard.");
+          if (reasons.has("unavailable")) add("unavailable","Dispositivo no disponible","Device unavailable","Comprueba su conexión y estado en Home Assistant.","Check its connection and state in Home Assistant.");
+          if (reasons.has("no_scene")||reasons.has("no_target")) add("target","Sin escena vigente o consigna","No current scene or target","Revisa el perfil, horario y estado manual.","Review profile, schedule and manual state.");
+          if (reasons.has("not_dimmable")) add("binary","Intensidad incompatible","Incompatible brightness","Revisa si la luz solo admite encendido y apagado.","Check whether the light only supports on/off.");
+          if (reasons.has("duplicate_owner")) add("owner","Otra instalación tiene permiso","Another installation has permission","Revisa las autorizaciones y coordina la cesión.","Review authorizations and coordinate handover.");
+          if (reasons.has("missing_bridge")||reasons.has("local_sync")) add("bridge","Adaptador o sincronización local","Bridge or local synchronization","Comprueba el servicio y contacto local sin eliminar salvaguardas.","Check the service and local contact without removing safeguards.");
+          const phase=r.delivery?.phase||r.phase;
+          if (phase==="failed"||reasons.has("error")) add("delivery","Orden sin confirmar o error de entrega","Unconfirmed command or delivery error","Comprueba conexión y registro de HA; una automatización externa también podría intervenir, pero no está demostrado.","Check connection and HA log; an external automation may also be involved but is not proven.");
+          else if (["pending","transition","retrying","recalculating"].includes(phase)) add("delivery","Entrega en curso","Delivery in progress","Espera a que termine la transición o comprobación.","Wait for the transition or confirmation check.");
+          for (const reason of reasons) if (reason && !["observe","inhibited","ready","disabled","blocked","unavailable","no_scene","no_target","not_dimmable","duplicate_owner","missing_bridge","local_sync","error"].includes(reason))
+            add("other:"+reason,translate(reason),reason,"Consulta los detalles técnicos de la luz.","Inspect the light's technical details.");
+          for (const a of r.candidates||[]) if (["waiting_night","condition_unknown"].includes(a.reason)) {
+            const name=cfg.effects[a.id]?.name||a.id;
+            add("action:"+a.id,name+" · "+(a.reason==="waiting_night"?"Esperando a que anochezca":"Condición solar desconocida"),
+              name+" · "+(a.reason==="waiting_night"?"Waiting until dark":"Solar condition unknown"),
+              "La acción permanece activa, pero su objetivo no es elegible para esta luz.","The action remains active, but its target is not eligible for this light.");
+          }
+          if (!findings.size) {
+            this.node(output,"p",r.level!=null&&r.actual===r.level?t("La luz coincide con el objetivo vigente.","The light matches its current target."):
+              t("No hay una causa confirmada en la última decisión; consulta los detalles técnicos.","No confirmed cause in the last decision; inspect technical details."));
+          }
+          for (const [label,tip] of findings.values()) {
+            const item=this.node(output,"div");
+            this.node(item,"strong",label);
+            this.node(item,"p",tip);
+          }
+          const links=this.node(output,"div",null,"row");
+          this.button(links,t("Revisar esta luz","Review this light"),()=>{this.revealLight=k;go("lights")});
+          if(l.profile) this.button(links,t("Revisar programación","Review schedule"),()=>go("profiles"));
+          if((r.candidates||[]).length||cfg.effects[r.source]) this.button(links,t("Revisar acciones","Review actions"),()=>go("effects"));
+        };
+        const picker=this.node(this.node(guide,"label",t("Seleccionar luz","Select light")),"select");
+        for (const k of lights) picker.add(new Option(friendly(k),k));
+        picker.value=selection.light;
+        picker.onchange=()=>{selection.light=picker.value;renderGuide()};
+        const output=this.node(guide,"div",null,"guided-diagnostic-result");
+        renderGuide();
+      }
       if (cfg.inputs?.length) {
         const panel = this.card(main,t("Últimas órdenes de entrada","Last input commands"));
         const outcomes={inactive:t("Modo sin control","Not in control"),started:t("Acción activada","Action started"),

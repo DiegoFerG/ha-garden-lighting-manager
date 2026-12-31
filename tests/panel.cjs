@@ -706,6 +706,42 @@ async function test() {
   };
   monitor.draw();
   assert.match(monitor.root.textContent, /Intentos · 4/);
+  const guide=()=>monitor.root.querySelector(".guided-diagnostics");
+  const previousDiagnosticStatus=structuredClone(sample.status["light.demo"]),previousDiagnosticLevel=monitor.uiLevel;
+  monitor.savedConfig=JSON.stringify(sample.cfg);
+  monitor.uiLevel="basic";
+  sample.status["light.demo"].checks.reasons=["blocked","unavailable"];
+  sample.status["light.demo"].actual=null;
+  sample.status["light.demo"].candidates=[{id:"arrival",reason:"waiting_night"}];
+  monitor.draw();
+  assert.match(guide().textContent,/Autoridad externa bloqueada/);
+  assert.match(guide().textContent,/Dispositivo no disponible/);
+  assert.match(guide().textContent,/Orden sin confirmar/);
+  assert.match(guide().textContent,/Esperando a que anochezca/);
+  assert.match(guide().textContent,/Real: Desconocido/);
+  assert.equal(calls.length,2);
+  sample.cfg.lights["light.other"]={...sample.cfg.lights["light.demo"],live:false,guard:""};
+  sample.status["light.other"]={actual:0,level:0,gate:"observe",source:"profile"};
+  monitor.savedConfig=JSON.stringify(sample.cfg);monitor.draw();
+  const select=guide().querySelector("select");
+  select.value="light.other";select.onchange();
+  assert.match(guide().textContent,/Sin permiso individual/);
+  assert.doesNotMatch(guide().textContent,/Autoridad externa bloqueada/);
+  assert.match(guide().textContent,/Real: 0 %/);
+  assert.equal(monitor.savedConfig,JSON.stringify(sample.cfg));
+  assert.equal(calls.length,2);
+  monitor.draw();
+  assert.equal(guide().querySelector("select").value,"light.other");
+  delete sample.cfg.lights["light.other"];delete sample.status["light.other"];
+  monitor.savedConfig=JSON.stringify(sample.cfg);
+  monitor.h.language="en";monitor.draw();
+  assert.match(guide().textContent,/External authority blocked/);
+  assert.match(guide().textContent,/Waiting until dark/);
+  monitor.h.language="es";
+  monitor.uiLevel=previousDiagnosticLevel;
+  sample.status["light.demo"]=previousDiagnosticStatus;
+  monitor.draw();
+
   [...monitor.root.querySelectorAll("button")]
     .find((b) => b.textContent === "Reintentar objetivo vigente")
     .click();
