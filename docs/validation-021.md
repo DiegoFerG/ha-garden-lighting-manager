@@ -1,6 +1,8 @@
-# GLM 0.21.0-beta.9 · Development validation / Validación de desarrollo
+# GLM 0.21.0-beta.11 · Development validation / Validación de desarrollo
 
 ## English
+
+**Beta 11 (#103)** — In direct add, guided setup and discovery, confirm Suggested lighting includes ordinary lamps and named lighting relays, but hides printer lights, vehicle functions, unknown relays and diagnostic switches. Select All relays and switches or All compatible entities deliberately: those devices become selectable, but no internal GLM control switch is offered. Return to Suggested lighting and confirm a previously hidden candidate is deselected. Verify Ignore/Restore, zone/manufacturer search, existing managed lights and maintenance replacement/copy. Adding an explicitly selected switch creates an unauthorized draft only. Check both languages and mobile/desktop. Recommendations are heuristic (names, labels, integration and area); uncertain candidates remain accessible through the other scopes.
 
 **Beta 9** — Start in Observation after exporting a backup. Check that the existing House/Garden hierarchy is retained, branches expand independently and siblings are alphabetic. Create a subzone, move it and verify the parent count. Create a functional group with two overlapping zones and an additional individual light. Confirm unique membership; adding/removing a zone light changes the group without editing it. Check deletion protection, overlap of two action scopes, profile assignment, cards and expiring actions; existing grants and LOGO authority remain unchanged. Do not downgrade without restoring a matching export.
 
@@ -24,6 +26,8 @@
 6. Add GLM cards from the dashboard picker. Compare recent decisions and interventions against the panel. Check mobile, keyboard, light/dark themes and an empty selection. Help & support previews a local count-only report with versions. Review it before sharing publicly.
 
 ## Español
+
+**Beta 11 (#103)** — En el alta directa, guiada y descubrimiento, comprueba que Iluminación sugerida incluye lámparas y relés de iluminación, pero oculta luces de impresora, funciones del vehículo, relés ambiguos e interruptores de diagnóstico. Selecciona voluntariamente Todos los relés e interruptores o Todas las entidades compatibles: aparecen esos dispositivos sin ofrecer interruptores de control internos de GLM. Vuelve a Iluminación sugerida y verifica que se deselecciona un candidato oculto. Prueba Ignorar/Recuperar, búsqueda por zona/fabricante, luces gestionadas y sustitución/duplicación. Añadir un switch elegido expresamente solo crea un borrador sin autorizar. Comprueba los dos idiomas y móvil/escritorio. Las sugerencias son heurísticas (nombres, etiquetas, integración y área); los casos dudosos siguen disponibles en los demás filtros.
 
 **Beta 9** — Empieza en Observación tras exportar una copia. Comprueba que se conserva Casa/Jardín, que las ramas se despliegan independientemente y que las hermanas están ordenadas alfabéticamente. Crea y mueve una subzona. Crea un grupo funcional con dos zonas solapadas y una luz individual adicional. Comprueba miembros únicos; al añadir o quitar una luz de zona cambia el grupo sin editarlo. Comprueba protección de borrado, solapamiento de acciones, perfiles, tarjetas y expiración; permisos y autoridad LOGO no cambian. Para retroceder restaura una copia de la versión correspondiente.
 

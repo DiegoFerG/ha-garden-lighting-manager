@@ -2,6 +2,14 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## 0.21.0-beta.11
+
+Shared candidate filters in direct/guided onboarding, discovery and maintenance (#103). Suggested lighting hides unrelated or ambiguous devices by default; explicitly show all light entities, device switches or compatible entities. Ignore/restore and existing adoption/authorization remain independent. Internal GLM switches are excluded to avoid feedback loops.
+
+## 0.21.0-beta.10
+
+Physical gesture detection, opt-in binary switches, toggle on / Auto and solar gesture conditions (#99, #100, #101).
+
 ## 0.21.0-beta.9
 
 Expandable alphabetical zone tree, contextual subzone creation, parent editing and retained expansion in the current panel session. Groups can include complete zones (and descendants) plus individual lights; all targets are resolved dynamically and deduplicated. Linked zones cannot be deleted while referenced. Existing flat/individual memberships and permissions are unchanged. Export before updating; restore a matching older export when downgrading. (#96)

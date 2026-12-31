@@ -803,6 +803,57 @@ async function test() {
     setup.request = (cmd, revision, cfg) => { if (cmd === "save") saved = cfg; };
     setup.draw();
     const beforeWizard=structuredClone(setup.data.cfg);
+    // Candidate filters are opt-in presentation only, not control or configuration.
+    Object.assign(setup.h.states,{
+      "switch.projector":{attributes:{friendly_name:"Proyector P01"}},
+      "switch.car_hazard":{attributes:{friendly_name:"Luces de emergencia"}},
+      "switch.diagnostic":{attributes:{friendly_name:"LED de diagnóstico"}},
+      "switch.unknown":{attributes:{friendly_name:"Relé 2"}},
+      "light.printer":{attributes:{friendly_name:"Luz impresora"}},
+      "switch.glm_control":{attributes:{friendly_name:"GLM Control"}},
+      "switch.p01":{attributes:{friendly_name:"Jardín P01"}},
+    });
+    setup.h.entities={"switch.car_hazard":{platform:"toyota"},"switch.diagnostic":{entity_category:"diagnostic"},
+      "switch.glm_control":{platform:"global_lighting_manager"},"switch.p01":{platform:"shelly",device_id:"p01"}};
+    setup.h.devices={p01:{manufacturer:"Shelly",area_id:"garden"}};
+    setup.h.areas={garden:{name:"Jardín"}};
+    setup.draw();
+    const candidates=scope=>Object.keys(setup.candidateOptions(setup.data.cfg,scope));
+    assert(candidates("recommended").includes("switch.projector"));
+    assert(candidates("recommended").includes("switch.p01"));
+    for(const k of ["switch.car_hazard","switch.diagnostic","switch.unknown","light.printer"]) {
+      assert(!candidates("recommended").includes(k));
+      assert(candidates("all").includes(k));
+    }
+    assert(!candidates("all").includes("switch.glm_control"));
+    const picker=setup.root.querySelector(".add-light .candidate-picker");
+    const scopeField=picker.querySelector('[data-field=candidate-scope]'),candidateField=picker.querySelector('[data-field=v]');
+    const has=(select,id)=>[...select.options].some(o=>o.value===id);
+    assert(!has(candidateField,"switch.unknown"));
+    scopeField.value="switches";scopeField.oninput();
+    assert(has(candidateField,"switch.unknown"));
+    assert(has(candidateField,"switch.diagnostic"));
+    candidateField.value="switch.unknown";candidateField.oninput();
+    scopeField.value="recommended";scopeField.oninput();
+    assert.equal(candidateField.value,"");
+    const discovered=setup.root.querySelector(".discovery"),discoveryScope=discovered.querySelector('[data-field=scope]');
+    assert.doesNotMatch(discovered.textContent,/switch.car_hazard/);
+    discoveryScope.value="all";discoveryScope.oninput();
+    assert.match(discovered.textContent,/switch.car_hazard/);
+    assert.match(discovered.textContent,/light.printer/);
+    discoveryScope.value="recommended";discoveryScope.oninput();
+    assert.doesNotMatch(discovered.textContent,/switch.car_hazard/);
+    setup.setupLight(setup.data.cfg);
+    const filterWizard=setup.root.querySelector("dialog");
+    const wizardScope=filterWizard.querySelector('[data-field=candidate-scope]'),wizardChoice=filterWizard.querySelector('[data-field=id]');
+    assert(!has(wizardChoice,"switch.unknown"));
+    wizardScope.value="all";wizardScope.oninput();
+    assert(has(wizardChoice,"switch.unknown"));
+    assert.deepEqual(setup.data.cfg,beforeWizard);
+    filterWizard.remove();
+    for(const k of ["switch.projector","switch.car_hazard","switch.diagnostic","switch.unknown","light.printer","switch.glm_control","switch.p01"])delete setup.h.states[k];
+    delete setup.h.entities;delete setup.h.devices;delete setup.h.areas;
+    setup.draw();
     const discovery=()=>setup.root.querySelector(".discovery");
     const db=label=>[...discovery().querySelectorAll("button")].find(b=>b.textContent===label);
     db("Ignorar").click();
@@ -876,7 +927,7 @@ async function test() {
     assert(!draft.lights["light.demo"]);
     setup.data.cfg=beforeWizard;setup.redraw();
     const start = performance.now();
-    const choice = setup.root.querySelector(".add-light select");
+    const choice = setup.root.querySelector(".add-light [data-field=v]");
     assert.match(setup.root.querySelector("style").textContent,/select option:checked/);
     choice.value = "light.new";
     choice.oninput();

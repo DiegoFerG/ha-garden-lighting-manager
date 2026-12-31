@@ -2,6 +2,14 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## 0.21.0-beta.11
+
+Filtro común de candidatos en alta directa/guiada, descubrimiento y mantenimiento (#103). Iluminación sugerida oculta por defecto dispositivos no pertinentes o ambiguos; permite mostrar explícitamente todas las luces, interruptores/relés o entidades compatibles. Ignorar/recuperar, adopción y autorización permanecen independientes. Se excluyen los interruptores internos de GLM para evitar autorreferencias.
+
+## 0.21.0-beta.10
+
+Detección de gestos físicos, relés binarios de alta explícita, conmutación encendido/Auto y condiciones solares para gestos (#99, #100, #101).
+
 ## 0.21.0-beta.9
 
 Árbol de zonas desplegable y alfabético, alta contextual de subzonas, cambio de zona superior y conservación del despliegue durante la sesión del panel. Los grupos admiten zonas completas (y descendientes) además de luces individuales; los destinos se resuelven dinámicamente sin duplicados. No se pueden eliminar zonas vinculadas a grupos. Pertenencias anteriores y permisos intactos. Exporta antes de actualizar y restaura una copia anterior compatible al retroceder. (#96)
