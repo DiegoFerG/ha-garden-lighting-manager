@@ -115,6 +115,12 @@ class LightsOn(SensorEntity):
                     "icon": cfg["effects"][key].get("icon"),
                     "icon_color": cfg["effects"][key].get("icon_color"),
                     "end": session["end"],
+                    "pending": [
+                        k for k, row in status.items() if any(
+                            c["id"] == key and c["reason"] in ("waiting_night", "condition_unknown")
+                            for c in row.get("candidates", [])
+                        )
+                    ],
                     "members": [
                         k
                         for k in status

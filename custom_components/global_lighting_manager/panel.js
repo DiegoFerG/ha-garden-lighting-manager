@@ -495,7 +495,7 @@ class GlobalPanel extends HTMLElement {
       if(group.members.includes(k))labels.push(group.name);
     for(const p of Object.values(cfg.profiles))for(const plan of [p,...(p.variants||[])])
       for(const rule of plan.rules)if(p===cfg.profiles[cfg.lights[k].profile]||k in rule.overrides||k in (rule.transitions||{}))labels.push(plan.name+" · "+rule.name);
-    for(const e of Object.values(cfg.effects))if(this.actionLevel(cfg,e,k)>=0||k in e.targets)labels.push(e.name);
+    for(const e of Object.values(cfg.effects))if(this.actionLevel(cfg,e,k)>=0||k in e.targets||e.application?.lights.includes(k))labels.push(e.name);
     for(const b of cfg.inputs||[])if(b.axis==="light"&&b.target===k)labels.push([b.entity||b.id,b.gesture||b.kind,b.command].join(" · "));
     return labels.filter(Boolean).join(" / ");
   }
@@ -514,6 +514,7 @@ class GlobalPanel extends HTMLElement {
       for(const r of plan.rules){move(r.overrides);move(r.transitions)}
     for(const e of Object.values(cfg.effects)){
       move(e.targets);
+      if(e.application)e.application.lights=members(e.application.lights);
       for(const [id,ids] of Object.entries(e.exceptions||{}))e.exceptions[id]=members(ids);
     }
     if(!copy){
@@ -3321,7 +3322,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
               },
             );
           const used = Object.values(cfg.effects).filter((e) =>
-            e.scope?.[a].includes(id),
+            e.scope?.[a].includes(id) || e.application?.[a].includes(id),
           );
           if (used.length)
             this.node(
@@ -3556,6 +3557,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
                 }
             for (const e of Object.values(cfg.effects)) {
               delete e.targets[id];
+              if(e.application)e.application.lights=e.application.lights.filter(k=>k!==id);
               for (const [k, v] of Object.entries(e.exceptions || {}))
                 e.exceptions[k] = v.filter((x) => x !== id);
             }
@@ -3822,6 +3824,10 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         if (e.icon_color) icon.style.color = e.icon_color;
         const text = this.node(b, "span", e.name);
         this.node(text, "small", this.actionLabel(e, s));
+        if(s){
+          const pending=Object.values(data.status||{}).flatMap(r=>(r.candidates||[]).filter(c=>c.id===k&&["waiting_night","condition_unknown"].includes(c.reason)));
+          if(pending.length)this.node(text,"small",pending.length+" · "+(pending.some(c=>c.reason==="condition_unknown")?t("Condición solar desconocida","Solar condition unknown"):t("Esperando a que anochezca","Waiting until dark")));
+        }
         if (s?.end) {
           const clock = this.node(b, "time");
           clock.dataset.end = s.end;
@@ -4262,7 +4268,9 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         else if(r.source==="manual")line("Auto",manual?.policy?.startsWith("while_")?t("Al soltar","On release"):t("Al cancelar","On cancel"));
         const reasons={winner:t("Seleccionada","Selected"),blocked:t("Inhibida por","Blocked by"),
           priority:t("Menor prioridad o desempate","Priority or tie-break"),forced:t("Encendido forzado","Forced on"),
-          manual:t("Control manual","Manual control"),skipped:t("Excluida","Skipped")};
+          manual:t("Control manual","Manual control"),skipped:t("Excluida","Skipped"),
+          waiting_night:t("Esperando a que anochezca","Waiting until dark"),
+          condition_unknown:t("Condición solar desconocida","Solar condition unknown")};
         for(const a of r.candidates||[])line(cfg.effects[a.id]?.name||a.id,
           ["P"+a.priority,a.level+" %",reasons[a.reason],cfg.effects[a.blocked_by]?.name].filter(Boolean).join(" · "));
         line(t("Permiso de control","Control permission"),[l.live?t("Autorizada","Authorized"):t("Sin autorizar","Not authorized"),
@@ -4405,6 +4413,80 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           this.redraw();
         }
       }).setAttribute("aria-label", t("Añadir luz", "Add light"));
+      const discovery=this.node(main,"details",null,"discovery");
+      discovery.dataset.key="discovery";
+      const allLights=Object.keys(this.h.states).filter(k=>k.startsWith("light."));
+      const ignored=()=>new Set(cfg.discovery?.ignored||[]);
+      const heading=this.node(discovery,"summary");
+      const content=this.node(discovery,"div",null,"editor glm-guide");
+      const prefs={status:"pending",capability:"all",query:"",zone:"",purpose:""};
+      const picked=new Set();
+      const purposeLabels={"":t("Sin clasificar","Unclassified"),path:t("Paso","Path"),ambient:t("Ambiental","Ambient"),
+        decorative:t("Decorativa","Decorative"),task:t("Trabajo","Task"),safety:t("Seguridad","Safety")};
+      this.node(content,"p",t("Adopta luces existentes en Home Assistant como borrador sin permisos de control. Ignorar es reversible.","Adopt existing Home Assistant lights as an unauthorized draft. Ignoring is reversible."));
+      const filters=this.node(content,"div",null,"discovery-filters");
+      const list=this.node(content,"div");
+      const selection=this.node(content,"div");
+      const info=k=>{
+        const entity=this.h.entities?.[k],device=this.h.devices?.[entity?.device_id];
+        const area=entity?.area_id||device?.area_id;
+        const areaName=this.h.areas?.[area]?.name||"";
+        const capability=this.h.states[k]?.attributes?.supported_color_modes;
+        return {areaName,manufacturer:device?.manufacturer||"",type:capability?.length?(capability.join()==="onoff"?"binary":"dimmer"):"unknown"};
+      };
+      const status=k=>cfg.lights[k]?"managed":ignored().has(k)?"ignored":"pending";
+      const setIgnored=(k,on)=>{
+        const ids=ignored();if(on)ids.add(k);else ids.delete(k);
+        cfg.discovery={ignored:[...ids]};picked.delete(k);this.updateDraft();drawDiscovery();
+      };
+      const fieldOptions=(key,label,options)=>this.field(filters,prefs,key,label,options,()=>drawDiscovery());
+      fieldOptions("status",t("Estado","Status"),{pending:t("Pendientes","Pending"),ignored:t("Ignoradas","Ignored"),managed:t("Gestionadas","Managed"),all:t("Todas","All")});
+      fieldOptions("capability",t("Capacidad","Capability"),{all:t("Todas","All"),binary:t("Encendido/apagado","On/off"),dimmer:t("Regulable/color","Dimmable/color"),unknown:t("Desconocida","Unknown")});
+      fieldOptions("query",t("Nombre, área o fabricante","Name, area or manufacturer"),null);
+      this.field(selection,prefs,"zone",t("Zona para la selección","Zone for selection"),{"":t("Sugerir por área HA","Suggest from HA area"),none:t("Sin zona","No zone"),...Object.fromEntries(Object.entries(cfg.zones||{}).map(([k,z])=>[k,z.name]))});
+      this.field(selection,prefs,"purpose",t("Clasificación funcional","Functional classification"),purposeLabels);
+      const chosen=this.node(selection,"small");
+      const adopt=this.button(selection,t("Revisar adopción","Review adoption"),()=>{
+        const keys=[...picked].filter(k=>status(k)==="pending"&&this.h.states[k]);
+        if(!keys.length)return;
+        const plan=keys.map(k=>{
+          const {areaName}=info(k);
+          const z=prefs.zone==="none"?null:prefs.zone||Object.keys(cfg.zones||{}).find(id=>cfg.zones[id].name.toLowerCase()===areaName.toLowerCase());
+          return {k,z};
+        });
+        if(!confirm(t("Añadir sin autorizar control:","Add without granting control:")+"\n"+plan.map(({k,z})=>friendly(k)+" · "+(cfg.zones?.[z]?.name||t("Sin zona","No zone"))).join("\n")))return;
+        for(const {k,z} of plan){
+          cfg.lights[k]={live:false,enabled:true,profile:"",minimum:1,maximum:100,transition:3,manual:100,guard:"",required:"on",contact:""};
+          if(prefs.purpose)cfg.lights[k].purpose=prefs.purpose;
+          if(z&&!cfg.zones[z].members.includes(k))cfg.zones[z].members.push(k);
+        }
+        this.revealLight=plan[0].k;this.redraw();
+      });
+      const drawDiscovery=()=>{
+        heading.textContent=t("Descubrir y adoptar luces","Discover and adopt lights")+" · "+allLights.filter(k=>status(k)==="pending").length;
+        list.replaceChildren();
+        const q=prefs.query.toLowerCase();
+        for(const k of allLights){
+          const state=status(k),meta=info(k);
+          if(prefs.status!=="all"&&state!==prefs.status||prefs.capability!=="all"&&meta.type!==prefs.capability||
+             ![friendly(k),k,meta.areaName,meta.manufacturer].join(" ").toLowerCase().includes(q))continue;
+          const row=this.node(list,"div",null,"row");
+          const name=[friendly(k),k,meta.areaName,meta.manufacturer].filter(Boolean).join(" · ");
+          if(state==="pending"){
+            const label=this.node(row,"label",name);const check=this.node(label,"input");check.type="checkbox";check.checked=picked.has(k);
+            check.oninput=()=>{if(check.checked)picked.add(k);else picked.delete(k);updateChosen()};
+            this.button(row,t("Ignorar","Ignore"),()=>setIgnored(k,true));
+          }else{
+            this.node(row,"span",name+" · "+(state==="ignored"?t("Ignorada","Ignored"):t("Gestionada","Managed")));
+            if(state==="ignored")this.button(row,t("Recuperar","Restore"),()=>setIgnored(k,false));
+          }
+        }
+        if(!list.children.length)this.node(list,"p",t("No hay resultados","No results"));
+        updateChosen();
+      };
+      const updateChosen=()=>{chosen.textContent=picked.size+" · "+t("seleccionadas","selected");adopt.disabled=!picked.size;};
+      drawDiscovery();
+
       const tools = this.node(main, "div", null, "filters");
       const search = this.node(tools, "input");
       search.type = "search";
@@ -4476,6 +4558,11 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           ),
         });
         this.field(box, l, "enabled", t("Horario", "Schedule"));
+        this.field(box,{purpose:l.purpose||""},"purpose",t("Clasificación funcional","Functional classification"),
+          {"":t("Sin clasificar","Unclassified"),path:t("Paso","Path"),ambient:t("Ambiental","Ambient"),
+           decorative:t("Decorativa","Decorative"),task:t("Trabajo","Task"),safety:t("Seguridad","Safety")},v=>{
+             if(v)l.purpose=v;else delete l.purpose;this.updateDraft();
+          }).parentElement.classList.add("level-intermediate");
         this.field(
           box,
           l,
@@ -5833,6 +5920,42 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         renderScope();
         renderMembers();
 
+        const application = this.node(box,"details",null,"application-conditions");
+        application.open = !!e.application;
+        this.node(application,"summary",t("Condiciones de aplicación","Application conditions"));
+        this.node(application,"p",t("La acción sigue activa si no se cumple la condición. Solo se retiran sus objetivos afectados; la duración no se reinicia.","The action stays active when the condition is false. Only affected targets are withdrawn; the duration does not restart."));
+        const settings=this.node(application,"div");
+        const enabled={on:!!e.application};
+        const renderApplication=()=>{
+          settings.replaceChildren();
+          const rule=e.application;
+          if(!rule)return;
+          const angle=this.field(settings,rule,"elevation",t("Elevación solar límite (°)","Solar elevation threshold (°)"),null,()=>this.updateDraft());
+          angle.min=-18;angle.max=0;angle.step="0.5";angle.required=true;
+          this.node(settings,"small",t("−6° por defecto (crepúsculo civil). Ajusta el valor al utilizado en tu programación.","−6° by default (civil twilight). Match the value used in your schedule."));
+          this.field(settings,rule,"all",t("Todos los destinos de la acción","All action targets"),null,()=>{renderApplication();this.updateDraft()});
+          if(!rule.all){
+            this.node(settings,"small",t("Selecciona luces, zonas o grupos. Basta pertenecer a cualquiera de los seleccionados; los demás destinos no quedan condicionados.","Select lights, zones or groups. Membership in any selection is enough; other targets are unaffected."));
+            for(const axis of ["lights","zones","groups"]){
+              const section=this.node(settings,"fieldset");
+              this.node(section,"legend",({lights:t("Luces","Lights"),zones:t("Zonas","Zones"),groups:t("Grupos","Groups")})[axis]);
+              for(const [key,item] of Object.entries(cfg[axis]||{})){
+                this.field(section,{selected:rule[axis].includes(key)},"selected",axis==="lights"?friendly(key):item.name,null,on=>{
+                  rule[axis]=on?[...rule[axis],key]:rule[axis].filter(x=>x!==key);
+                  this.updateDraft();
+                });
+              }
+              if(!Object.keys(cfg[axis]||{}).length)this.node(section,"small",t("Sin elementos","No items"));
+            }
+          }
+        };
+        this.field(application,enabled,"on",t("Solo de noche","Only at night"),null,on=>{
+          if(on)e.application={kind:"night",elevation:-6,all:true,lights:[],zones:[],groups:[]};
+          else delete e.application;
+          renderApplication();this.updateDraft();
+        });
+        renderApplication();
+
         const rules = this.node(box, "details", null, "blocks");
         const caption = this.node(rules, "summary");
         this.node(
@@ -6062,8 +6185,9 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
             this.button(section,t("Recuperar borrador","Restore draft"),()=>{
           if(this.data!==data)return d.close();
           if(!confirm(t("¿Sustituir el borrador por la revisión ","Replace draft with revision ")+prev.revision+" · "+new Date(prev.at*1000).toLocaleString()+"?"))return;
-          for(const l of Object.values(prev.cfg.lights))l.live=false;
-          data.cfg=prev.cfg;d.close();
+          const restored=structuredClone(prev.cfg);
+          for(const l of Object.values(restored.lights))l.live=false;
+          data.cfg=restored;d.close();
           this.updateDraft();this.draw();
             });
           });

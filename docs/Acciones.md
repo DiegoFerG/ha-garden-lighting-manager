@@ -25,6 +25,12 @@ El movimiento en la puerta inicia el plazo solo si se cumplen ambos filtros en e
 
 Y requiere todas las condiciones, O al menos una y NO ninguna. Un dato desconocido no se convierte en verdadero por negación. Horario usa la hora de HA, incluye el inicio, excluye el final y admite intervalos que cruzan medianoche. Para un Evento, los filtros se evalúan también durante la sesión.
 
+## Condiciones continuas de aplicación (0.21 beta 6)
+
+Abre **Acciones → [acción] → Condiciones de aplicación → Solo de noche**. Elige todos los destinatarios o luces, zonas y grupos concretos (unión); se mantienen la participación y exclusiones originales. La elevación solar límite predeterminada es −6°, correspondiente al crepúsculo civil. Ajústala al horario pertinente. Al cruzar en descenso se aplica la acción y al cruzar en ascenso se retiran únicamente sus objetivos. Se utiliza el mismo cálculo astronómico que los perfiles. Si el cálculo solar es desconocido, el objetivo condicionado queda pendiente.
+
+La acción sigue activa, con duración y prioridad intactas durante la espera. Los demás destinatarios actúan normalmente. Si se cancela o caduca antes del anochecer, no se aplica después. Otras acciones y consignas manuales o programadas siguen resolviéndose con las reglas existentes. Las condiciones de activación automática del editor son independientes. Los destinos pendientes aparecen en Estado, Diagnóstico y tarjetas de acciones. La activación manual omite los filtros automáticos, pero no estas condiciones continuas. Las acciones existentes no cambian hasta configurarlas. Esta beta solo implementa la condición solar; se ampliará a otras fuentes en el futuro.
+
 ## Compatibilidad
 
 Los antiguos tipos Llegada y Especial se interpretan como Temporal y Ambiente respectivamente, sin cambiar las claves de acciones ni las entidades. Una antigua Llegada con cancelación al abandonar el estado conserva esa excepción hasta desmarcarla. Exporta una copia desde Copias antes de actualizar si necesitas regresar a una versión anterior.

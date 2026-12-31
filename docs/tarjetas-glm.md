@@ -97,11 +97,11 @@ El resumen añade una etiqueta de modo, iconos de escenas y acciones, y la cuent
 Las actualizaciones dentro de una misma instalación Global conservan la configuración de las tarjetas. Una reinstalación desde Garden genera un nuevo ID de entrada: selecciona la instalación nueva en cada tarjeta y actualiza las referencias externas. Consulta la [guía de migración](migracion-global.md).
 
 1. Guarda una copia de seguridad de Home Assistant y la configuración del panel.
-2. En HACS o Marketplace, instala `v0.21.0-beta.5`. Reinicia Home Assistant.
+2. En HACS o Marketplace, instala `v0.21.0-beta.6`. Reinicia Home Assistant.
 3. En **Ajustes → Paneles → Recursos**, edita el módulo JavaScript existente. Las seis tarjetas (incluidas las acciones rápidas) comparten una única URL.
 
    ```text
-   /global_lighting_manager/glm-actions.js?v=0.21.0-beta.5
+   /global_lighting_manager/glm-actions.js?v=0.21.0-beta.6
    ```
 
 4. Recarga el navegador y vuelve a abrir la aplicación móvil. Comprueba en el editor de Luces que aparecen Lista, Cuadrícula, Compacto y Ultracompacto. El parámetro de la URL renueva la caché. Comprueba la versión instalada en el gestor de actualizaciones.

@@ -1,6 +1,9 @@
-# GLM 0.21.0-beta.5 · Development validation / Validación de desarrollo
+# GLM 0.21.0-beta.6 · Development validation / Validación de desarrollo
 
 ## English
+
+**Beta 6** — Create an ambient action in a test installation with mixed targets. Under Application conditions select Only at night for a group using the configured solar threshold. Start it in daylight: the session remains active; only selected targets wait. Observe dusk, dawn, cancellation, expiry, and restart without issuing commands in Observation. Verify a lower-priority action remains eligible while the condition is false. In Lights → Discover and adopt, ignore and restore a spare light, select the pending light, assign an optional zone and classification, review and add to draft. Verify no real permission is granted; discard the draft. Re-test replacement and revision recovery. If Marketplace reports a reverse domain change, use Install another version and select beta 6 explicitly; do not uninstall Global.
+
 
 **Beta 5** — In Observation, authorize a test light with an external guard. Set the guard to a different state, make another authorized light unavailable, and start an observation session. Confirm Control remains disabled and the contextual help lists each blocker, affected lights and actual/required authority. Use the keyboard or touch to expand the help. Resolve each cause, stop the session and verify Control becomes available without automatic commands; switch to Control only with explicit field authorization. Repeat with unsaved edits, no authorized lights and the English and Spanish UI.
 
@@ -14,6 +17,9 @@
 6. Add GLM cards from the dashboard picker. Compare recent decisions and interventions against the panel. Check mobile, keyboard, light/dark themes and an empty selection. Help & support previews a local count-only report with versions. Review it before sharing publicly.
 
 ## Español
+
+**Beta 6** — Crea una acción ambiental de prueba con destinos mixtos. En Condiciones de aplicación selecciona Solo de noche para un grupo y el umbral solar configurado. Actívala de día: permanece activa y solo esperan los destinos seleccionados. Observa anochecer, amanecer, cancelación, caducidad y reinicio sin enviar órdenes en Observación. Comprueba que otra acción de prioridad inferior puede actuar mientras la condición sea falsa. En Luces → Descubrir y adoptar, ignora y recupera una luz de prueba, selecciona la pendiente, asigna zona y clasificación opcionales, revisa y añade al borrador. Comprueba que no se concede permiso real y descarta. Repite sustitución y recuperación de revisiones. Si Marketplace indica un cambio de dominio inverso, usa Instalar otra versión y selecciona beta 6 explícitamente; no desinstales Global.
+
 
 **Beta 5** — En Observación, autoriza una luz de prueba con guardia externa. Cambia la guardia a un estado distinto, deja otra luz autorizada no disponible e inicia una sesión de observación. Comprueba que Control sigue deshabilitado y que la ayuda contextual enumera cada bloqueo, luces afectadas y autoridad actual/requerida. Despliega la ayuda con teclado o pantalla táctil. Resuelve cada causa, cancela la sesión y comprueba que Control se habilita sin órdenes automáticas; pasa a Control solo con autorización expresa para pruebas reales. Repite con cambios sin guardar, sin luces autorizadas y con la interfaz EN/ES.
 

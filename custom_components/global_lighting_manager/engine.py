@@ -84,11 +84,16 @@ def validate(cfg):
     """Reject malformed imports before any change to the running configuration."""
     check(
         isinstance(cfg, dict)
-        and set(cfg) - {"energy", "zones", "groups", "journal", "delivery", "external_states", "inputs"}
+        and set(cfg) - {"energy", "zones", "groups", "journal", "delivery", "external_states", "inputs", "discovery"}
         == {"lights", "profiles", "effects"},
         "collections",
     )
     check(type(cfg.get("energy",False)) is bool, "energy")
+    discovery = cfg.get("discovery", {})
+    check(isinstance(discovery, dict) and set(discovery) <= {"ignored"}, "discovery")
+    ignored = discovery.get("ignored", [])
+    check(isinstance(ignored, list) and all(isinstance(k, str) and re.fullmatch(r"light\.[a-z0-9_]+", k) for k in ignored)
+          and len(set(ignored)) == len(ignored), "discovery ignored")
     journal = cfg.get("journal", {})
     check(isinstance(journal, dict) and set(journal) <= {"days", "limit", "copies"}, "journal")
     for field, default, high in (("days", 14, 90), ("limit", 500, 3000), ("copies", 5, 15)):
@@ -124,7 +129,7 @@ def validate(cfg):
         )
         seen.add(key)
     for group, items in cfg.items():
-        if group in ("energy", "journal", "delivery", "external_states", "inputs"):
+        if group in ("energy", "journal", "delivery", "external_states", "inputs", "discovery"):
             continue
         check(isinstance(items, dict), group)
         check(
@@ -167,6 +172,7 @@ def validate(cfg):
         check(number(meter.get("floor",.1),0,100000) and number(meter.get("tolerance",35),1,500)
               and number(meter.get("seconds",120),30,86400), "meter")
         check(type(l.get("exclude_global", False)) is bool, "exclude_global")
+        check(l.get("purpose", "") in ("", "path", "ambient", "decorative", "task", "safety"), "purpose")
         check(l["profile"] == "" or l["profile"] in cfg["profiles"], "profile")
         check(
             number(l["minimum"], 1, 100) and number(l["maximum"], l["minimum"], 100),
@@ -320,6 +326,15 @@ def validate(cfg):
                     "Unknown zone or group",
                 )
             check(any(scope.values()), "Empty scope")
+        if "application" in e:
+            application = e["application"]
+            check(isinstance(application, dict) and set(application) == {"kind", "elevation", "all", "lights", "groups", "zones"}, "application")
+            check(application["kind"] == "night" and number(application["elevation"], -18, 0)
+                  and type(application["all"]) is bool, "application night")
+            for axis in ("lights", "groups", "zones"):
+                ids = application[axis]
+                check(isinstance(ids, list) and all(isinstance(i, str) and i in cfg.get(axis, {}) for i in ids)
+                      and len(ids) == len(set(ids)), "application " + axis)
         levels(e["targets"], True)
     inputs.validate(cfg)
     return cfg
@@ -519,7 +534,16 @@ def action_level(cfg, effect, key):
     return effect["targets"].get(key, default)
 
 
-def resolve(cfg, state, key, events, now, held=None):
+def application_required(cfg, effect, key):
+    """The condition applies only to selected destinations, never grants participation."""
+    rule = effect.get("application")
+    return bool(rule and (rule["all"] or key in rule["lights"] or any(
+        key in cfg[axis][ident]["members"]
+        for axis in ("groups", "zones") for ident in rule[axis]
+    )))
+
+
+def resolve(cfg, state, key, events, now, held=None, application=None):
     light = cfg["lights"][key]
     past = [r for at, r in events if at <= now]
     at, following = next(((at, r) for at, r in events if at > now), (None, None))
@@ -554,6 +578,7 @@ def resolve(cfg, state, key, events, now, held=None):
         level = override["level"]
         source = "manual"
     candidates = []
+    waiting = {}
     for eid, s in state.get("sessions", {}).items():
         effect = cfg["effects"][eid]
         target = action_level(cfg, effect, key)
@@ -576,6 +601,11 @@ def resolve(cfg, state, key, events, now, held=None):
             )
         ):
             continue
+        if target >= 0 and application_required(cfg, effect, key):
+            condition = (application or {}).get(eid)
+            if condition is not True:
+                waiting[eid] = "waiting_night" if condition is False else "condition_unknown"
+                continue
         candidates.append((effect["priority"], s["start"], eid, target))
     inhibited = {}
     participants = {item[2] for item in candidates}
@@ -597,6 +627,7 @@ def resolve(cfg, state, key, events, now, held=None):
         eid = item["id"]
         item["blocked_by"] = inhibited.get(eid)
         item["reason"] = (
+            waiting[eid] if eid in waiting else
             "winner" if winner and winner[2] == eid else
             "blocked" if eid in inhibited else
             "priority" if eid in participants else

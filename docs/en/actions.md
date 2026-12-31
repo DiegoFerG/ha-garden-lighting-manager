@@ -25,6 +25,12 @@ Motion at the door starts the timer only if both filters are met at that time. T
 
 AND requires every condition, OR at least one, and NOT none. Negation does not turn an unknown value into true. Time conditions use the HA time zone, include the start, exclude the end and support intervals crossing midnight. For Events, filters are also evaluated during the session.
 
+## Continuous application conditions (0.21 beta 6)
+
+Open **Actions → [action] → Application conditions → Only at night**. Choose all destinations or particular lights, zones and groups (union); the original participation and exclusions still apply. The configured solar elevation threshold defaults to −6°, matching civil twilight; adjust it to the relevant schedule. At descending crossing the action applies; at ascending crossing it withdraws only its own targets. The same astronomical calculator as the profiles is used. If solar data is unknown the conditioned target stays pending.
+
+The action stays active, countdown and priority unchanged, while waiting. Unconditioned targets work normally. Cancellation or expiry before dusk prevents any later application. Other actions or scheduled/manual targets remain eligible according to existing rules. The action editor's automatic activation conditions are separate. Pending destinations appear in Overview, Diagnostics and action cards. Manual activation bypasses automatic activation filters but never the continuous conditions. Existing actions remain unchanged until configured. Only the solar condition is implemented in this beta; other sources are future extensions.
+
 ## Compatibility
 
 The previous Arrival and Special types are interpreted as Temporary and Ambient respectively, without changing action keys or entities. An older Arrival with cancellation when leaving the state retains that exception until the option is cleared. Export a backup from Backups before updating if you need to return to a previous version.

@@ -106,6 +106,8 @@ def snapshot(m):
                 for c in row.get("candidates", [])
                 if c["reason"] in ("winner", "priority")
             ],
+            pending_actions=[c["id"] for c in row.get("candidates", [])
+                             if c["reason"] in ("waiting_night", "condition_unknown")],
             incident=bool(
                 row["checks"]["reasons"]
                 or gate not in ("ready", "observe")

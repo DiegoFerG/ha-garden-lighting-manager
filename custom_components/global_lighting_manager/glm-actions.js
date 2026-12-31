@@ -316,6 +316,8 @@ class GLMActions extends HTMLElement {
         order: a.display_order,
         index: a.display_index,
         end: a.end,
+        pending: a.pending_count || 0,
+        pendingUnknown: a.pending_unknown === true,
         event: a.action_kind === "event",
       });
     }
@@ -390,6 +392,13 @@ class GLMActions extends HTMLElement {
         state.append(time);
       }
       b.append(frame, title, state);
+      if (row.on && row.pending) {
+        const pending = document.createElement("small");
+        pending.textContent = row.pending + " · " + (row.pendingUnknown
+          ? (es ? "Condición solar desconocida" : "Solar condition unknown")
+          : (es ? "Esperando a que anochezca" : "Waiting until dark"));
+        b.append(pending);
+      }
       b.onclick = async () => {
         b.disabled = true;
         try {
