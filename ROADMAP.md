@@ -2,9 +2,15 @@
 
 **English** · [Español](ROADMAP.es.md) · [Open issues](https://github.com/DiegoFerG/ha-global-lighting-manager/issues?q=is%3Aissue+is%3Aopen)
 
-**Approved plan: 30 December 2026.** Starting point: stable 0.20.0; develop at 0.21.0-beta.4 (published prerelease). This document describes future objectives, not features already delivered or publication dates. 1.0.0 will be the first complete, mature release: none of these roadmap capabilities is deferred by default until after 1.0.
+**Approved plan: 30 December 2026.** Starting point: stable 0.20.0; develop at 0.21.0-beta.8 (prerelease candidate). This document describes future objectives, not features already delivered or publication dates. 1.0.0 will be the first complete, mature release: none of these roadmap capabilities is deferred by default until after 1.0.
 
-**0.21 migration gate:** Global identity, domain change and Garden JSON v1 migration ([#89](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/89)); explain disabled Control and external authority recovery ([#91](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/91)).
+**0.21 migration gate:** Global Lighting Manager identity, domain change and tested Garden JSON v1 export/import before stable 0.21.0 ([#89](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/89)).
+
+- Gate: explain disabled Control and external authority recovery ([#91](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/91)).
+
+- Continuous night-only application conditions ([#92](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/92)): beta 6 implementation; field validation pending.
+
+- Hierarchical zones and cross-functional groups ([#96](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/96)): beta 8 model, inherited targeting and migration; beta 9 complete tree and group UX; required before stable 0.21.0.
 
 ## Versioning policy
 
@@ -18,7 +24,7 @@ Use `MAJOR.MINOR.PATCH`:
 
 | Version | Stage | Scope | Issues |
 |---|---|---|---|
-| 0.21.0 | User experience and Marketplace | Basic/intermediate/advanced views, contextual wizards, search, light/input onboarding and maintenance, gesture detection, configuration revisions, discovery inbox, help, EN/ES docs, Wiki and feedback channels; first catalog submission after validation. | [#43](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/43) · [#44](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/44) · [#48](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/48) · [#49](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/49) · [#50](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/50) · [#51](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/51) · [#52](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/52) · [#53](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/53) · [#56](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/56) · [#57](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/57) |
+| 0.21.0 | User experience and Marketplace | Basic/intermediate/advanced views, contextual wizards, search, light/input onboarding and maintenance, gesture detection, configuration revisions, discovery inbox, help, EN/ES docs, Wiki and feedback channels; first catalog submission after validation. | [#43](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/43) · [#44](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/44) · [#48](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/48) · [#49](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/49) · [#50](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/50) · [#51](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/51) · [#52](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/52) · [#53](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/53) · [#56](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/56) · [#57](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/57) · [#96](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/96) |
 | 0.22.0 | Presentation and cards | GLM Visual, Minimal and Custom, per-user/per-card selection, Lovelace catalog and automatic composition, quick timers, public API baseline; preserve existing graphical cards. | [#83](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/83) · [#45](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/45) · [#46](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/46) |
 | 0.23.0 | Statistics and energy | Consumption by installation/light/zone/group, periods, operating hours, coverage, anomalies, visual/minimal cards and optional sensors; avoid double counting. | [#47](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/47) |
 | 0.24.0 | Reliable command delivery | Per-device tolerances, actual confirmation, retries, silent failures, redundant commands and individual alerts. | [#70](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/70) |
@@ -28,7 +34,7 @@ Use `MAJOR.MINOR.PATCH`:
 | 0.28.0 | Sensors and solar engine | Hysteresis and oscillation/loop/burst protection, stale and invalid data, alternatives, missing solar events, DST and calendars. | [#77](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/77) |
 | 0.29.0 | Templates and scene capture | Capture states, import compatible HA scenes, share partial profile/scene/action templates, reusable library and safe mapping. | [#78](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/78) |
 | 0.30.0 | Advanced input manager | Multi-button remote library and definitions, native/virtual gestures, debouncing, hold/release, dimming and safety limits, import/export. | [#74](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/74) |
-| 0.31.0 | Smart zones | Presence and occupancy, custom contexts, hierarchy, native HA area suggestions, functional classification and aggregate sensors. | [#76](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/76) |
+| 0.31.0 | Smart zones | Presence and occupancy, custom contexts, reuse the 0.21 zone hierarchy, native HA area suggestions, functional classification and aggregate sensors. | [#76](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/76) |
 | 0.32.0 | Advanced schedules | Skip next change, suspend until date, one-shot schedules, exceptions, quick editing, tags and filters; restore current scene. | [#75](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/75) |
 | 0.33.0 | Global intensity control | Scale levels while preserving original proportions, scoped control, exclusions, temporary interventions, cards and validated services. | [#79](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/79) |
 | 0.34.0 | Color lighting | RGB and color temperature, mixed scenes, transitions, capability detection, per-attribute manual interventions and compatibility. | [#80](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/80) |
