@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## 0.21.0-beta.12
+
+Los asistentes de gestos permiten conmutar encendido/Auto y condiciones de día/noche, con elevación solar opcional. Sustitución y duplicación incluyen revisión de dependencias, permisos y capacidad binaria. La recuperación de configuración muestra revisiones únicas, explica la sustitución del borrador y evita aplicar diálogos obsoletos. Ayuda enlaza la versión instalada y permite al administrador revisar y descargar un diagnóstico anonimizado de esquema cerrado (#43, #48, #49, #50, #52).
+
 ## 0.21.0-beta.11
 
 Filtro común de candidatos en alta directa/guiada, descubrimiento y mantenimiento (#103). Iluminación sugerida oculta por defecto dispositivos no pertinentes o ambiguos; permite mostrar explícitamente todas las luces, interruptores/relés o entidades compatibles. Ignorar/recuperar, adopción y autorización permanecen independientes. Se excluyen los interruptores internos de GLM para evitar autorreferencias.

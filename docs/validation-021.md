@@ -1,6 +1,8 @@
-# GLM 0.21.0-beta.11 · Development validation / Validación de desarrollo
+# GLM 0.21.0-beta.12 · Development validation / Validación de desarrollo
 
 ## English
+
+**Beta 12** — Export before testing. In both gesture wizards select Toggle on/Auto, Night only, review the draft, then discard. In maintenance choose a binary relay, inspect dependencies, capability and permissions, cancel, then repeat and add to draft without authorizing. In Backup view revisions, compare, restore as draft and discard; verify saved configuration is unchanged. Review diagnostics in Help as admin (only versions and numeric counts), check the installed release link, and confirm a non-admin cannot export. Test EN/ES and mobile/desktop.
 
 **Beta 11 (#103)** — In direct add, guided setup and discovery, confirm Suggested lighting includes ordinary lamps and named lighting relays, but hides printer lights, vehicle functions, unknown relays and diagnostic switches. Select All relays and switches or All compatible entities deliberately: those devices become selectable, but no internal GLM control switch is offered. Return to Suggested lighting and confirm a previously hidden candidate is deselected. Verify Ignore/Restore, zone/manufacturer search, existing managed lights and maintenance replacement/copy. Adding an explicitly selected switch creates an unauthorized draft only. Check both languages and mobile/desktop. Recommendations are heuristic (names, labels, integration and area); uncertain candidates remain accessible through the other scopes.
 
@@ -26,6 +28,8 @@
 6. Add GLM cards from the dashboard picker. Compare recent decisions and interventions against the panel. Check mobile, keyboard, light/dark themes and an empty selection. Help & support previews a local count-only report with versions. Review it before sharing publicly.
 
 ## Español
+
+**Beta 12** — Exporta antes de probar. En ambos asistentes de gestos selecciona Conmutar encendido/Automático y Solo de noche, revisa el borrador y descarta. En mantenimiento elige un relé binario, revisa dependencias, capacidad y permisos, cancela y repite añadiendo al borrador sin autorizar. En Copias de seguridad consulta revisiones, compara, recupera como borrador y descarta; verifica que no cambia lo guardado. Revisa diagnóstico en Ayuda como administrador (solo versiones y recuentos), comprueba el enlace a la versión instalada y verifica que un no administrador no puede exportar. Prueba EN/ES y móvil/escritorio.
 
 **Beta 11 (#103)** — En el alta directa, guiada y descubrimiento, comprueba que Iluminación sugerida incluye lámparas y relés de iluminación, pero oculta luces de impresora, funciones del vehículo, relés ambiguos e interruptores de diagnóstico. Selecciona voluntariamente Todos los relés e interruptores o Todas las entidades compatibles: aparecen esos dispositivos sin ofrecer interruptores de control internos de GLM. Vuelve a Iluminación sugerida y verifica que se deselecciona un candidato oculto. Prueba Ignorar/Recuperar, búsqueda por zona/fabricante, luces gestionadas y sustitución/duplicación. Añadir un switch elegido expresamente solo crea un borrador sin autorizar. Comprueba los dos idiomas y móvil/escritorio. Las sugerencias son heurísticas (nombres, etiquetas, integración y área); los casos dudosos siguen disponibles en los demás filtros.
 
