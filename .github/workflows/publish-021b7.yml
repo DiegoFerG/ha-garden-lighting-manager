@@ -1,0 +1,47 @@
+name: Publish GLM 0.21 beta 7
+on:
+  push:
+    branches: [release/publish-021b7]
+    paths: [.github/workflows/publish-021b7.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish and verify the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET: 568cd386c42a4577e6903aa06cc24e21af36fc34
+        run: |
+          set -euo pipefail
+          tag=v0.21.0-beta.7
+          test "$(gh api repos/$GH_REPO/git/ref/heads/feature/021-beta7 --jq .object.sha)" = "$TARGET"
+          for run in 52961721848 52961721800; do
+            test "$(gh api repos/$GH_REPO/actions/runs/$run --jq .head_sha)" = "$TARGET"
+            test "$(gh api repos/$GH_REPO/actions/runs/$run --jq .conclusion)" = success
+          done
+          stable=$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)
+          test "$stable" = v0.20.0
+          gh release create "$tag" --target "$TARGET" --prerelease --latest=false --title "Global Lighting Manager $tag" --notes-file - <<'NOTES'
+          ## English
+          
+          - Guided per-light troubleshooting in Diagnostics, including Basic view: actual and target brightness, decision source, simultaneous blockers, night condition waiting, delivery status and next steps.
+          - Read-only light selector and links to configuration; no automatic changes or light commands.
+          - 108 Python tests, JavaScript regressions, HA 2026.11.0 and stable, Marketplace/HACS and hassfest passed.
+          
+          Export your current GLM settings. If Marketplace reports a reverse domain change, use Install another version and explicitly select v0.21.0-beta.7. Do not uninstall Global. Restart HA and refresh your browser. The physical night-only dusk crossing from beta 6 remains pending; issue #92 stays open.
+          
+          ## Español
+          
+          - Diagnóstico guiado por luz desde la vista Básica: intensidad real y objetivo, origen, bloqueos simultáneos, espera nocturna, entrega y próximos pasos.
+          - Selector de luz de solo lectura y enlaces a los editores; sin cambios automáticos ni órdenes a dispositivos.
+          - 108 pruebas Python, regresiones JavaScript, HA 2026.11.0 y estable, Marketplace/HACS y hassfest superadas.
+          
+          Exporta la configuración actual. Si Marketplace indica un cambio de dominio inverso, usa Instalar otra versión y selecciona expresamente v0.21.0-beta.7. No desinstales Global. Reinicia HA y recarga el navegador. Sigue pendiente la prueba física de anochecer de beta 6; la issue #92 sigue abierta.
+          NOTES
+          test "$(gh api repos/$GH_REPO/commits/$tag --jq .sha)" = "$TARGET"
+          gh api repos/$GH_REPO/releases/tags/$tag --jq 'select(.prerelease and (.draft|not)) | .html_url' | grep -F '/releases/tag/v0.21.0-beta.7'
+          test "$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)" = "$stable"
