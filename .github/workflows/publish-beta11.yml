@@ -1,0 +1,41 @@
+name: Publish GLM beta 11
+on:
+  push:
+    branches: ['release/021-beta11-publication']
+    paths: ['.github/workflows/publish-beta11.yml']
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 'bf5285bd964a15d44d45f92c924e97f0e53a2f9c'
+          persist-credentials: false
+      - name: Verify release version
+        run: |
+          python -c 'import json; assert json.load(open("custom_components/global_lighting_manager/manifest.json"))["version"] == "0.21.0-beta.11"'
+      - name: Publish prerelease from validated develop commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: DiegoFerG/ha-global-lighting-manager
+        run: |
+          cat > /tmp/release-notes.md <<'EOF'
+          ## English
+          - Shared candidate filters in direct/guided onboarding, discovery and maintenance (#103).
+          - Suggested lighting hides unrelated and ambiguous devices by default. Explicit filters show all light entities, device relays/switches (including diagnostic/config switches), or all compatible entities.
+          - Existing managed and ignored devices remain accessible in discovery. No automatic adoption or live authorization. GLM's internal control switches are excluded to avoid feedback loops.
+          - Validated: Panel DOM, Python regression, Home Assistant 2026.11.0/stable, Marketplace/HACS and hassfest. Field testing pending.
+          
+          ## Español
+          - Filtro común de candidatos en alta directa/guiada, descubrimiento y mantenimiento (#103).
+          - Iluminación sugerida oculta por defecto dispositivos no pertinentes o ambiguos. Los filtros explícitos permiten mostrar todas las luces, todos los relés/interruptores de dispositivo (incluidos los diagnósticos/configuración) o todas las entidades compatibles.
+          - Se mantienen los dispositivos gestionados e ignorados. No hay altas ni autorizaciones automáticas. Los interruptores internos de GLM se excluyen para impedir autorreferencias.
+          - Validación: DOM, regresión Python, Home Assistant 2026.11.0/estable, Marketplace/HACS y hassfest. Pendiente prueba física.
+          
+          Export a backup before updating / Exporta una copia antes de actualizar. Restart HA and reload the frontend / Reinicia HA y recarga el frontend.
+          EOF
+          gh release create v0.21.0-beta.11 --target 'bf5285bd964a15d44d45f92c924e97f0e53a2f9c' --title 'Global Lighting Manager 0.21.0-beta.11' --prerelease --latest=false --notes-file /tmp/release-notes.md
