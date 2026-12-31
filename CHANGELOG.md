@@ -2,6 +2,10 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## 0.21.0-beta.12
+
+Guided gesture setup now supports toggle on/Auto and day/night conditions, including optional solar elevation. Device replacement/copy has a review step with dependency, permission and binary-capability warnings. Revision recovery lists unique revisions, explains draft replacement and guards against stale dialogs. Help links to the installed release and offers an administrator-only, closed-schema anonymized count report (#43, #48, #49, #50, #52).
+
 ## 0.21.0-beta.11
 
 Shared candidate filters in direct/guided onboarding, discovery and maintenance (#103). Suggested lighting hides unrelated or ambiguous devices by default; explicitly show all light entities, device switches or compatible entities. Ignore/restore and existing adoption/authorization remain independent. Internal GLM switches are excluded to avoid feedback loops.
