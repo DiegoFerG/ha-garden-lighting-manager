@@ -2534,6 +2534,10 @@ summary{padding:10px 2px}
 .mode-buttons{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 3px}
 .mode-buttons button{flex:1;min-width:0;padding:6px;margin:0;font-size:14px;overflow-wrap:anywhere}
 .mode-buttons button:disabled{opacity:.6;cursor:default}
+.control-help{margin-top:10px;font-size:14px}
+.control-help summary{cursor:pointer;font-weight:600;min-height:32px;padding:4px 0}
+.control-help ul{padding-inline-start:20px;margin:6px 0}
+.control-help li{margin-bottom:8px;overflow-wrap:anywhere}
 .mode-buttons button[aria-pressed=true]{background:var(--glm-primary);color:var(--glm-on-primary);opacity:1}
 .banner.live{background:color-mix(in srgb,var(--warning-color,var(--glm-primary)) 15%,var(--glm-card));color:inherit}
 .actions{flex-wrap:wrap;margin:0 0 26px}
@@ -3584,6 +3588,63 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         items[this.uid()] = copy;
         this.redraw();
       });
+    const controlHelp = (banner, health, permitted) => {
+      // Prefer the runtime's actual check results; tolerate older snapshots.
+      const blockers = health?.control_blockers ?? [
+        ...(!health?.healthy ? [{reason:"engine_not_ready",lights:[]}] : []),
+        ...(!permitted.length ? [{reason:"no_authorized_lights",lights:[]}] : []),
+        ...(Object.keys(data.state?.sessions || {}).length ? [{reason:"active_sessions",lights:[]}] : []),
+        ...permitted.flatMap(k => (data.status?.[k]?.checks?.reasons || []).map(reason => ({reason,lights:[k]}))),
+      ];
+      const grouped = new Map();
+      for (const {reason,lights:keys} of blockers) {
+        if (!grouped.has(reason)) grouped.set(reason,new Set());
+        for (const k of keys) grouped.get(reason).add(k);
+      }
+      if (this.dirty) grouped.set("unsaved_changes",new Set());
+      if (!grouped.size) grouped.set("checks_pending",new Set());
+      const messages = {
+        engine_not_ready: [t("Motor no preparado","Engine not ready"),t("Espera un ciclo válido; revisa Diagnóstico si persiste.","Wait for a successful cycle; check Diagnostics if it persists.")],
+        no_authorized_lights: [t("No hay luces autorizadas","No authorized lights"),t("Autoriza al menos una luz en Luces y guarda.","Authorize at least one light in Lights and save.")],
+        active_sessions: [t("Hay acciones activas","Active actions"),t("Cancela las sesiones activas antes de habilitar Control.","Stop active sessions before enabling Control.")],
+        unsaved_changes: [t("Cambios sin guardar","Unsaved changes"),t("Guarda o descarta los cambios antes de cambiar de modo.","Save or discard changes before switching mode.")],
+        blocked: [t("Autoridad externa bloqueada","External authority blocked"),t("Recupera la autoridad desde el controlador externo de forma coordinada; no elimines la protección.","Coordinate the handover from the external controller; do not remove its guard.")],
+        unavailable: [t("Luz no disponible","Light unavailable"),t("Comprueba la conexión y el estado del dispositivo en Home Assistant.","Check the device connection and state in Home Assistant.")],
+        no_scene: [t("Sin escena vigente","No current scene"),t("Revisa el perfil y la programación de la luz.","Review the light profile and schedule.")],
+        no_target: [t("Sin consigna","No target"),t("Revisa el perfil, la escena o el estado manual de la luz.","Review the light profile, scene or manual state.")],
+        not_dimmable: [t("Intensidad incompatible","Incompatible brightness"),t("Configura 0 o 100 % para una luz que solo admite encendido y apagado.","Use 0 or 100% for an on/off-only light.")],
+        missing_bridge: [t("Adaptador REST no disponible","REST bridge unavailable"),t("Comprueba que el servicio REST configurado existe.","Check that the configured REST service exists.")],
+        duplicate_owner: [t("Otra instalación tiene permiso","Another installation has permission"),t("Revisa las autorizaciones y coordina la cesión antes de continuar.","Review permissions and coordinate the handover before continuing.")],
+        local_sync: [t("Sincronización local pendiente","Local synchronization pending"),t("Comprueba la entidad de contacto local y espera su sincronización.","Check the local contact entity and wait for synchronization.")],
+        error: [t("Error de entrega","Delivery error"),t("Revisa el último fallo en Diagnóstico.","Review the last failure in Diagnostics.")],
+        checks_pending: [t("Comprobaciones pendientes","Checks pending"),t("Espera la actualización del motor y revisa Diagnóstico.","Wait for an engine update and review Diagnostics.")],
+      };
+      const details = this.node(banner,"details",null,"control-help");
+      details.dataset.key = "control-help";
+      details.id = "glm-control-help";
+      details.open = true;
+      const title = t("¿Por qué no puedo activar Control?","Why can't I enable Control?");
+      this.node(details,"summary",title);
+      const list = this.node(details,"ul");
+      for (const [reason,keys] of grouped) {
+        const [label,advice] = messages[reason] || [translate(reason),messages.checks_pending[1]];
+        const li = this.node(list,"li");
+        this.node(li,"strong",label + (keys.size ? " · " + [...keys].map(friendly).join(", ") : ""));
+        this.node(li,"div",advice);
+        if (reason === "blocked") for (const k of keys) {
+          const light = cfg.lights[k];
+          if (!light?.guard) continue;
+          const state = data.status?.[k]?.authority ?? this.h.states[light.guard]?.state ?? "—";
+          this.node(li,"div",friendly(k) + " · " + light.guard + " · " +
+            t("Actual: ","Current: ") + state + " · " + t("Requerido: ","Required: ") + light.required);
+        }
+      }
+      const links = this.node(details,"div",null,"row");
+      if (this.page !== "log") this.button(links,t("Abrir Diagnóstico","Open Diagnostics"),()=>go("log"));
+      if (grouped.has("no_authorized_lights") || [...grouped.values()].some(keys=>keys.size))
+        this.button(links,t("Revisar luces","Review lights"),()=>go("lights"));
+      return title + " " + [...grouped.keys()].map(reason => messages[reason]?.[0] || translate(reason)).join(" · ");
+    };
     const master = () => {
       const modes = {
         observe: t("Observación", "Observation"),
@@ -3627,17 +3688,6 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
                 "Output paused. Targets still update.",
               );
       this.node(banner, "small", info);
-      if (this.dirty) {
-        this.node(
-          banner,
-          "small",
-          t(
-            "Datos guardados. Guarda o descarta para cambiar de modo.",
-            "Saved data. Save or discard before changing mode.",
-          ),
-        );
-        return;
-      }
       const buttons = this.node(banner, "div", null, "mode-buttons");
       for (const [id, label] of Object.entries(modes)) {
         const button = this.button(buttons, label, () => {
@@ -3654,7 +3704,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           this.request("mode", id, data.revision);
         });
         button.dataset.mode = id;
-        button.disabled = current === id || (id === "control" && !health.ready);
+        button.disabled = this.dirty || current === id || (id === "control" && !health.ready);
         button.setAttribute("aria-pressed", String(id === current));
       }
       if (!health.healthy)
@@ -3664,18 +3714,18 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           t("Motor sin ciclo válido reciente", "No recent successful cycle"),
           "warn",
         );
-      if (current !== "control" && !health.ready)
-        this.node(
-          banner,
-          "small",
-          t(
-            "Control no disponible. Consulta Diagnóstico.",
-            "Control unavailable. See Diagnostics.",
-          ),
-        );
+      if (current !== "control" && (!health.ready || this.dirty)) {
+        const helpText = controlHelp(banner,health,permitted);
+        const control = buttons.querySelector("[data-mode=control]");
+        control.title = helpText;
+        control.setAttribute("aria-describedby","glm-control-help");
+      } else if (this.dirty) {
+        this.node(banner,"small",t("Guarda o descarta antes de cambiar de modo.","Save or discard before switching mode."));
+      }
     };
     if (this.page === "summary") {
       if (this.dirty) {
+        master();
         this.node(
           main,
           "p",

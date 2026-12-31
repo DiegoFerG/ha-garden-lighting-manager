@@ -1,6 +1,8 @@
-# GLM 0.21.0-beta.2 · Development validation / Validación de desarrollo
+# GLM 0.21.0-beta.5 · Development validation / Validación de desarrollo
 
 ## English
+
+**Beta 5** — In Observation, authorize a test light with an external guard. Set the guard to a different state, make another authorized light unavailable, and start an observation session. Confirm Control remains disabled and the contextual help lists each blocker, affected lights and actual/required authority. Use the keyboard or touch to expand the help. Resolve each cause, stop the session and verify Control becomes available without automatic commands; switch to Control only with explicit field authorization. Repeat with unsaved edits, no authorized lights and the English and Spanish UI.
 
 **Beta 2** — Open Lights and expand a dimmer. Switch from Basic to Intermediate (brightness limits) and Advanced (external control). Check that an unsaved edit survives switching levels, then discard it. In Zones and groups, try creating a zone. In Buttons and inputs, open the button or switch guide. Cancel before saving and verify the devices are unchanged. Use Advanced for the maintenance checks below.
 
@@ -12,6 +14,8 @@
 6. Add GLM cards from the dashboard picker. Compare recent decisions and interventions against the panel. Check mobile, keyboard, light/dark themes and an empty selection. Help & support previews a local count-only report with versions. Review it before sharing publicly.
 
 ## Español
+
+**Beta 5** — En Observación, autoriza una luz de prueba con guardia externa. Cambia la guardia a un estado distinto, deja otra luz autorizada no disponible e inicia una sesión de observación. Comprueba que Control sigue deshabilitado y que la ayuda contextual enumera cada bloqueo, luces afectadas y autoridad actual/requerida. Despliega la ayuda con teclado o pantalla táctil. Resuelve cada causa, cancela la sesión y comprueba que Control se habilita sin órdenes automáticas; pasa a Control solo con autorización expresa para pruebas reales. Repite con cambios sin guardar, sin luces autorizadas y con la interfaz EN/ES.
 
 **Beta 2** — En Luces, despliega un regulador. Cambia de Básico a Intermedio (límites de intensidad) y a Avanzado (control externo). Comprueba que se conserva un cambio sin guardar y descártalo. En Zonas y grupos prueba a crear una zona. En Pulsadores y entradas abre el asistente de pulsador o interruptor. Cancela antes de guardar y comprueba que los dispositivos siguen igual. Usa Avanzado para las pruebas de mantenimiento.
 

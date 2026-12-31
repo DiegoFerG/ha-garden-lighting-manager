@@ -2,7 +2,7 @@
 
 [English](ROADMAP.md) · **Español** · [Issues abiertas](https://github.com/DiegoFerG/ha-global-lighting-manager/issues?q=is%3Aissue+is%3Aopen)
 
-**Plan aprobado: 30 de diciembre de 2026.** Punto de partida: 0.20.0 estable; rama develop en 0.21.0-beta.4 (beta publicada). Este documento describe objetivos de futuro, no funcionalidades ya implementadas ni fechas de publicación. La 1.0.0 será la primera versión completa y madura: ninguna de las capacidades de este roadmap se aplaza por defecto a post-1.0.
+**Plan aprobado: 30 de diciembre de 2026.** Punto de partida: 0.20.0 estable; rama develop en 0.21.0-beta.5 (beta candidata). Este documento describe objetivos de futuro, no funcionalidades ya implementadas ni fechas de publicación. La 1.0.0 será la primera versión completa y madura: ninguna de las capacidades de este roadmap se aplaza por defecto a post-1.0.
 
 **Condición de salida de 0.21:** identidad Global Lighting Manager, cambio de dominio y prueba de exportación/importación JSON v1 de Garden antes de la estable 0.21.0 ([#89](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/89)).
 

@@ -92,17 +92,26 @@ class Manager:
             and monotonic() - self.last_success < STALE_SECONDS
         )
 
+    def control_blockers(self):
+        """Explain the existing activation checks without issuing any commands."""
+        selected = [k for k, light in self.cfg["lights"].items() if light["live"]]
+        blockers = {}
+        if not self.healthy or self.pausing or not self.hass.is_running:
+            blockers["engine_not_ready"] = []
+        if not selected:
+            blockers["no_authorized_lights"] = []
+        if self.data["state"].get("sessions"):
+            blockers["active_sessions"] = []
+        for k in selected:
+            checks = self.status.get(k, {}).get("checks", {})
+            if not checks.get("ready"):
+                for reason in checks.get("reasons") or ["checks_pending"]:
+                    blockers.setdefault(reason, []).append(k)
+        return [dict(reason=reason, lights=lights) for reason, lights in blockers.items()]
+
     @property
     def ready(self):
-        selected = [k for k, l in self.cfg["lights"].items() if l["live"]]
-        return bool(
-            self.healthy
-            and selected
-            and not self.data["state"].get("sessions")
-            and all(
-                self.status.get(k, {}).get("checks", {}).get("ready") for k in selected
-            )
-        )
+        return not self.control_blockers()
 
     @property
     def errors(self):
@@ -146,6 +155,7 @@ class Manager:
         return dict(
             healthy=self.healthy,
             ready=self.ready,
+            control_blockers=self.control_blockers(),
             errors=self.errors,
             availability=self.availability.details,
             last_cycle=self.last_cycle.isoformat() if self.last_cycle else None,

@@ -26,6 +26,16 @@ El JSON v1 contiene configuración GLM, no es una copia integral de HA: no inclu
 
 Los tipos de tarjeta `custom:glm-*` no cambian. Global intenta migrar un único recurso Lovelace local existente a `/global_lighting_manager/glm-actions.js`; para recursos YAML o duplicados, corrígelo manualmente y recarga el navegador. Actualiza los enlaces `/garden-lighting` a `/global-lighting`, servicios `garden_lighting_manager.*` a `global_lighting_manager.*`, ID de entrada y entidades GLM en automatizaciones, tarjetas y supervisión externa. No hagas un reemplazo de los IDs de las luces físicas.
 
+### Si Control está deshabilitado
+
+En Estado o Diagnóstico, abre «¿Por qué no puedo activar Control?». Los permisos individuales de Luces no cambian el modo maestro ni conceden la autoridad externa. Guarda la configuración, autoriza las luces, comprueba el motor, la disponibilidad y las consignas. Si hay una guardia de autoridad, verifica el valor actual y el requerido y coordina la cesión desde el respaldo; no quites la guardia para forzar el control. Sin respaldo externo no es necesario configurar una guardia. Cancela las sesiones activas antes de activar Control; activarlo puede enviar órdenes inmediatamente.
+
+### Validación pendiente en la instalación real
+
+- [ ] Verificar servicios `global_lighting_manager.*`, entidades nuevas e ID de entrada de todas las automatizaciones externas.
+- [ ] Comprobar heartbeat, pérdida y retorno de autoridad de LOGO! (si existe), sin coexistencia con Garden.
+- [ ] Verificar tarjetas, gestos y programación tras reiniciar. Confirmar que Observación no emite órdenes.
+
 ## Regresión
 
 Si la prueba falla, mantén el respaldo a cargo de las luces, deshabilita Global y retira sus entradas y paquete antes de reinstalar Garden. Restaura la copia completa HA previa al cambio si necesitas recuperar entidades e históricos, o instala la misma versión Garden y usa su copia JSON en Observación. No actives ambos motores. Comprueba el recurso Lovelace y las automatizaciones del respaldo antes de restablecer Control.

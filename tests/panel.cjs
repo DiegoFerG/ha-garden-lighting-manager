@@ -650,9 +650,41 @@ async function test() {
   monitor.request = (...args) => calls.push(args);
   const control = () => monitor.root.querySelector("[data-mode=control]");
   assert(control().disabled);
+  assert.match(monitor.root.querySelector(".control-help").textContent, /No hay luces autorizadas/);
+  assert.equal(control().getAttribute("aria-describedby"), "glm-control-help");
+  sample.cfg.lights["light.demo"].live = true;
+  sample.cfg.lights["light.demo"].guard = "sensor.authority";
+  sample.cfg.lights["light.demo"].required = "HA";
+  sample.status["light.demo"].authority = "LOGO";
+  sample.health.control_blockers = [
+    {reason:"blocked",lights:["light.demo"]},
+    {reason:"unavailable",lights:["light.demo"]},
+    {reason:"active_sessions",lights:[]},
+  ];
+  monitor.draw();
+  assert(control().disabled);
+  const help = () => monitor.root.querySelector(".control-help").textContent;
+  assert.match(help(), /Actual: LOGO · Requerido: HA/);
+  assert.match(help(), /Luz no disponible/);
+  assert.match(help(), /Hay acciones activas/);
+  assert(monitor.root.querySelector(".control-help summary"));
+  monitor.h.language = "en";
+  monitor.draw();
+  assert.match(help(), /External authority blocked/);
+  assert.match(help(), /Current: LOGO · Required: HA/);
+  monitor.page = "log";
+  monitor.draw();
+  assert.match(help(), /Light unavailable/);
+  monitor.page = "summary";
+  monitor.h.language = "es";
+  sample.cfg.lights["light.demo"].guard = "";
+  sample.cfg.lights["light.demo"].required = "on";
+  delete sample.status["light.demo"].authority;
+  sample.health.control_blockers = [];
   sample.health.ready = true;
   sample.cfg.lights["light.demo"].live = true;
   monitor.draw();
+  assert.equal(monitor.root.querySelector(".control-help"), null);
   win.confirm = () => false;
   control().click();
   assert.equal(calls.length, 0);

@@ -2,6 +2,10 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## 0.21.0-beta.5
+
+Control readiness explains all blocking reasons and affected lights, including current and required external authority states, with accessible contextual guidance and links to Diagnostics and Lights. No automatic transfer of authority. Migration checklist and bilingual validation updated.
+
 ## 0.21.0-beta.4 (published prerelease)
 
 Rename to Global Lighting Manager; new HA domain, panel and resource paths. Preserve portable JSON v1 from Garden, import as a draft without control grants, add JSON file selection and block legacy entry coexistence. See the [migration guide](docs/en/migration-global.md).

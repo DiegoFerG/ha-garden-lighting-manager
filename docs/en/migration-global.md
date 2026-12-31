@@ -26,6 +26,16 @@ JSON v1 contains GLM configuration, not a complete HA backup: it excludes active
 
 Card types `custom:glm-*` remain unchanged. Global attempts to migrate a single existing local Lovelace module to `/global_lighting_manager/glm-actions.js`; for YAML resources or duplicates, update the URL manually and reload the browser. Update links from `/garden-lighting` to `/global-lighting`, services from `garden_lighting_manager.*` to `global_lighting_manager.*`, entry IDs and GLM entities in automations, cards and external supervision. Do not replace physical light entity IDs.
 
+### If Control is disabled
+
+In Overview or Diagnostics, open “Why can't I enable Control?”. Individual light permissions do not change the master mode or grant external authority. Save settings, authorize lights and check engine health, availability and targets. If a guard is configured, check its current and required states and coordinate handover from the external backup controller; do not remove the guard to force control. A standalone installation does not require an external guard. Stop active sessions before enabling Control; enabling it may immediately issue commands.
+
+### Pending field validation
+
+- [ ] Verify `global_lighting_manager.*` services, new entity IDs and entry IDs in external automations.
+- [ ] Verify heartbeat, loss and return of LOGO! authority (if present), without Garden coexistence.
+- [ ] Check cards, gestures and schedules after restart. Confirm Observation issues no commands.
+
 ## Rollback
 
 If the test fails, leave backup control in charge, disable Global and remove its entries and package before reinstalling Garden. Restore the complete pre-migration HA backup if entity registries and history must be recovered, or reinstall the same Garden release and use its JSON backup in Observation. Never activate both engines. Check the Lovelace module and backup automations before restoring Control.

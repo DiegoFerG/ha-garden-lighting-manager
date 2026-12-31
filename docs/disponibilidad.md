@@ -6,7 +6,7 @@
 
 Tras instalar GLM desde Marketplace, reinicia Home Assistant y recarga cada navegador o aplicación. GLM actualiza el parámetro `v` de los módulos existentes en Recursos gestionados desde la interfaz. Conserva los demás parámetros y avisa si encuentra duplicados. Revisa las entradas duplicadas antes de eliminar ninguna.
 
-En una primera instalación añade el módulo JavaScript solo si vas a utilizar las tarjetas. Para recursos YAML usa `/global_lighting_manager/glm-actions.js?v=0.21.0-beta.4` y recarga los recursos. Si falla la sincronización, revisa el registro y edita el recurso existente sin duplicarlo.
+En una primera instalación añade el módulo JavaScript solo si vas a utilizar las tarjetas. Para recursos YAML usa `/global_lighting_manager/glm-actions.js?v=0.21.0-beta.5` y recarga los recursos. Si falla la sincronización, revisa el registro y edita el recurso existente sin duplicarlo.
 
 ## Luces y estilos
 
