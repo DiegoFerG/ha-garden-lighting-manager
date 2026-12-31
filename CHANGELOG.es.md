@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## 0.21.0-beta.7
+
+Diagnóstico guiado por luz desde la vista Básica (#52): real/objetivo, origen, bloqueos simultáneos, condiciones nocturnas pendientes, confirmación de entrega y enlaces de revisión sin órdenes físicas. Sigue pendiente la prueba real de anochecer de beta 6.
+
 ## 0.21.0-beta.6
 
 Condiciones continuas solo de noche en destinos de acciones activas (#92), umbral solar configurable, selección global/individual/zona/grupo e indicador de espera en panel y tarjetas. Descubrir, ignorar, recuperar y adoptar luces HA como borrador sin permisos (#50); conservar referencias al sustituir/eliminar y recuperar revisiones (#48, #49).
