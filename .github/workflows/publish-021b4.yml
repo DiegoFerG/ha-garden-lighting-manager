@@ -1,0 +1,48 @@
+name: Publish GLM 0.21 beta 4
+on:
+  push:
+    branches: [release/publish-021b4]
+    paths: [.github/workflows/publish-021b4.yml]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish and verify the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET: 71490a70749aec95e53315fbaadf9736d8cf861d
+        run: |
+          set -euo pipefail
+          tag=v0.21.0-beta.4
+          test "$(gh api repos/$GH_REPO/git/ref/heads/feature/global-lighting-manager --jq .object.sha)" = "$TARGET"
+          stable=$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)
+          test "$stable" = v0.20.0
+          gh release create "$tag" --target "$TARGET" --prerelease --latest=false --title "Global Lighting Manager $tag" --notes-file - <<'NOTES'
+          ## English
+
+          First Global Lighting Manager prerelease. This is a new Home Assistant integration domain, not an in-place Garden update.
+
+          - Public and internal identity changed to Global Lighting Manager; legacy integration coexistence guard.
+          - Garden JSON v1 import as a draft with all live permissions disabled; local JSON file selection.
+          - Update the dashboard resource and review external entities and automation references; GLM card types remain unchanged.
+          - Regression tests, HA 2026.11.0 and stable smoke tests, HACS and hassfest checks passed.
+
+          **Before installing, export Garden settings, verify independent backup control, remove Garden, and restart Home Assistant.** A complete HA backup is recommended for users who need to preserve histories, entity registries and external automations. Do not run both integrations together. See the [migration guide](https://github.com/DiegoFerG/ha-garden-lighting-manager/blob/v0.21.0-beta.4/docs/en/migration-global.md). Field acceptance remains pending.
+
+          ## Español
+
+          Primera versión de pruebas de Global Lighting Manager. El dominio de Home Assistant cambia: no es una actualización directa de Garden.
+
+          - Nueva identidad pública e interna y protección frente a la coexistencia con Garden.
+          - Importación del JSON v1 de Garden como borrador, sin permisos reales de control; selección de archivo local.
+          - Actualiza el recurso Lovelace y revisa entidades y automatizaciones externas; se mantienen los tipos de tarjetas GLM.
+          - Regresión, pruebas de HA 2026.11.0 y estable, HACS y hassfest superadas.
+
+          **Antes de instalar, exporta la configuración de Garden, comprueba el respaldo independiente, elimina Garden y reinicia Home Assistant.** Se recomienda una copia completa de HA a quienes necesiten conservar históricos, registros de entidades y automatizaciones externas. No ejecutes ambas integraciones a la vez. Consulta la [guía de migración](https://github.com/DiegoFerG/ha-garden-lighting-manager/blob/v0.21.0-beta.4/docs/migracion-global.md). La aceptación de campo sigue pendiente.
+          NOTES
+          test "$(gh api repos/$GH_REPO/commits/$tag --jq .sha)" = "$TARGET"
+          gh api repos/$GH_REPO/releases/tags/$tag --jq 'select(.prerelease and (.draft|not)) | .html_url' | grep -F '/releases/tag/v0.21.0-beta.4'
+          test "$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)" = "$stable"
