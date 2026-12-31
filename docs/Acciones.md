@@ -38,7 +38,7 @@ En **Luces → Pulsadores e interruptores**, pulsa **＋ Asociación** y elige u
 - Para eventos del bus de HA, elige **Automatización HA**. Guarda y usa los dos identificadores del editor en la acción de la automatización. Evita asociar dos veces el mismo evento. No uses como disparador una salida controlada por la propia regla.
 
 ```yaml
-action: garden_lighting_manager.run_input
+action: global_lighting_manager.run_input
 data:
   entry_id: "sustituir_por_la_instalacion"
   input_id: "sustituir_por_la_asociacion"

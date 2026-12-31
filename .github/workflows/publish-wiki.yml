@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: github.repository == 'DiegoFerG/ha-garden-lighting-manager' && ((github.event_name == 'release' && !github.event.release.prerelease && !github.event.release.draft) || ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main'))
+    if: github.repository == 'DiegoFerG/ha-global-lighting-manager' && ((github.event_name == 'release' && !github.event.release.prerelease && !github.event.release.draft) || ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -39,7 +39,7 @@ jobs:
         run: |
           set -euo pipefail
           latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
-          version=$(python -c 'import json; print(json.load(open("custom_components/garden_lighting_manager/manifest.json"))["version"])')
+          version=$(python -c 'import json; print(json.load(open("custom_components/global_lighting_manager/manifest.json"))["version"])')
           if [[ "$latest" != "v$version" || ( -n "$RELEASE_TAG" && "$RELEASE_TAG" != "$latest" ) ]]; then
             echo "::error::Documentation must match the latest published stable release: $latest"
             exit 1

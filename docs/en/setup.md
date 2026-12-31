@@ -29,7 +29,7 @@ Effects are resolved by priority from 1 to 79, start time and ID. Blocks are app
 The optional trigger compares the exact internal state, for example `binary_sensor.example` and `on`. Only a known transition counts. Leaving that state can cancel the action if configured. For other conditions, use the switches or this action in an HA automation, with the identifiers from the switch's attributes.
 
 ```yaml
-action: garden_lighting_manager.set_effect
+action: global_lighting_manager.set_effect
 data:
   entry_id: REPLACE_ME
   effect: arrival
@@ -76,13 +76,13 @@ name: Configure lighting
 icon: mdi:cog
 tap_action:
   action: navigate
-  navigation_path: /garden-lighting
+  navigation_path: /global-lighting
 ```
 
-To open a section directly, append `?section=lights`, `collections`, `profiles`, `matrix`, `log`, `effects` or `backup` as the section value. For example, `/garden-lighting?section=log` opens Diagnostics when the panel loads. Check the button before hiding sidebar access. This preference is global, persists across restarts and does not change permissions. In developer tools, use the same action with `visible: true` to restore access.
+To open a section directly, append `?section=lights`, `collections`, `profiles`, `matrix`, `log`, `effects` or `backup` as the section value. For example, `/global-lighting?section=log` opens Diagnostics when the panel loads. Check the button before hiding sidebar access. This preference is global, persists across restarts and does not change permissions. In developer tools, use the same action with `visible: true` to restore access.
 
 ```yaml
-action: garden_lighting_manager.set_panel_visible
+action: global_lighting_manager.set_panel_visible
 data:
   visible: false
 ```
@@ -95,7 +95,7 @@ name: Path light
 icon: mdi:lightbulb
 tap_action:
   action: perform-action
-  perform_action: garden_lighting_manager.set_light
+  perform_action: global_lighting_manager.set_light
   data:
     entry_id: REPLACE_ME
     light: light.example
@@ -111,7 +111,7 @@ In **Lights → Confirmation and alerts**, set 0–5 retries and an initial dela
 Diagnostics shows the last command, attempts and confirmation. If a command fails permanently, GLM stops retrying that same target. It can recover when the expected value is received. A new target, restored connection or permission, saving the configuration, or restarting can begin a new series. Attempt history is in memory. Use the Diagnostics button or this action to retry a failure. GLM recalculates the current target.
 
 ```yaml
-action: garden_lighting_manager.retry_light
+action: global_lighting_manager.retry_light
 data:
   entry_id: REPLACE_ME
   light: light.example

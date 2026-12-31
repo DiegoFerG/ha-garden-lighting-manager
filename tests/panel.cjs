@@ -1,11 +1,11 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const { JSDOM } = require("jsdom");
-const win = new JSDOM("<body></body>", { runScripts: "outside-only", url: "https://homeassistant.local/garden-lighting" }).window;
+const win = new JSDOM("<body></body>", { runScripts: "outside-only", url: "https://homeassistant.local/global-lighting" }).window;
 win.structuredClone = structuredClone;
 win.confirm = () => true;
 win.eval(
-  fs.readFileSync("custom_components/garden_lighting_manager/panel.js", "utf8"),
+  fs.readFileSync("custom_components/global_lighting_manager/panel.js", "utf8"),
 );
 const app = win.document.createElement("glm-panel");
 const messages = [];
@@ -199,7 +199,7 @@ async function test() {
     assert.equal(app.style.colorScheme, darkMode ? "dark" : "light");
     assert.equal(root.querySelector("header h2"), title);
   }
-  assert.equal(title.textContent, "Garden Lighting Manager");
+  assert.equal(title.textContent, "Global Lighting Manager");
   const nav = root.querySelector("nav");
   assert.equal(app.page, "summary");
   assert.equal(nav.querySelectorAll("ha-icon").length, 7);
@@ -619,6 +619,15 @@ async function test() {
   click("Previsualizar importación");
   assert.equal(app.data.cfg.lights["light.demo"].live, false);
   assert.equal(Object.values(app.data.cfg.zones)[0].name, "Piscina");
+  backup.cfg.lights["light.demo"].live = false;
+  assert.deepEqual(JSON.parse(JSON.stringify(app.data.cfg)), backup.cfg);
+  click("Copias");
+  const invalidArea = root.querySelector("textarea");
+  invalidArea.value = JSON.stringify({version: 2, cfg: backup.cfg});
+  click("Previsualizar importación");
+  assert.match(root.querySelector("output").textContent, /Formato inválido/);
+  assert.deepEqual(JSON.parse(JSON.stringify(app.data.cfg)), backup.cfg);
+  assert(root.querySelector('input[type="file"]'));
   assert.equal(messages.length, 6);
   const monitor = win.document.createElement("glm-panel");
   const sample = structuredClone(data);
@@ -1074,7 +1083,7 @@ async function test() {
   assert.equal(heading.querySelector("ha-icon"), null);
   win.eval(
     fs.readFileSync(
-      "custom_components/garden_lighting_manager/glm-actions.js",
+      "custom_components/global_lighting_manager/glm-actions.js",
       "utf8",
     ),
   );
@@ -1333,7 +1342,7 @@ async function test() {
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
     assert.equal(calls.length, 3);
-    assert.equal(calls[0][0], "garden_lighting_manager");
+    assert.equal(calls[0][0], "global_lighting_manager");
     assert.equal(calls[0][1], "set_light");
     assert.equal(calls[0][2].brightness, 65);
     assert.equal(calls[1][2].brightness, 0);

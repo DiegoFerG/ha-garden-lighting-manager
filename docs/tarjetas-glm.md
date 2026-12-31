@@ -4,7 +4,7 @@ Gestos de entradas físicas y condiciones de luminosidad, permisos por luz, revi
 
 [English](en/lovelace-cards.md) · **Español** · [Índice de documentación](es/index.md)
 
-Todas las tarjetas GLM usan el mismo módulo JavaScript que `custom:glm-actions`. Después de instalar GLM, reinicia Home Assistant, actualiza el parámetro `?v=` del recurso existente `/garden_lighting_manager/glm-actions.js` y recarga el navegador una vez. Evita registrar el módulo dos veces.
+Todas las tarjetas GLM usan el mismo módulo JavaScript que `custom:glm-actions`. Después de instalar GLM, reinicia Home Assistant, actualiza el parámetro `?v=` del recurso existente `/global_lighting_manager/glm-actions.js` y recarga el navegador una vez. Evita registrar el módulo dos veces.
 
 En el panel, elige **Editar → Añadir tarjeta**, busca GLM y selecciona la instalación. Si se repite el nombre, usa el identificador de la entrada para distinguirla.
 
@@ -51,7 +51,7 @@ power_entities:
 - El editor permite ajustar el título, el tamaño del texto, el color del título y el detalle. Restablecer el diseño conserva los filtros.
 - La potencia se detecta si hay un único sensor en W del mismo dispositivo. Usa `power_entities` en YAML para indicar un sensor concreto si hay varios. También se admiten los atributos de luz `power_w` y `current_power_w`.
 - En diagnóstico, activa **Ocultar sin incidencias** (`hide_ok: true`) para ocultar el contenido cuando no haya avisos. Desactiva esta opción para comprobar la tarjeta.
-- En luces, **Mostrar controles** requiere un administrador para enviar órdenes. En modo Control, Encender solicita el brillo manual de la luz, Apagar solicita 0 y Auto retira la orden manual. GLM procesa las tres mediante `garden_lighting_manager.set_light`. Pueden actuar físicamente sobre las luces. Para una primera comprobación usa `controls: false`.
+- En luces, **Mostrar controles** requiere un administrador para enviar órdenes. En modo Control, Encender solicita el brillo manual de la luz, Apagar solicita 0 y Auto retira la orden manual. GLM procesa las tres mediante `global_lighting_manager.set_light`. Pueden actuar físicamente sobre las luces. Para una primera comprobación usa `controls: false`.
 
 ### Cronología
 
@@ -95,11 +95,11 @@ El resumen añade una etiqueta de modo, iconos de escenas y acciones, y la cuent
 Esta versión conserva la configuración de las tarjetas. No requiere recrear tarjetas, cambiar los identificadores de instalación ni modificar las automatizaciones.
 
 1. Guarda una copia de seguridad de Home Assistant y la configuración del panel.
-2. En HACS o Marketplace, instala `v0.20.0`. Reinicia Home Assistant.
+2. En HACS o Marketplace, instala `v0.21.0-beta.4` cuando esté publicada. Reinicia Home Assistant.
 3. En **Ajustes → Paneles → Recursos**, edita el módulo JavaScript existente. Las seis tarjetas (incluidas las acciones rápidas) comparten una única URL.
 
    ```text
-   /garden_lighting_manager/glm-actions.js?v=0.20.0
+   /global_lighting_manager/glm-actions.js?v=0.21.0-beta.4
    ```
 
 4. Recarga el navegador y vuelve a abrir la aplicación móvil. Comprueba en el editor de Luces que aparecen Lista, Cuadrícula, Compacto y Ultracompacto. El parámetro de la URL renueva la caché. Comprueba la versión instalada en el gestor de actualizaciones.

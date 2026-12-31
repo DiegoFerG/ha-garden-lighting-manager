@@ -4,7 +4,7 @@
 
 ## Our community
 
-Garden Lighting Manager (GLM) welcomes users, contributors and maintainers of all backgrounds and experience levels. We aim to make the project useful, accessible and welcoming. English and Spanish are equally welcome in discussions, issues and contributions.
+Global Lighting Manager (GLM) welcomes users, contributors and maintainers of all backgrounds and experience levels. We aim to make the project useful, accessible and welcoming. English and Spanish are equally welcome in discussions, issues and contributions.
 
 ## Expected conduct
 
@@ -35,7 +35,7 @@ If you experience or witness unacceptable conduct, use GitHub's built-in reporti
 
 Provide only relevant information, such as links to the affected content and a brief description of the behavior. Do not publicly disclose personal information or sensitive details. Maintainers will handle concerns as discreetly as possible, subject to the need to investigate and moderate effectively.
 
-For technical security vulnerabilities, use the separate [security policy](SECURITY.md). For routine bugs and questions, use [Issues](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues) or [Discussions](https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions).
+For technical security vulnerabilities, use the separate [security policy](SECURITY.md). For routine bugs and questions, use [Issues](https://github.com/DiegoFerG/ha-global-lighting-manager/issues) or [Discussions](https://github.com/DiegoFerG/ha-global-lighting-manager/discussions).
 
 ---
 
@@ -45,7 +45,7 @@ For technical security vulnerabilities, use the separate [security policy](SECUR
 
 ### Nuestra comunidad
 
-Garden Lighting Manager (GLM) da la bienvenida a usuarios, colaboradores y responsables de mantenimiento de cualquier procedencia y nivel de experiencia. Queremos que el proyecto sea útil, accesible y acogedor. Tanto el inglés como el español son bienvenidos en los debates, las incidencias y las contribuciones.
+Global Lighting Manager (GLM) da la bienvenida a usuarios, colaboradores y responsables de mantenimiento de cualquier procedencia y nivel de experiencia. Queremos que el proyecto sea útil, accesible y acogedor. Tanto el inglés como el español son bienvenidos en los debates, las incidencias y las contribuciones.
 
 ### Conducta esperada
 
@@ -76,4 +76,4 @@ Si sufres o presencias una conducta inaceptable, utiliza las opciones de denunci
 
 Aporta únicamente información pertinente, como enlaces al contenido afectado y una breve descripción de la conducta. No publiques datos personales ni detalles sensibles. Los responsables de mantenimiento tratarán los informes con la máxima discreción posible, teniendo en cuenta la necesidad de investigar y moderar eficazmente.
 
-Para vulnerabilidades técnicas, utiliza la [política de seguridad](SECURITY.md). Para errores y consultas ordinarias, utiliza [Issues](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues) o [Discussions](https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions).
+Para vulnerabilidades técnicas, utiliza la [política de seguridad](SECURITY.md). Para errores y consultas ordinarias, utiliza [Issues](https://github.com/DiegoFerG/ha-global-lighting-manager/issues) o [Discussions](https://github.com/DiegoFerG/ha-global-lighting-manager/discussions).

@@ -417,7 +417,7 @@ window.customCards ??= [];
 if (!window.customCards.some((card) => card.type === "glm-actions"))
   window.customCards.push({
     type: "glm-actions",
-    name: "GLM · Garden Lighting Manager",
+    name: "GLM · Global Lighting Manager",
     description: "Acciones rápidas · Quick actions",
     preview: false,
   });
@@ -1189,7 +1189,7 @@ class DashboardCard extends HTMLElement {
     );
     try {
       const { rows, zone } = await h.callWS({
-        type: "garden_lighting_manager/plan",
+        type: "global_lighting_manager/plan",
         entry: c.entry_id,
         lights: keys,
         hours: Number(c.hours || 24),
@@ -1373,7 +1373,7 @@ class DashboardCard extends HTMLElement {
         try {
           const data = { entry_id: a.entry_id, light: k };
           if (value != null) data.brightness = Math.round(value);
-          await h.callService("garden_lighting_manager", "set_light", data);
+          await h.callService("global_lighting_manager", "set_light", data);
         } catch (e) {
           this.failure = e.message || t("Orden rechazada", "Command failed");
         } finally {

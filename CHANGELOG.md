@@ -2,6 +2,10 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## 0.21.0-beta.4 (unreleased)
+
+Rename to Global Lighting Manager; new HA domain, panel and resource paths. Preserve portable JSON v1 from Garden, import as a draft without control grants, add JSON file selection and block legacy entry coexistence. See the [migration guide](docs/en/migration-global.md).
+
 ## 0.21.0-beta.3 (unreleased)
 
 Reconcile the stable branch and development CI, preserve beta 2 behavior and complete bilingual documentation for physical inputs, energy and public data. Marketplace and real-installation acceptance remain mandatory before the 0.21.0 stable release.
@@ -45,13 +49,13 @@ Stable release with scene forecasts, timeline and ultra-compact cards, clearer s
 
 - Stable release of RC.1 with the same lighting logic. Includes customizable actions, scene icons and colors, visual card editors, summary, lights, diagnostics and next change cards.
 - Field validation covered control handover, restart recovery and an extended night across midnight. Brief connectivity losses can temporarily affect diagnostics for all lights sharing an authority sensor (#10, #11).
-- Restart Home Assistant and update the existing JavaScript module to `/garden_lighting_manager/glm-actions.js?v=0.18.0`. Reload each client. See [the dashboard guide](docs/en/lovelace-cards.md).
+- Restart Home Assistant and update the existing JavaScript module to `/global_lighting_manager/glm-actions.js?v=0.18.0`. Reload each client. See [the dashboard guide](docs/en/lovelace-cards.md).
 
 ## 0.18.0-rc.1
 
 - First release candidate for 0.18. No functional changes from beta 8. Updated versions, installation guidance and validation notes for #8.
 - Includes the summary, next change, lights and diagnostics cards alongside quick actions. Existing dashboards and lighting rules are preserved.
-- Restart Home Assistant, then update the existing module to `/garden_lighting_manager/glm-actions.js?v=0.18.0-rc.1` and reload each client. See [the dashboard guide](docs/en/lovelace-cards.md).
+- Restart Home Assistant, then update the existing module to `/global_lighting_manager/glm-actions.js?v=0.18.0-rc.1` and reload each client. See [the dashboard guide](docs/en/lovelace-cards.md).
 
 ## 0.18.0-beta.8
 

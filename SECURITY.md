@@ -4,11 +4,11 @@
 
 ## Supported versions
 
-GLM is currently in pre-1.0 development. Security fixes are prioritized for the latest stable release, and reports concerning the latest active pre-release are also welcome. Previous versions may not receive backported fixes. Please check the [releases](https://github.com/DiegoFerG/ha-garden-lighting-manager/releases) page for the latest version.
+GLM is currently in pre-1.0 development. Security fixes are prioritized for the latest stable release, and reports concerning the latest active pre-release are also welcome. Previous versions may not receive backported fixes. Please check the [releases](https://github.com/DiegoFerG/ha-global-lighting-manager/releases) page for the latest version.
 
 ## Reporting a vulnerability
 
-Please use [GitHub private vulnerability reporting](https://github.com/DiegoFerG/ha-garden-lighting-manager/security/advisories/new) to report security issues confidentially. Do not disclose exploitable details in public issues, discussions, screenshots or logs.
+Please use [GitHub private vulnerability reporting](https://github.com/DiegoFerG/ha-global-lighting-manager/security/advisories/new) to report security issues confidentially. Do not disclose exploitable details in public issues, discussions, screenshots or logs.
 
 Include, where relevant:
 
@@ -21,7 +21,7 @@ Never include credentials, tokens, private URLs, precise locations or personal d
 
 Reports will be reviewed and prioritized according to severity and reproducibility. The project is community-maintained and cannot promise a fixed response or resolution time. Please coordinate publication of details with the maintainers so users can receive a fix or mitigation where possible.
 
-For ordinary bugs or feature requests, use [Issues](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/new/choose); for general questions, use [Discussions](https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions).
+For ordinary bugs or feature requests, use [Issues](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/new/choose); for general questions, use [Discussions](https://github.com/DiegoFerG/ha-global-lighting-manager/discussions).
 
 ---
 
@@ -31,11 +31,11 @@ For ordinary bugs or feature requests, use [Issues](https://github.com/DiegoFerG
 
 ### Versiones compatibles
 
-GLM se encuentra en desarrollo previo a la versión 1.0. Las correcciones de seguridad se priorizan para la última versión estable y también se aceptan informes relativos a la versión preliminar activa más reciente. Es posible que no se publiquen correcciones para versiones anteriores. Consulta la página de [versiones](https://github.com/DiegoFerG/ha-garden-lighting-manager/releases) para identificar la última versión.
+GLM se encuentra en desarrollo previo a la versión 1.0. Las correcciones de seguridad se priorizan para la última versión estable y también se aceptan informes relativos a la versión preliminar activa más reciente. Es posible que no se publiquen correcciones para versiones anteriores. Consulta la página de [versiones](https://github.com/DiegoFerG/ha-global-lighting-manager/releases) para identificar la última versión.
 
 ### Notificación de vulnerabilidades
 
-Utiliza la [notificación privada de vulnerabilidades de GitHub](https://github.com/DiegoFerG/ha-garden-lighting-manager/security/advisories/new) para comunicar problemas de seguridad de forma confidencial. No publiques detalles explotables en incidencias, debates, capturas ni registros públicos.
+Utiliza la [notificación privada de vulnerabilidades de GitHub](https://github.com/DiegoFerG/ha-global-lighting-manager/security/advisories/new) para comunicar problemas de seguridad de forma confidencial. No publiques detalles explotables en incidencias, debates, capturas ni registros públicos.
 
 Incluye, cuando proceda:
 
@@ -48,4 +48,4 @@ Nunca incluyas credenciales, tokens, URLs privadas, ubicaciones exactas ni datos
 
 Los informes se revisarán y priorizarán según su gravedad y reproducibilidad. El proyecto es mantenido por la comunidad y no puede garantizar plazos fijos de respuesta o resolución. Coordina la publicación de los detalles con los responsables del proyecto para facilitar una corrección o mitigación cuando sea posible.
 
-Para errores ordinarios y propuestas de mejora, utiliza [Issues](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/new/choose); para consultas generales, [Discussions](https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions).
+Para errores ordinarios y propuestas de mejora, utiliza [Issues](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/new/choose); para consultas generales, [Discussions](https://github.com/DiegoFerG/ha-global-lighting-manager/discussions).

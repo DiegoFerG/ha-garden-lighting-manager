@@ -4,7 +4,7 @@ Physical input gestures and lux conditions, individual control permissions, conf
 
 **English** · [Español](../tarjetas-glm.md) · [Documentation index](index.md)
 
-All GLM cards use the same JavaScript module as `custom:glm-actions`. After installing GLM, restart Home Assistant, update the `?v=` parameter of the existing `/garden_lighting_manager/glm-actions.js` resource, and reload the browser once. Do not register the module twice.
+All GLM cards use the same JavaScript module as `custom:glm-actions`. After installing GLM, restart Home Assistant, update the `?v=` parameter of the existing `/global_lighting_manager/glm-actions.js` resource, and reload the browser once. Do not register the module twice.
 
 On the dashboard, choose **Edit → Add card**, search for GLM and select the installation. If names are duplicated, use the entry identifier to distinguish them.
 
@@ -51,7 +51,7 @@ power_entities:
 - The editor supports title, text size, title color and detail settings. Resetting the layout preserves filters.
 - Power is detected if the same device has a single sensor in W. Use `power_entities` in YAML to specify a particular sensor if there are several. The light attributes `power_w` and `current_power_w` are also supported.
 - In Diagnostics, enable **Hide when healthy** (`hide_ok: true`) to hide content when there are no alerts. Disable this option to check the card.
-- In Lights, **Show controls** requires an administrator to send commands. In Control mode, On requests the manual brightness, Off requests 0 and Auto removes the manual command. GLM processes all three through `garden_lighting_manager.set_light`. They may physically operate the lights. For the first check, use `controls: false`.
+- In Lights, **Show controls** requires an administrator to send commands. In Control mode, On requests the manual brightness, Off requests 0 and Auto removes the manual command. GLM processes all three through `global_lighting_manager.set_light`. They may physically operate the lights. For the first check, use `controls: false`.
 
 ### Timeline
 
@@ -95,11 +95,11 @@ The summary includes a mode label, scene and action icons and a countdown to the
 This version retains card configuration. It does not require cards to be recreated, installation identifiers to be changed or automations to be modified.
 
 1. Back up Home Assistant and the dashboard configuration.
-2. In HACS or Marketplace, install `v0.20.0`. Restart Home Assistant.
+2. In HACS or Marketplace, install `v0.21.0-beta.4` once published. Restart Home Assistant.
 3. In **Settings → Dashboards → Resources**, edit the existing JavaScript module. The six cards (including quick actions) share one URL.
 
    ```text
-   /garden_lighting_manager/glm-actions.js?v=0.20.0
+   /global_lighting_manager/glm-actions.js?v=0.21.0-beta.4
    ```
 
 4. Reload the browser and reopen the mobile app. Check that the Lights editor offers List, Grid, Compact and Ultra compact. The URL parameter refreshes the cache. Verify the installed version in the update manager.

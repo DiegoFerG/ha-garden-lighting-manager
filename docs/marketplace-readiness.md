@@ -5,14 +5,14 @@ Issue #51: first catalog submission targeted for stable 0.21.0, only after a ful
 ## Repository readiness
 
 - Repository is public, unarchived; description, topics, issues and MIT license were confirmed on 2026-12-30.
-- Integration domain: `garden_lighting_manager`; install directory: `custom_components/garden_lighting_manager/`; verify against Home Assistant Core including its development branch before submission.
+- Integration domain: `global_lighting_manager`; install directory: `custom_components/global_lighting_manager/`; verify against Home Assistant Core including its development branch before submission.
 - Required manifest metadata, `hacs.json`, README and brand icon are present. Official validators are authoritative.
 - Marketplace validation (`hacs/action`) runs without ignores. Hassfest runs on pushes, PRs and daily.
 - Existing Python/JavaScript regression, lint and Home Assistant smoke tests remain enabled. The smoke matrix tests the Marketplace introduction version (2026.11.0) and current stable. This is a proposed compatibility test floor, not yet a claim of minimum compatibility.
 - Verify clean install, upgrade from previous stable, permissions, restart/unload and authority recovery on a real/test Home Assistant installation, with Observation mode first. Record the results before declaring a minimum HA version in hacs.json.
 - Maintain bilingual documentation; publish stable wiki with the release.
 - After all checks pass, publish a full non-prerelease GitHub release. Do not edit historical tags or submit an unverified release.
-- Owner forks `hacs/default`, creates a separate branch, adds `DiegoFerG/ha-garden-lighting-manager` in sorted order to the `integration` JSON list, opens PR from their personal account. Complete the template truthfully with the stable release URL and successful Marketplace (no ignores) and hassfest runs. Do not request reviews. Wait for catalog approval and verify install from catalog without a custom URL.
+- Owner forks `hacs/default`, creates a separate branch, adds `DiegoFerG/ha-global-lighting-manager` in sorted order to the `integration` JSON list, opens PR from their personal account. Complete the template truthfully with the stable release URL and successful Marketplace (no ignores) and hassfest runs. Do not request reviews. Wait for catalog approval and verify install from catalog without a custom URL.
 
 ## Español
 

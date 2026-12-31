@@ -147,7 +147,7 @@ class ManagerTests(IsolatedAsyncioTestCase):
     async def test_duplicate_owner(self):
         cfg = deepcopy(self.m.cfg)
         cfg["lights"][LIGHT]["live"] = True
-        self.hass.data["garden_lighting_manager"]["second"] = NS(cfg=cfg)
+        self.hass.data["global_lighting_manager"]["second"] = NS(cfg=cfg)
         with self.assertRaises(ValueError):
             await self.m.run("save", 0, cfg)
         self.call.assert_not_called()

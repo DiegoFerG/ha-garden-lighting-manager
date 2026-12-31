@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 path = (
     Path(__file__).resolve().parents[1]
     / "custom_components"
-    / "garden_lighting_manager"
+    / "global_lighting_manager"
 )
 module = types.ModuleType("glm")
 module.__path__ = [str(path)]
