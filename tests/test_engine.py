@@ -39,6 +39,41 @@ class Regression(unittest.TestCase):
         self.c = e.validate(e.initial([LIGHT]))
         self.s = {}
 
+    def test_switch_gesture_solar_auto(self):
+        for key in ("switch.projector", LIGHT):
+            cfg = e.initial([key])
+            cfg["lights"][key].update(live=True, manual=75)
+            binding = dict(id="press", kind="event", entity="event.key", gesture="single_push",
+                           command="toggle_auto", axis="light", target=key, period="night")
+            cfg["inputs"] = [binding]
+            e.validate(cfg)
+            obj = types.SimpleNamespace(attributes={})
+            manager = types.SimpleNamespace(
+                hass=types.SimpleNamespace(states={key: obj}), input_reports={},
+                read=lambda k: None, brightness=lambda k: 10, status={})
+            state = {"manual": {}, "sessions": {}}
+
+            def press(night):
+                data = dict(old_state=types.SimpleNamespace(state="a", attributes={}),
+                            new_state=types.SimpleNamespace(state="b", attributes={"event_type": "single_push"}))
+                e.inputs.apply(manager, cfg, state, "trigger", "event.key", data, {}, 1, True,
+                               solar=lambda angle: night)
+
+            press(False)
+            press(None)
+            self.assertFalse(state["manual"])
+            press(True)
+            self.assertEqual(state["manual"][key]["level"], 100 if key.startswith("switch.") else 75)
+            press(False)
+            self.assertIn(key, state["manual"])
+            press(True)
+            self.assertNotIn(key, state["manual"])
+            binding["period"] = "always"
+            press(False)
+            self.assertIn(key, state["manual"])
+            press(False)
+            self.assertFalse(state["manual"])
+
     def test_existing_action_switch(self):
         from types import SimpleNamespace
         from unittest.mock import patch

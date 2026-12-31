@@ -1000,9 +1000,14 @@ async function test() {
   };
   pushGesture("t1","single_push");
   aliasButton("Detectar entrada").click();
+  pushGesture("down","btn_down");
+  pushGesture("up","btn_up");
   pushGesture("t2","double_push");
+  assert(monitor.root.querySelector("dialog strong").textContent.includes("Pulsación doble"));
+  assert(monitor.isLamp("switch.projector"));
+  assert.deepEqual([...monitor.lampModes("switch.projector")],["onoff"]);
   assert(!sample.cfg.inputs);
-  aliasButton("Usar · event.key · double_push").click();
+  aliasButton("Usar este gesto").click();
   assert.equal(sample.cfg.inputs[0].gesture,"double_push");
   assert(!monitor.captureInput);
   aliasButton("Detectar aquí").click();
