@@ -104,6 +104,7 @@ class LightsOn(SensorEntity):
                 for axis in ("zones", "groups")
             },
             zone_parents={k: v.get("parent", "") for k, v in cfg.get("zones", {}).items()},
+            group_zones={k: v.get("zones", []) for k, v in cfg.get("groups", {}).items()},
             light_details={
                 k: {
                     "profile": cfg["profiles"].get(light["profile"], {}).get("name"),

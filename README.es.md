@@ -76,6 +76,8 @@ Si actualizas desde 0.1.0, se conserva la entrada y se inicializan las luces ori
 
 En **Zonas y grupos** crea zonas por ubicación y grupos por función. Marca los miembros de cada conjunto y guarda. Una luz admite varias zonas y grupos. Estas etiquetas solo organizan las luces en GLM. No cambian el cableado, el controlador ni los permisos de envío de órdenes.
 
+- Despliega las zonas físicas en el árbol alfabético. Usa **Nueva subzona** o selecciona una zona superior en su editor. Una zona superior incluye automáticamente sus descendientes; las luces compartidas cuentan una vez.
+- En un grupo funcional, marca **Zonas completas** y las luces individuales adicionales. La pertenencia se actualiza al cambiar las zonas vinculadas e incluye sus descendientes. No se puede borrar una zona vinculada hasta desvincularla del grupo.
 - En **Estado** filtra las tarjetas sin cambiar las acciones. Desmarca los filtros para ver todas las luces.
 - En **Acciones → Destinatarios → Zonas y grupos** selecciona una o varias zonas o grupos. Basta coincidir con una opción de cada categoría seleccionada. Por ejemplo, Piscina y Grupo 2 incluye solo los miembros de ese grupo dentro de la piscina. Una luz que coincide varias veces se procesa una sola vez.
 - Al guardar cambios de miembros se recalculan también las acciones en curso. Los ajustes individuales se conservan y solo se aplican dentro de la selección. Al volver al modo individual o global vuelven a contar todos los ajustes guardados. Desvincula las acciones antes de eliminar una zona o grupo.

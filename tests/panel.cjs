@@ -530,11 +530,11 @@ async function test() {
     ["+ Nuevo grupo", "Grupo 2"],
   ]) {
     click(button);
-    const card = root.querySelector(".collection-list[open]");
-    const input = card.querySelector("input");
+    const card = [...root.querySelectorAll(".collection-list[open]")].find(el=>el.dataset.collectionAxis===(button.includes("zona")?"zones":"groups"));
+    const input = card.querySelector('input[data-field="name"]');
     input.value = name;
     input.dispatchEvent(new win.Event("input"));
-    card.querySelector("input[type=checkbox]").click();
+    card.querySelector("input[data-light-member]").click();
     assert.match(card.querySelector("summary").textContent, /1 luz/);
   }
   // The new hierarchy is additive: legacy collections keep their identifiers.
@@ -545,8 +545,35 @@ async function test() {
   assert.equal(app.zonePath(cfg, poolId), "Jardín / Piscina");
   assert.equal(Object.hasOwn(app.zoneParents(cfg, "garden"), poolId), false);
   assert.equal(app.actionLevel(cfg, { all:false, scope:{zones:["garden"],groups:[]}, level:75, targets:{} }, "light.demo"),75);
+  const grpId=Object.keys(cfg.groups).find(id=>cfg.groups[id].name==="Grupo 2");
+  cfg.zones.bbq={name:"Barbacoa",parent:"garden",members:["light.demo"]};
+  app.collectionOpen.add([app.data.entry,"zones","garden"].join("/"));
+  app.collectionOpen.add([app.data.entry,"groups",grpId].join("/"));
+  app.redraw();
+  const garden=root.querySelector('[data-collection-id="garden"]');
+  assert(garden.open);
+  assert.deepEqual([...garden.querySelectorAll(".zone-children > .zone-node > summary strong")].map(el=>el.textContent),["Barbacoa","Piscina"]);
+  assert.match(garden.querySelector("summary").textContent,/1 luz/);
+  const grp=root.querySelector('[data-collection-id="'+grpId+'"]');
+  grp.querySelector('[data-zone-ref="garden"]').click();
+  assert.deepEqual(Array.from(cfg.groups[grpId].zones),["garden"]);
+  assert.deepEqual(Array.from(app.collectionMembers(cfg,"groups",grpId)),["light.demo"]);
+  assert.match(grp.querySelector("summary").textContent,/1 luz/);
+  assert.match(root.querySelector('[data-collection-id="garden"]').textContent,/subzonas/);
+  grp.querySelector('[data-zone-ref="bbq"]').click();
+  const bbq=root.querySelector('[data-collection-id="bbq"]');
+  const deleteBbq=[...bbq.querySelectorAll("button")].find(b=>b.textContent==="Eliminar");
+  assert(deleteBbq.disabled);
+  assert.match(bbq.textContent,/desvincula estos grupos/);
+  grp.querySelector('[data-zone-ref="bbq"]').click();
+  assert.equal(deleteBbq.disabled,false);
+  grp.querySelector('[data-zone-ref="garden"]').click();
+  assert.equal(cfg.groups[grpId].zones.length,0);
+  delete cfg.groups[grpId].zones;
   delete cfg.zones[poolId].parent;
   delete cfg.zones.garden;
+  delete cfg.zones.bbq;
+  app.redraw();
   click("Piscina");
   click("Grupo 2");
   const profileSelect = root.querySelector('.page-content select[data-field="profile"]');

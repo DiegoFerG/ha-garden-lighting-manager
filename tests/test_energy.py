@@ -134,7 +134,12 @@ class EnergyTests(TestCase):
             status={},
         )
         reg = NS(async_get=lambda k: NS(device_id="lamp"))
+        m.cfg["zones"] = {"garden": dict(name="Garden", members=[]),
+                          "pool": dict(name="Pool", members=[LIGHT], parent="garden")}
+        m.cfg["groups"] = {"path": dict(name="Path", members=[LIGHT], zones=["garden", "pool"])}
         found = collect(m, reg)[LIGHT]
+        self.assertEqual(found["scopes"].count("groups/path"), 1)
+        self.assertIn("zones/garden", found["scopes"])
         self.assertEqual(found["w"], 2000)
         self.assertEqual(found["kwh"], 0.002)
         states["sensor.extra"] = NS(

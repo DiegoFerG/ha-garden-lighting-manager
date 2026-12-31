@@ -128,7 +128,8 @@ def snapshot(m):
 
         return dict(
             name=group["name"],
-            **({"parent": group.get("parent", "")} if axis == "zones" else {}),
+            **({"parent": group.get("parent", "")} if axis == "zones"
+               else {"zone_ids": group.get("zones", [])}),
             total=len(members),
             known=len(readings("actual")),
             on=sum(v > 0 for v in readings("actual")),

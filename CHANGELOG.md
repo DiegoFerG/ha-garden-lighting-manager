@@ -2,6 +2,10 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## 0.21.0-beta.9
+
+Expandable alphabetical zone tree, contextual subzone creation, parent editing and retained expansion in the current panel session. Groups can include complete zones (and descendants) plus individual lights; all targets are resolved dynamically and deduplicated. Linked zones cannot be deleted while referenced. Existing flat/individual memberships and permissions are unchanged. Export before updating; restore a matching older export when downgrading. (#96)
+
 ## 0.21.0-beta.8
 
 Optional parent zones and inherited membership (#96). Parent targets, inputs, filters, energy and public summaries resolve descendants once; existing flat zones remain unchanged. Parent selector and effective paths in Zones and groups; complete tree/group UX follows in beta 9. Back up configuration before updating; restore a pre-beta-8 export before downgrading.

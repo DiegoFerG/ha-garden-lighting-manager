@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## 0.21.0-beta.9
+
+Árbol de zonas desplegable y alfabético, alta contextual de subzonas, cambio de zona superior y conservación del despliegue durante la sesión del panel. Los grupos admiten zonas completas (y descendientes) además de luces individuales; los destinos se resuelven dinámicamente sin duplicados. No se pueden eliminar zonas vinculadas a grupos. Pertenencias anteriores y permisos intactos. Exporta antes de actualizar y restaura una copia anterior compatible al retroceder. (#96)
+
 ## 0.21.0-beta.8
 
 Zonas superiores opcionales y pertenencia heredada (#96). Destinos, entradas, filtros, energía y resúmenes públicos incluyen descendientes sin duplicados; las zonas planas existentes se mantienen. Selector de zona superior y rutas en Zonas y grupos; árbol y grupos transversales completos en beta 9. Exporta la configuración antes de actualizar y restaura una copia anterior a beta 8 si retrocedes.
