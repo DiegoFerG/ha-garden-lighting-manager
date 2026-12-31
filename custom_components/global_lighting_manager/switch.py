@@ -60,7 +60,12 @@ class Effect(SwitchEntity):
     def extra_state_attributes(self):
         effects = self.manager.cfg["effects"]
         item = effects.get(self.key, {})
+        pending = [c["reason"] for row in getattr(self.manager, "status", {}).values()
+                   for c in row.get("candidates", []) if c["id"] == self.key
+                   and c["reason"] in ("waiting_night", "condition_unknown")]
         return dict(
+            pending_count=len(pending),
+            pending_unknown="condition_unknown" in pending,
             effect=self.key,
             glm_action=True,
             action_name=item.get("name", self.key),

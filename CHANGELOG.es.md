@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## 0.21.0-beta.6
+
+Condiciones continuas solo de noche en destinos de acciones activas (#92), umbral solar configurable, selección global/individual/zona/grupo e indicador de espera en panel y tarjetas. Descubrir, ignorar, recuperar y adoptar luces HA como borrador sin permisos (#50); conservar referencias al sustituir/eliminar y recuperar revisiones (#48, #49).
+
 ## 0.21.0-beta.5
 
 La preparación de Control explica los bloqueos y las luces afectadas, incluido el estado actual y el requerido de la autoridad externa, con ayuda contextual accesible y enlaces a Diagnóstico y Luces. No se transfiere automáticamente la autoridad. Checklist de migración y validación bilingüe actualizado.

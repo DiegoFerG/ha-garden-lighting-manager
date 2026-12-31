@@ -19,7 +19,7 @@ from .availability import Availability, authorized
 from .exceptions import Agenda
 from .exceptions import calendars as calendar_ids
 from .journal import Journal
-from .schedule import build, expiry
+from .schedule import application_states, build, expiry
 
 DOMAIN = "global_lighting_manager"
 MODES = ("observe", "control", "inhibited")
@@ -597,11 +597,12 @@ class Manager:
                 staged, cfg, state, op, key, value, calendars, ts,
                 candidate["mode"] == "control" and self.hass.is_running and not self.pausing,
             )
+            application = application_states(cfg, state, now, self.location, due)
             if op == "save":
                 plan = {}
                 for k in newly_live:
                     light = cfg["lights"][k]
-                    result = engine.resolve(cfg, state, k, calendars.get(light["profile"], []), ts, held.get(k))
+                    result = engine.resolve(cfg, state, k, calendars.get(light["profile"], []), ts, held.get(k), application)
                     if self.mode == "control":
                         engine.check(not self.pausing and self.healthy and self.hass.is_running,
                                      "Engine not ready")
@@ -650,7 +651,7 @@ class Manager:
             self.faults.intersection_update(cfg["lights"])
             for k, l in cfg["lights"].items():
                 events = calendars.get(l["profile"], [])
-                result = engine.resolve(cfg, state, k, events, ts, held.get(k))
+                result = engine.resolve(cfg, state, k, events, ts, held.get(k), application)
                 self.status[k] = result
                 if result["upcoming"]:
                     due.append(result["upcoming"][0])
