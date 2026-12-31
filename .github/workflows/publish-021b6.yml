@@ -1,0 +1,49 @@
+name: Publish GLM 0.21 beta 6
+on:
+  push:
+    branches: [release/publish-021b6]
+    paths: [.github/workflows/publish-021b6.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish and verify the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET: 223b3ec751ca226021a976299bf88d5e50d0f045
+        run: |
+          set -euo pipefail
+          tag=v0.21.0-beta.6
+          test "$(gh api repos/$GH_REPO/git/ref/heads/feature/021-beta6 --jq .object.sha)" = "$TARGET"
+          for run in 52958932346 52958932359; do
+            test "$(gh api repos/$GH_REPO/actions/runs/$run --jq .head_sha)" = "$TARGET"
+            test "$(gh api repos/$GH_REPO/actions/runs/$run --jq .conclusion)" = success
+          done
+          stable=$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)
+          test "$stable" = v0.20.0
+          gh release create "$tag" --target "$TARGET" --prerelease --latest=false --title "Global Lighting Manager $tag" --notes-file - <<'NOTES'
+          ## English
+
+          - Continuous night-only application conditions for all or selected action targets (lights, zones, groups). Configurable solar threshold (default −6°); active sessions, duration, priorities and safety guards are preserved. Pending targets are shown in Overview, Diagnostics and action cards.
+          - Discover, ignore, restore and adopt HA lights individually or in a batch as unauthorized drafts, with optional zone and functional classification.
+          - Preserve condition references when replacing/removing lights; copy revision snapshots before restoring them.
+          - 108 Python tests, JavaScript, HA 2026.11.0 and stable, Marketplace/HACS and hassfest passed.
+
+          Export your current GLM settings before updating (keep the pre-beta-6 backup for rollback). In Marketplace choose Install another version and explicitly select v0.21.0-beta.6 if the domain warning appears. Do not uninstall Global. Restart HA and refresh your browser. Existing actions remain unchanged unless you configure application conditions. Solar condition implemented; other environmental conditions and field acceptance remain pending.
+
+          ## Español
+
+          - Condiciones continuas «Solo de noche» para todos o parte de los destinos de la acción (luces, zonas y grupos). Umbral solar configurable (−6° por defecto); se respetan sesión, duración, prioridades y salvaguardas. Estado, Diagnóstico y tarjetas muestran los destinos pendientes.
+          - Descubrir, ignorar, recuperar y adoptar luces HA individualmente o en lote, como borrador sin permisos, con zona y clasificación opcionales.
+          - Conservación de referencias de condiciones al sustituir o retirar luces; copia de revisiones antes de recuperarlas.
+          - 108 pruebas Python, JavaScript, HA 2026.11.0 y estable, Marketplace/HACS y hassfest superadas.
+
+          Exporta la configuración actual de GLM antes de actualizar (conserva esa copia previa para una regresión). En Marketplace, si aparece el aviso de dominio, elige Instalar otra versión y selecciona expresamente v0.21.0-beta.6. No desinstales Global. Reinicia HA y recarga el navegador. Las acciones existentes no cambian hasta configurar sus condiciones de aplicación. La condición solar está implementada; otras condiciones ambientales y la aceptación de campo quedan pendientes.
+          NOTES
+          test "$(gh api repos/$GH_REPO/commits/$tag --jq .sha)" = "$TARGET"
+          gh api repos/$GH_REPO/releases/tags/$tag --jq 'select(.prerelease and (.draft|not)) | .html_url' | grep -F '/releases/tag/v0.21.0-beta.6'
+          test "$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)" = "$stable"
