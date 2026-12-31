@@ -121,5 +121,7 @@ class DynamicActions(IsolatedAsyncioTestCase):
             e.validate(invalid)
         invalid=deepcopy(cfg)
         invalid["discovery"]["ignored"]=["switch.other"]
+        e.validate(invalid)
+        invalid["discovery"]["ignored"]=["sensor.other"]
         with self.assertRaises(ValueError):
             e.validate(invalid)
