@@ -535,9 +535,8 @@ class GlobalPanel extends HTMLElement {
   setupLight(cfg){
     const t=this.t.bind(this),{d,body}=this.inspectDialog(t("Añadir luz","Add light"));
     body.classList.add("glm-guide");
-    const options=Object.fromEntries(Object.entries(this.h.states).filter(([id])=>this.isLamp(id)&&!cfg.lights[id]).map(([id,s])=>[id,s.attributes.friendly_name||id]));
-    const form={id:Object.keys(options)[0],name:t("Iluminación","Lighting"),level:100,time:"23:15",action:false,transition:3,zone:"",guard:"",required:"on"};
-    if(!form.id)return this.node(body,"p",t("No hay luces nuevas disponibles.","No new lights available."));
+    const scope={value:"recommended"};
+    const form={id:Object.keys(this.candidateOptions(cfg))[0]||"",name:t("Iluminación","Lighting"),level:100,time:"23:15",action:false,transition:3,zone:"",guard:"",required:"on"};
     const bindings=[];
     let step=0;
     const draw=()=>{
@@ -545,7 +544,7 @@ class GlobalPanel extends HTMLElement {
       this.node(body,"h3",(step+1)+" / 4 · "+[t("Luz","Light"),t("Horario","Schedule"),t("Entradas opcionales","Optional inputs"),t("Revisión","Review")][step]);
       const binary=this.lampModes(form.id)?.join()==="onoff";
       if(binary)form.level=100;
-      if(step===0)this.field(body,form,"id",t("Luz","Light"),options);
+      if(step===0)this.candidatePicker(body,cfg,form,"id",t("Luz","Light"),scope);
       if(step===1){
         this.field(body,form,"name",t("Nombre del perfil","Profile name"));
         if(!binary){
@@ -579,7 +578,7 @@ class GlobalPanel extends HTMLElement {
           this.button(row,t("Quitar","Remove"),()=>{bindings.splice(i,1);draw()});
         });
       }
-      const summary=options[form.id]+" · "+form.name+" · "+t("Ocaso","Sunset")+" → "+(binary?"ON":form.level+" %")+" · "+form.time+" → OFF";
+      const summary=(this.h.states[form.id]?.attributes?.friendly_name||form.id)+" · "+form.name+" · "+t("Ocaso","Sunset")+" → "+(binary?"ON":form.level+" %")+" · "+form.time+" → OFF";
       if(step===3){
         if(form.zone)this.node(body,"p",cfg.zones[form.zone].name);
         if(form.guard)this.node(body,"p",form.guard+" · "+form.required);
@@ -591,6 +590,7 @@ class GlobalPanel extends HTMLElement {
       if(step)this.button(body,t("Atrás","Back"),()=>{step--;draw()});
       const error=this.node(body,"p");error.setAttribute("role","alert");
       this.button(body,step===3?t("Añadir al borrador","Add to draft"):t("Siguiente","Next"),()=>{
+        if(step===0&&!form.id)return error.textContent=t("Selecciona una luz o muestra otros candidatos.","Select a light or show other candidates.");
         if(step===1&&(!form.name.trim()||!form.time))return error.textContent=t("Revisa nombre y hora.","Check name and time.");
         if(step===1&&(!binary&&!(form.transition>=0&&form.transition<=300)||form.guard&&!form.required.trim()))return error.textContent=t("Revisa la transición (0–300 s) y el estado permitido.","Check transition (0–300 s) and allowed state.");
         if(step===2&&bindings.some(b=>!b.entity||b.kind==="event"&&!b.gesture.trim()||this.inputConflict({inputs:[...(cfg.inputs||[]),...bindings]},b)||b.policy==="timer"&&!(b.seconds>=1&&b.seconds<=604800)))return error.textContent=t("Revisa las entradas, gestos repetidos y duración.","Check inputs, duplicate gestures and duration.");
@@ -920,10 +920,66 @@ class GlobalPanel extends HTMLElement {
     return cfg.inputs.some(r => r !== b && r.entity === b.entity &&
       tokens(r).some(x => tokens(b).includes(x)));
   }
+  // Eligibility is not a recommendation: any device switch may be chosen
+  // deliberately, but never offer GLM's own control switches (feedback loop).
   isLamp(id) {
     return id.startsWith("light.") || (id.startsWith("switch.") &&
-      !["config","diagnostic"].includes(this.h.entities?.[id]?.entity_category) &&
       this.h.entities?.[id]?.platform!=="global_lighting_manager");
+  }
+  candidateMetadata(k) {
+    const entity=this.h.entities?.[k]||{},device=this.h.devices?.[entity.device_id]||{};
+    const area=this.h.areas?.[entity.area_id||device.area_id]||{};
+    const attrs=this.h.states[k]?.attributes||{};
+    const labels=[...(entity.labels||[]),...(device.labels||[]),...(area.labels||[])]
+      .map(id=>this.h.labels?.[id]?.name||id);
+    const normalize=v=>String(v||"").normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/[_./-]+/g," ");
+    const name=normalize([k,attrs.friendly_name,entity.name,entity.original_name,device.name_by_user,device.name, ...labels].filter(Boolean).join(" "));
+    const context=normalize([name,entity.platform,device.manufacturer,device.model].filter(Boolean).join(" "));
+    const lighting=/\b(light|lights|lighting|lamp|lamps|bulb|bulbs|spotlight|floodlight|lantern|led|dimmer|luz|luces|iluminacion|lampara|lamparas|bombilla|farol|faroles|foco|focos|proyector|projector|aplique|apliques)\b/.test(name);
+    const unrelated=/\b(vehicle|vehicles|car|cars|coche|coches|vehiculo|vehiculos|toyota|mytoyota|steering|volante|hazard|flasher|flashers|printer|printers|impresora|impresoras|bambu|prusa|heater|heating|calefaccion|ventilador|fan|pump|bomba|siren|sirena|alarm|alarma|lock|cerradura|reboot|restart|reinicio|firmware|update|actualizacion)\b/.test(context);
+    const category=entity.entity_category||attrs.entity_category;
+    const outdoorRelay=/\bshelly\b/.test(context)&&/\b(garden|jardin|patio|terrace|terraza|porch|porche|pool|piscina)\b/.test(normalize(name+" "+area.name));
+    const recommended=this.isLamp(k)&&!["config","diagnostic"].includes(category)&&!unrelated&&(k.startsWith("light.")||lighting||outdoorRelay);
+    return {areaName:area.name||"",manufacturer:device.manufacturer||"",platform:entity.platform||"",labels,
+      type:this.lampModes(k)?.length?(this.lampModes(k).join()==="onoff"?"binary":"dimmer"):"unknown",
+      recommended,score:(lighting?2:0)+(area.name?1:0)};
+  }
+  candidateScopes() {
+    const t=this.t.bind(this);
+    return {recommended:t("Iluminación sugerida","Suggested lighting"),lights:t("Todas las luces (light.*)","All lights (light.*)"),
+      switches:t("Todos los relés e interruptores (switch.*)","All relays and switches (switch.*)"),
+      all:t("Todas las entidades compatibles","All compatible entities")};
+  }
+  candidateMatches(k,scope,meta=this.candidateMetadata(k)) {
+    if(!this.isLamp(k))return false;
+    return scope==="all"||scope==="lights"&&k.startsWith("light.")||scope==="switches"&&k.startsWith("switch.")||scope==="recommended"&&meta.recommended;
+  }
+  candidateOptions(cfg,scope="recommended") {
+    const ignored=new Set(cfg.discovery?.ignored||[]);
+    return Object.fromEntries(Object.keys(this.h.states)
+      .filter(k=>!cfg.lights[k]&&!ignored.has(k)&&this.candidateMatches(k,scope))
+      .sort((a,b)=>this.candidateMetadata(b).score-this.candidateMetadata(a).score||
+        (this.h.states[a].attributes.friendly_name||a).localeCompare(this.h.states[b].attributes.friendly_name||b))
+      .map(k=>[k,this.h.states[k].attributes.friendly_name||k]));
+  }
+  candidatePicker(parent,cfg,obj,key,title,scope={value:"recommended"}) {
+    const t=this.t.bind(this);
+    const holder=this.node(parent,"div",null,"candidate-picker");
+    const filters=this.field(holder,scope,"value",t("Mostrar candidatos","Show candidates"),this.candidateScopes());
+    filters.dataset.field="candidate-scope";
+    const choices=this.field(holder,obj,key,title,{"":"—",...this.candidateOptions(cfg,scope.value)});
+    const note=this.node(holder,"small",t("Los demás dispositivos están ocultos por defecto. Muestra otros candidatos para elegirlos expresamente.","Other devices are hidden by default. Show other candidates to choose them explicitly."));
+    const refresh=()=>{
+      const options=this.candidateOptions(cfg,scope.value);
+      choices.replaceChildren(new Option("—",""),...Object.entries(options).map(([k,v])=>new Option(v,k)));
+      if(!Object.hasOwn(options,obj[key]))obj[key]="";
+      choices.value=obj[key];
+      note.textContent=scope.value==="recommended"?t("Los demás dispositivos están ocultos por defecto. Muestra otros candidatos para elegirlos expresamente.","Other devices are hidden by default. Show other candidates to choose them explicitly."):t("Comprueba que el dispositivo controla iluminación antes de añadirlo. No se autorizará automáticamente.","Check that the device controls lighting before adding it. It will not be authorized automatically.");
+    };
+    filters.oninput=()=>{scope.value=filters.value;refresh()};
+    choices.oninput=()=>{obj[key]=choices.value};
+    refresh();
+    return choices;
   }
   lampModes(id) {
     return id?.startsWith("switch.")?["onoff"]:this.h.states[id]?.attributes?.supported_color_modes;
@@ -2721,7 +2777,7 @@ summary{min-height:44px;padding-block:10px}
 .fold>summary{padding:10px 14px}
 .fold .editor{line-height:1.75}
 .filters{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
-.add-light{display:flex;align-items:end;gap:6px}.add-light label{min-width:0;margin:4px 0;flex:0 1 420px}.add-light select{width:100%}
+.add-light{display:flex;align-items:end;gap:6px}.add-light label{min-width:0;margin:4px 0;flex:0 1 420px}.add-light select{width:100%}.candidate-picker{display:grid;min-width:0;gap:4px}.candidate-picker label{min-width:0}.candidate-picker select{width:100%}.add-light .candidate-picker{flex:1;max-width:620px}
 .filters input::placeholder{color:var(--glm-muted);opacity:1}
 .filters input{flex:1 1 200px;min-width:0}
 .filters details{flex-basis:100%;margin:0}
@@ -4566,17 +4622,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
     if (this.page === "lights") {
       const id = { v: "" };
       const addRow = this.node(main, "div", null, "add-light");
-      const choice = this.field(addRow, id, "v", t("Nueva luz", "New light"), {
-        "": "—",
-        ...Object.fromEntries(
-          Object.keys(this.h.states)
-            .filter((k) => this.isLamp(k) && !lights.includes(k))
-            .map((k) => [k, friendly(k)]),
-        ),
-      });
-      choice.oninput = () => {
-        id.v = choice.value;
-      };
+      this.candidatePicker(addRow,cfg,id,"v",t("Nueva luz","New light"));
       this.button(addRow, "＋", () => {
         if (id.v) {
           cfg.lights[id.v] = {
@@ -4601,7 +4647,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       const ignored=()=>new Set(cfg.discovery?.ignored||[]);
       const heading=this.node(discovery,"summary");
       const content=this.node(discovery,"div",null,"editor glm-guide");
-      const prefs={status:"pending",capability:"all",query:"",zone:"",purpose:""};
+      const prefs={status:"pending",scope:"recommended",capability:"all",query:"",zone:"",purpose:""};
       const picked=new Set();
       const purposeLabels={"":t("Sin clasificar","Unclassified"),path:t("Paso","Path"),ambient:t("Ambiental","Ambient"),
         decorative:t("Decorativa","Decorative"),task:t("Trabajo","Task"),safety:t("Seguridad","Safety")};
@@ -4609,13 +4655,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       const filters=this.node(content,"div",null,"discovery-filters");
       const list=this.node(content,"div");
       const selection=this.node(content,"div");
-      const info=k=>{
-        const entity=this.h.entities?.[k],device=this.h.devices?.[entity?.device_id];
-        const area=entity?.area_id||device?.area_id;
-        const areaName=this.h.areas?.[area]?.name||"";
-        const capability=this.lampModes(k);
-        return {areaName,manufacturer:device?.manufacturer||"",type:capability?.length?(capability.join()==="onoff"?"binary":"dimmer"):"unknown"};
-      };
+      const info=k=>this.candidateMetadata(k);
       const status=k=>cfg.lights[k]?"managed":ignored().has(k)?"ignored":"pending";
       const setIgnored=(k,on)=>{
         const ids=ignored();if(on)ids.add(k);else ids.delete(k);
@@ -4623,6 +4663,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       };
       const fieldOptions=(key,label,options)=>this.field(filters,prefs,key,label,options,()=>drawDiscovery());
       fieldOptions("status",t("Estado","Status"),{pending:t("Pendientes","Pending"),ignored:t("Ignoradas","Ignored"),managed:t("Gestionadas","Managed"),all:t("Todas","All")});
+      fieldOptions("scope",t("Mostrar candidatos","Show candidates"),this.candidateScopes());
       fieldOptions("capability",t("Capacidad","Capability"),{all:t("Todas","All"),binary:t("Encendido/apagado","On/off"),dimmer:t("Regulable/color","Dimmable/color"),unknown:t("Desconocida","Unknown")});
       fieldOptions("query",t("Nombre, área o fabricante","Name, area or manufacturer"),null);
       this.field(selection,prefs,"zone",t("Zona para la selección","Zone for selection"),{"":t("Sugerir por área HA","Suggest from HA area"),none:t("Sin zona","No zone"),...Object.fromEntries(Object.keys(cfg.zones||{}).map(k=>[k,this.zonePath(cfg,k)]))});
@@ -4645,13 +4686,15 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         this.revealLight=plan[0].k;this.redraw();
       });
       const drawDiscovery=()=>{
-        heading.textContent=t("Descubrir y adoptar luces","Discover and adopt lights")+" · "+allLights.filter(k=>status(k)==="pending").length;
+        const visible=k=>(prefs.scope==="recommended"&&status(k)!=="pending")||this.candidateMatches(k,prefs.scope);
+        for(const k of picked)if(!visible(k))picked.delete(k);
+        heading.textContent=t("Descubrir y adoptar luces","Discover and adopt lights")+" · "+allLights.filter(k=>status(k)==="pending"&&visible(k)).length;
         list.replaceChildren();
         const q=prefs.query.toLowerCase();
         for(const k of allLights){
           const state=status(k),meta=info(k);
-          if(prefs.status!=="all"&&state!==prefs.status||prefs.capability!=="all"&&meta.type!==prefs.capability||
-             ![friendly(k),k,meta.areaName,meta.manufacturer].join(" ").toLowerCase().includes(q))continue;
+          if(!visible(k)||prefs.status!=="all"&&state!==prefs.status||prefs.capability!=="all"&&meta.type!==prefs.capability||
+             ![friendly(k),k,meta.areaName,meta.manufacturer,meta.platform,...meta.labels].join(" ").toLowerCase().includes(q))continue;
           const row=this.node(list,"div",null,"row");
           const name=[friendly(k),k,meta.areaName,meta.manufacturer].filter(Boolean).join(" · ");
           if(state==="pending"){
@@ -4836,7 +4879,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         }).disabled=!l.live;
         this.button(maintenance,t("Buscar asociaciones","Find associations"),()=>this.directory(cfg,(page,area)=>{this.page=page;this.navArea=area;this.draw()},k));
         this.node(maintenance,"p",t("El destino queda en observación. Revisa autoridad, sensor local, medidor y REST. No se transfieren intervenciones activas ni se borra la entidad de Home Assistant.","The destination stays in observation. Review authority, local sensor, meter and REST. Active overrides are not transferred. Home Assistant entities are retained."));
-        const target=this.field(maintenance,{next:""},"next",t("Destino","Destination"),{"":"—",...Object.fromEntries(Object.keys(this.h.states).filter(x=>this.isLamp(x)&&!cfg.lights[x]).map(x=>[x,friendly(x)]))});
+        const target=this.candidatePicker(maintenance,cfg,{next:""},"next",t("Destino","Destination"));
         for(const [copy,title] of [[false,t("Sustituir","Replace")],[true,t("Duplicar","Duplicate")]])this.button(maintenance,title,()=>{
           const next=target.value;if(!next)return target.focus();
           const modes=this.lampModes(next)||[];
