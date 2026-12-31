@@ -19,7 +19,7 @@ from .availability import Availability, authorized
 from .exceptions import Agenda
 from .exceptions import calendars as calendar_ids
 from .journal import Journal
-from .schedule import application_states, build, expiry
+from .schedule import application_states, build, expiry, night_state
 
 DOMAIN = "global_lighting_manager"
 MODES = ("observe", "control", "inhibited")
@@ -185,6 +185,8 @@ class Manager:
         colors = (
             set(state.attributes.get("supported_color_modes") or []) if state else set()
         )
+        if k.startswith("switch."):
+            colors = {"onoff"}
         actual = self.brightness(k)
         authority = self.read(light["guard"])
         scheduled = bool(light["enabled"] and light["profile"])
@@ -282,6 +284,8 @@ class Manager:
             return None
         if s.state == "off":
             return 0
+        if key.startswith("switch."):
+            return 100
         raw = s.attributes.get("brightness")
         modes = set(s.attributes.get("supported_color_modes") or [])
         if raw is None:
@@ -596,6 +600,7 @@ class Manager:
             held = inputs.apply(
                 staged, cfg, state, op, key, value, calendars, ts,
                 candidate["mode"] == "control" and self.hass.is_running and not self.pausing,
+                solar=lambda threshold: night_state(now, self.location, threshold, due),
             )
             application = application_states(cfg, state, now, self.location, due)
             if op == "save":
@@ -758,14 +763,14 @@ class Manager:
                     continue
                 params = {"entity_id": k}
                 entity = self.hass.states.get(k)
-                colors = entity.attributes.get("supported_color_modes", [])
+                colors = ["onoff"] if k.startswith("switch.") else entity.attributes.get("supported_color_modes", [])
                 if target and target < 100 and set(colors or []) == {"onoff"}:
                     report.update(phase="not_dimmable", next=None)
                     result["gate"] = "not_dimmable"
                     continue
                 if target and set(colors or []) != {"onoff"}:
                     params["brightness_pct"] = round(target)
-                if entity.attributes.get("supported_features", 0) & 32:
+                if not k.startswith("switch.") and entity.attributes.get("supported_features", 0) & 32:
                     params["transition"] = result["transition"]
                 if len(self.inflight) >= 3:
                     report.update(phase="recalculating")
@@ -866,7 +871,7 @@ class Manager:
                     self.ack[k] = signature
                 else:
                     await self.hass.services.async_call(
-                        "light", "turn_on" if target else "turn_off", params, blocking=True
+                        k.split(".", 1)[0], "turn_on" if target else "turn_off", params, blocking=True
                     )
                 if current():
                     self.faults.discard(k)

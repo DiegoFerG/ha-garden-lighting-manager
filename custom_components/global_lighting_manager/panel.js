@@ -144,7 +144,7 @@ class GlobalPanel extends HTMLElement {
   }
   levelLabel(keys,n){
     if(n==null)return "—";
-    const labels=new Set(keys.map(k=>this.h.states[k]?.attributes?.supported_color_modes?.join()==="onoff"&&[0,100].includes(n)
+    const labels=new Set(keys.map(k=>this.lampModes(k)?.join()==="onoff"&&[0,100].includes(n)
       ? (n?this.t("Encendida","On"):this.t("Apagada","Off")) : n+" %"));
     return [...labels].join(" / ");
   }
@@ -280,7 +280,7 @@ class GlobalPanel extends HTMLElement {
         field("target",axes[m.axis],targets,draw);
         if(kind==="input"){
           if(m.axis==="effect"&&!["start","stop","toggle_action"].includes(m.command))m.command="start";
-          field("command",t("Orden","Command"),m.axis==="effect"?{start:t("Activar","Start"),stop:t("Cancelar","Stop"),toggle_action:t("Alternar","Toggle")}:{toggle:t("Alternar","Toggle"),on:"On",off:"Off",auto:"Auto",...(expert?{force:t("Forzar","Force")}:{})});
+          field("command",t("Orden","Command"),m.axis==="effect"?{start:t("Activar","Start"),stop:t("Cancelar","Stop"),toggle_action:t("Alternar","Toggle")}:{toggle:t("Alternar","Toggle"),on:"On",off:"Off",auto:"Auto",toggle_auto:t("Conmutar encendido / Automático","Toggle on / Auto"),...(expert?{force:t("Forzar","Force")}:{})});
           if(!basic&&m.axis!=="effect"){
             field("policy",t("Duración","Duration"),{next:t("Hasta la próxima escena","Until next scene"),timer:t("Temporizador","Timer")},draw);
             if(m.policy==="timer")number("seconds",t("Segundos","Seconds"),1,604800);
@@ -305,7 +305,7 @@ class GlobalPanel extends HTMLElement {
             const ambient=m.actionType==="ambient";
             number("duration",ambient?t("Minutos (0 hasta cancelar)","Minutes (0 until cancelled)"):t("Minutos","Minutes"),ambient?0:1,525600);
           }
-          if(m.axis==="light"&&this.h.states[m.target]?.attributes?.supported_color_modes?.join()==="onoff"){
+          if(m.axis==="light"&&this.lampModes(m.target)?.join()==="onoff"){
             if(![0,100].includes(m.level))m.level=100;
             field("level",t("Estado","State"),{0:"OFF",100:"ON"},v=>{m.level=Number(v)});
           }else number("level",t("Nivel (%)","Level (%)"),0,100);
@@ -328,7 +328,7 @@ class GlobalPanel extends HTMLElement {
         const members=["input","action","event","meter"].includes(kind)?(m.axis==="light"?[m.target]:this.collectionMembers(cfg,m.axis+"s",m.target)):m.members;
         if(["assign","action","event","input"].includes(kind)&&!members.length&&m.axis!=="effect")return fail(t("Selecciona al menos una luz.","Select at least one light."));
         if(["input","event"].includes(kind)&&!m.entity)return fail(t("Elige la entidad de entrada.","Choose the input entity."));
-        if(["action","event","profile"].includes(kind)&&![0,100].includes(m.level)&&members.some(k=>this.h.states[k]?.attributes.supported_color_modes?.join()==="onoff"))return fail(t("Usa 0 o 100 % con luces binarias.","Use 0 or 100% for binary lights."));
+        if(["action","event","profile"].includes(kind)&&![0,100].includes(m.level)&&members.some(k=>this.lampModes(k)?.join()==="onoff"))return fail(t("Usa 0 o 100 % con luces binarias.","Use 0 or 100% for binary lights."));
         const summary=[name],steps=[];let reviewMembers=members;
         if(["profile","assign"].includes(kind)&&members.length)summary.push(t("Se activará el horario de las luces seleccionadas.","Scheduling will be enabled for selected lights."));
         if(kind==="schedule")summary.push(m.enabled?t("Habilitada","Enabled"):t("Deshabilitada","Disabled"));
@@ -396,7 +396,7 @@ class GlobalPanel extends HTMLElement {
     const t=this.t.bind(this),{d,body}=this.inspectDialog(t("Crear escena","Create scene"));
     body.classList.add("glm-guide");
     const keys=Object.keys(cfg.lights).filter(k=>cfg.lights[k].profile===id&&cfg.lights[k].enabled);
-    const binary=keys.some(k=>this.h.states[k]?.attributes?.supported_color_modes?.join()==="onoff");
+    const binary=keys.some(k=>this.lampModes(k)?.join()==="onoff");
     const rule={id:this.uid(),name:"",trigger:"time",value:"22:00",level:100,day:"same",enabled:true,overrides:{}};
     const draw=review=>{
       body.replaceChildren();
@@ -509,7 +509,7 @@ class GlobalPanel extends HTMLElement {
     return labels.filter(Boolean).join(" / ");
   }
   transfer(cfg,k,next,copy){
-    if(!cfg.lights[k]||cfg.lights[next]||!next.startsWith("light."))return;
+    if(!cfg.lights[k]||cfg.lights[next]||!this.isLamp(next))return;
     const dest=structuredClone(cfg.lights[k]);
     Object.assign(dest,{live:false,contact:""});delete dest.bridge;delete dest.meter;
     cfg.lights[next]=dest;
@@ -535,7 +535,7 @@ class GlobalPanel extends HTMLElement {
   setupLight(cfg){
     const t=this.t.bind(this),{d,body}=this.inspectDialog(t("Añadir luz","Add light"));
     body.classList.add("glm-guide");
-    const options=Object.fromEntries(Object.entries(this.h.states).filter(([id])=>id.startsWith("light.")&&!cfg.lights[id]).map(([id,s])=>[id,s.attributes.friendly_name||id]));
+    const options=Object.fromEntries(Object.entries(this.h.states).filter(([id])=>this.isLamp(id)&&!cfg.lights[id]).map(([id,s])=>[id,s.attributes.friendly_name||id]));
     const form={id:Object.keys(options)[0],name:t("Iluminación","Lighting"),level:100,time:"23:15",action:false,transition:3,zone:"",guard:"",required:"on"};
     if(!form.id)return this.node(body,"p",t("No hay luces nuevas disponibles.","No new lights available."));
     const bindings=[];
@@ -543,7 +543,7 @@ class GlobalPanel extends HTMLElement {
     const draw=()=>{
       body.replaceChildren();
       this.node(body,"h3",(step+1)+" / 4 · "+[t("Luz","Light"),t("Horario","Schedule"),t("Entradas opcionales","Optional inputs"),t("Revisión","Review")][step]);
-      const binary=this.h.states[form.id]?.attributes.supported_color_modes?.join()==="onoff";
+      const binary=this.lampModes(form.id)?.join()==="onoff";
       if(binary)form.level=100;
       if(step===0)this.field(body,form,"id",t("Luz","Light"),options);
       if(step===1){
@@ -692,7 +692,7 @@ class GlobalPanel extends HTMLElement {
     const t=this.t.bind(this), warnings=new Set();
     const warn=(field,msg)=>warnings.add(field+" · "+msg);
     const binary=(id,n,field)=>{
-      const modes=this.h.states[id]?.attributes?.supported_color_modes;
+      const modes=this.lampModes(id);
       if(n>0&&n<100&&modes?.length===1&&modes[0]==="onoff")
         warn((cfg.lights[id]?.live?t("Control autorizado","Authorized"):t("Observación","Observation"))+" · "+field+" · "+id,
           t("Luz binaria. Elige 0 o 100 % o excluye la luz de la acción.","Binary light. Choose 0 or 100% or exclude the light."));
@@ -779,7 +779,7 @@ class GlobalPanel extends HTMLElement {
           const x=a?.[k],y=b?.[k];
           const title=y?.name||x?.name||y?.entity||x?.entity||this.h.states[k]?.attributes?.friendly_name||labels[k]||k;
           if(section==="lights"&&path.length===1&&!x&&y){
-            const modes=this.h.states[k]?.attributes?.supported_color_modes||[];
+            const modes=this.lampModes(k)||[];
             const type=modes.length===1&&modes[0]==="onoff"?t("Binaria","Binary"):
               modes.length?t("Regulable","Dimmable"):t("Tipo desconocido","Unknown type");
             changes.push({section,light:y,text:[t("Nueva luz","New light"),title,type,
@@ -920,6 +920,14 @@ class GlobalPanel extends HTMLElement {
     return cfg.inputs.some(r => r !== b && r.entity === b.entity &&
       tokens(r).some(x => tokens(b).includes(x)));
   }
+  isLamp(id) {
+    return id.startsWith("light.") || (id.startsWith("switch.") &&
+      !["config","diagnostic"].includes(this.h.entities?.[id]?.entity_category) &&
+      this.h.entities?.[id]?.platform!=="global_lighting_manager");
+  }
+  lampModes(id) {
+    return id?.startsWith("switch.")?["onoff"]:this.h.states[id]?.attributes?.supported_color_modes;
+  }
   detectInput(add, only) {
     this.stopDetection?.();
     const t=this.t.bind(this), dialog=this.node(this.root,"dialog");
@@ -929,9 +937,17 @@ class GlobalPanel extends HTMLElement {
       "Press the button or flip the switch. Detection only listens. Existing rules remain active."));
     const status=this.node(dialog,"p");
     status.setAttribute("role","status");
-    const list=this.node(dialog,"div"), seen=new Set();
+    const best=this.node(dialog,"div"), other=this.node(dialog,"details");
+    this.node(other,"summary",t("Otros eventos y detalles técnicos","Other events and technical details"));
+    const list=this.node(other,"div"), seen=new Set();
+    const names=new Map([["single_push",t("Pulsación simple","Single press")],["double_push",t("Pulsación doble","Double press")],
+      ["triple_push",t("Pulsación triple","Triple press")],["long_push",t("Pulsación larga","Long press")]]);
+    const deadline=Date.now()+30000;
+    const clock=setInterval(()=>{status.textContent=t("Escuchando","Listening")+" · "+Math.max(0,Math.ceil((deadline-Date.now())/1000))+" s"},1000);
+    this.button(dialog,t("Volver a detectar","Detect again"),()=>{stop();this.detectInput(add,only)});
     const stop=()=>{
       if(this.stopDetection!==stop)return;
+      clearInterval(clock);
       clearTimeout(timer);
       this.captureInput=null;
       this.stopDetection=null;
@@ -942,6 +958,7 @@ class GlobalPanel extends HTMLElement {
     dialog.oncancel=stop;
     this.stopDetection=stop;
     const timer=setTimeout(()=>{
+      clearInterval(clock);
       this.captureInput=null;
       status.textContent=t("Escucha finalizada. Puedes elegir un resultado o cerrar y repetir.",
         "Listening ended. Choose a result or close and retry.");
@@ -966,6 +983,17 @@ class GlobalPanel extends HTMLElement {
         if(seen.has(label)||seen.size>=30)continue;
         seen.add(label);
         const bound=this.data.cfg.inputs?.find(b=>b.entity===entity&&(b.kind===kind||b.kind==="change"&&kind!=="event")&&(kind!=="event"||b.gesture===gesture));
+        const technical=/heartbeat|keep_?alive/i.test(entity)||["btn_up","btn_down"].includes(gesture);
+        if(!technical || only && !gesture){
+          const name=s.attributes?.friendly_name||entity;
+          const title=name+" · "+(names.get(gesture)||gesture||(kind==="rise"?"OFF → ON":"ON → OFF"));
+          const card=this.node(best,"div");
+          const known=names.has(gesture);
+          if(known)best.prepend(card);
+          this.node(card,known?"strong":"p",title);
+          if(bound)this.node(card,"small"," · "+(bound.effect||bound.target||bound.id));
+          if(add)this.button(card,known?t("Usar este gesto","Use this gesture"):t("Usar entrada","Use input"),()=>{stop();add({entity,kind,gesture})});
+        }
         if(bound)this.node(list,"p",label+" → "+bound.command+" · "+(bound.effect||bound.target||bound.id));
         if(!add){if(!bound)this.node(list,"p",label+" · "+t("Sin asignar","Unassigned"));continue}
         const choice=this.button(list,t("Usar","Use")+" · "+label,()=>{
@@ -4542,7 +4570,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         "": "—",
         ...Object.fromEntries(
           Object.keys(this.h.states)
-            .filter((k) => k.startsWith("light.") && !lights.includes(k))
+            .filter((k) => this.isLamp(k) && !lights.includes(k))
             .map((k) => [k, friendly(k)]),
         ),
       });
@@ -4569,7 +4597,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       }).setAttribute("aria-label", t("Añadir luz", "Add light"));
       const discovery=this.node(main,"details",null,"discovery");
       discovery.dataset.key="discovery";
-      const allLights=Object.keys(this.h.states).filter(k=>k.startsWith("light."));
+      const allLights=Object.keys(this.h.states).filter(k=>this.isLamp(k));
       const ignored=()=>new Set(cfg.discovery?.ignored||[]);
       const heading=this.node(discovery,"summary");
       const content=this.node(discovery,"div",null,"editor glm-guide");
@@ -4585,7 +4613,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         const entity=this.h.entities?.[k],device=this.h.devices?.[entity?.device_id];
         const area=entity?.area_id||device?.area_id;
         const areaName=this.h.areas?.[area]?.name||"";
-        const capability=this.h.states[k]?.attributes?.supported_color_modes;
+        const capability=this.lampModes(k);
         return {areaName,manufacturer:device?.manufacturer||"",type:capability?.length?(capability.join()==="onoff"?"binary":"dimmer"):"unknown"};
       };
       const status=k=>cfg.lights[k]?"managed":ignored().has(k)?"ignored":"pending";
@@ -4732,7 +4760,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         this.node(box,"small",t("Solo afecta a «Todas las luces». Se mantienen las acciones individuales, por zona o grupo.",
           "Only affects All lights. Individual, zone and group actions still apply."));
         const attrs = this.h.states[k]?.attributes || {};
-        const modes = attrs.supported_color_modes || [];
+        const modes = this.lampModes(k) || [];
         const basic = modes.length === 1 && modes[0] === "onoff";
         if (basic) this.node(box, "small", t(
           "Solo encendido y apagado. Utiliza escenas al 0 % o al 100 %.",
@@ -4808,10 +4836,10 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         }).disabled=!l.live;
         this.button(maintenance,t("Buscar asociaciones","Find associations"),()=>this.directory(cfg,(page,area)=>{this.page=page;this.navArea=area;this.draw()},k));
         this.node(maintenance,"p",t("El destino queda en observación. Revisa autoridad, sensor local, medidor y REST. No se transfieren intervenciones activas ni se borra la entidad de Home Assistant.","The destination stays in observation. Review authority, local sensor, meter and REST. Active overrides are not transferred. Home Assistant entities are retained."));
-        const target=this.field(maintenance,{next:""},"next",t("Destino","Destination"),{"":"—",...Object.fromEntries(Object.keys(this.h.states).filter(x=>x.startsWith("light.")&&!cfg.lights[x]).map(x=>[x,friendly(x)]))});
+        const target=this.field(maintenance,{next:""},"next",t("Destino","Destination"),{"":"—",...Object.fromEntries(Object.keys(this.h.states).filter(x=>this.isLamp(x)&&!cfg.lights[x]).map(x=>[x,friendly(x)]))});
         for(const [copy,title] of [[false,t("Sustituir","Replace")],[true,t("Duplicar","Duplicate")]])this.button(maintenance,title,()=>{
           const next=target.value;if(!next)return target.focus();
-          const modes=this.h.states[next]?.attributes.supported_color_modes||[];
+          const modes=this.lampModes(next)||[];
           if(confirm([title,k+" → "+next,modes.join(", "),l.guard,this.dependencies(cfg,k)].join("\n")))this.transfer(cfg,k,next,copy);
         });
         maintenance.classList.add("level-intermediate");
@@ -4891,7 +4919,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       const addInput=(seed={})=>{
         const id=this.uid();
         (cfg.inputs??=[]).push({id,entity:"",kind:"event",gesture:"",command:"toggle",axis:"light",
-          target:lights[0]||"",policy:"next",seconds:300,meter:"",lux:30,...seed});
+          target:seed.entity?"":lights[0]||"",policy:"next",seconds:300,meter:"",lux:30,...seed});
         this.openInput=id;this.updateDraft();drawInputs();
         rows.querySelector("details[open]")?.scrollIntoView?.({block:"nearest"});
       };
@@ -4946,7 +4974,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           const commands = {on:t("Encender","On"),off:t("Apagar","Off"),scene:t("Aplicar escena","Apply scene")};
           if (held || b.kind==="change") commands.follow=t("Seguir estado","Follow state");
           if (!held) Object.assign(commands,{
-            toggle:t("Conmutar luz","Toggle light"),force:t("Conmutar encendido forzado","Toggle forced on"),
+            toggle:t("Conmutar luz","Toggle light"),toggle_auto:t("Conmutar encendido / Automático","Toggle on / Auto"),force:t("Conmutar encendido forzado","Toggle forced on"),
             auto:"Auto",start:t("Activar acción","Start action"),stop:t("Cancelar acción","Stop action"),
             toggle_action:t("Conmutar acción","Toggle action")});
           const caption=()=>{
@@ -4989,7 +5017,17 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
                 .setAttribute("list",gestures.id);
             }
           }
+          if(!held){
+            
+            this.field(row,{period:b.period||"always"},"period",t("Cuándo","When"),{always:t("Siempre","Always"),night:t("Solo de noche","Night only"),day:t("Solo de día","Day only")},v=>{b.period=v;refresh()});
+            if(b.period!=="always"){
+              b.sun_angle??=-6;
+              const angle=field("sun_angle",t("Elevación solar (°)","Solar elevation (°)"));
+              angle.min=-18;angle.max=0;angle.step=0.1;
+            }
+          }
           field("command",t("Orden","Command"),commands,refresh);
+          if(b.command==="toggle_auto")this.node(row,"small",t("Una pulsación enciende y la siguiente recupera la programación vigente.","Press once to turn on and again to resume the current schedule."));
           const options = entries=>({"":"—",...Object.fromEntries(entries)});
           const action=["start","stop","toggle_action"].includes(b.command);
           if(action){

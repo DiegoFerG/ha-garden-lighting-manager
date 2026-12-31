@@ -9,7 +9,7 @@ from .availability import missing
 ACTIONS = ("start", "stop", "toggle_action")
 HELD = ("while_on", "while_off")
 EDGES = ("rise", "fall", "change")
-COMMANDS = ("on", "off", "toggle", "force", "auto", "scene", "follow")
+COMMANDS = ("on", "off", "toggle", "toggle_auto", "force", "auto", "scene", "follow")
 POLICIES = ("immediate", "next", "timer", "cancel")
 
 
@@ -25,7 +25,7 @@ def validate(cfg):
             and all(
                 isinstance(v, str)
                 for k, v in b.items()
-                if k not in ("seconds", "lux", "clear_lux", "dwell", "enabled", "source_enabled")
+                if k not in ("sun_angle", "seconds", "lux", "clear_lux", "dwell", "enabled", "source_enabled")
             ),
             "inputs",
         )
@@ -48,6 +48,8 @@ def validate(cfg):
                 check(pair not in seen, "input_duplicate")
                 seen.add(pair)
         check(cmd in (*COMMANDS, *ACTIONS), "input_command")
+        check(b.get("period", "always") in ("always", "night", "day")
+              and engine.number(b.get("sun_angle", -6), -18, 0), "input_period")
         if kind in HELD:
             check(cmd in ("on", "off", "scene", "follow"), "input_held")
         if cmd == "follow":
@@ -158,7 +160,7 @@ def level(manager, cfg, state, k, b):
     cmd = b["command"]
     light = cfg["lights"][k]
     obj = manager.hass.states.get(k)
-    binary = set(obj.attributes.get("supported_color_modes") or []) == {"onoff"}
+    binary = k.startswith("switch.") or set(obj.attributes.get("supported_color_modes") or []) == {"onoff"}
     if cmd == "scene":
         rule = scene(cfg, k, b)
         value = rule["overrides"].get(k, rule["level"])
@@ -171,7 +173,7 @@ def level(manager, cfg, state, k, b):
             and manager.status.get(k, {}).get("source") == "manual"
         ):
             active = previous["level"]
-        on = cmd == "on" or (cmd == "force" and not previous.get("forced"))
+        on = cmd in ("on", "toggle_auto") or (cmd == "force" and not previous.get("forced"))
         if cmd == "toggle":
             on = not active
         elif cmd == "follow":
@@ -184,7 +186,7 @@ def level(manager, cfg, state, k, b):
     return value
 
 
-def apply(manager, cfg, state, op, key, data, calendars, ts, enabled):
+def apply(manager, cfg, state, op, key, data, calendars, ts, enabled, solar=None):
     """Return transient maintained levels, without writing them to storage."""
     held = {}
     bindings = cfg.get("inputs", [])
@@ -222,6 +224,12 @@ def apply(manager, cfg, state, op, key, data, calendars, ts, enabled):
         if not enabled:
             report("inactive")
             continue
+        period = b.get("period", "always")
+        if period != "always" and not maintained:
+            night = solar(b.get("sun_angle", -6)) if solar else None
+            if night is None or night != (period == "night"):
+                report("condition")
+                continue
         if cmd in ACTIONS:
             eid = b["effect"]
             effect = cfg["effects"][eid]
@@ -261,7 +269,8 @@ def apply(manager, cfg, state, op, key, data, calendars, ts, enabled):
                 != "ready"
             ):
                 continue
-            if cmd == "auto":
+            previous = state.get("manual", {}).get(k, {})
+            if cmd == "auto" or (cmd == "toggle_auto" and previous.get("toggle_auto")):
                 state["manual"].pop(k, None)
                 applied += 1
                 continue
@@ -289,6 +298,8 @@ def apply(manager, cfg, state, op, key, data, calendars, ts, enabled):
                 end = ts + 1
             engine.manual(state, k, target, end)
             state["manual"][k].update(origin=origin, forced=forced, policy=policy)
+            if cmd == "toggle_auto":
+                state["manual"][k]["toggle_auto"] = True
             state.setdefault("ordered", {})[k] = ts
         report(
             "applied" if applied == len(keys) else "partial" if applied else "skipped"

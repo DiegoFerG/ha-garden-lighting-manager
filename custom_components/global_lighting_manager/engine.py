@@ -128,7 +128,7 @@ def validate(cfg):
     discovery = cfg.get("discovery", {})
     check(isinstance(discovery, dict) and set(discovery) <= {"ignored"}, "discovery")
     ignored = discovery.get("ignored", [])
-    check(isinstance(ignored, list) and all(isinstance(k, str) and re.fullmatch(r"light\.[a-z0-9_]+", k) for k in ignored)
+    check(isinstance(ignored, list) and all(isinstance(k, str) and re.fullmatch(r"(?:light|switch)\.[a-z0-9_]+", k) for k in ignored)
           and len(set(ignored)) == len(ignored), "discovery ignored")
     journal = cfg.get("journal", {})
     check(isinstance(journal, dict) and set(journal) <= {"days", "limit", "copies"}, "journal")
@@ -176,7 +176,7 @@ def validate(cfg):
             check(
                 isinstance(obj, dict) and re.fullmatch(r"[a-z0-9_]+", key)
                 if group != "lights"
-                else re.fullmatch(r"light\.[a-z0-9_]+", key),
+                else re.fullmatch(r"(?:light|switch)\.[a-z0-9_]+", key),
                 key,
             )
             if group != "lights":
