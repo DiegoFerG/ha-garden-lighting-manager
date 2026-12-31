@@ -140,7 +140,7 @@ async def forecast(manager, start, end, keys=None):
     ids = {
         k
         for k in ids
-        if getattr(registry.async_get(k), "platform", None) != "garden_lighting_manager"
+        if getattr(registry.async_get(k), "platform", None) != "global_lighting_manager"
     }
     agenda = Agenda()
     await agenda.refresh(

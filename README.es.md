@@ -1,18 +1,18 @@
-# Garden Lighting Manager · GLM
+# Global Lighting Manager · GLM
 
 Gestos de entradas físicas y condiciones de luminosidad, permisos por luz, revisión y recuperación de configuración, historial de decisiones, sensores públicos y monitorización energética opcional. Activa Energía en GLM para usar `custom:glm-energy`.
 
 [English](README.md) · **Español** · [Índice de documentación](docs/es/index.md) · [Roadmap hacia 1.0](ROADMAP.es.md) · [Contribuciones](CONTRIBUTING.es.md) · [MIT](LICENSE)
 
-[Wiki](https://github.com/DiegoFerG/ha-garden-lighting-manager/wiki/Home-es) · [Comunidad](https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions) · [Incidencias y propuestas](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/new/choose) · [Historial de cambios](CHANGELOG.es.md) · [Versiones](https://github.com/DiegoFerG/ha-garden-lighting-manager/releases) · [Seguridad](SECURITY.md) · [Código de conducta](CODE_OF_CONDUCT.md)
+[Wiki](https://github.com/DiegoFerG/ha-global-lighting-manager/wiki/Home-es) · [Comunidad](https://github.com/DiegoFerG/ha-global-lighting-manager/discussions) · [Incidencias y propuestas](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/new/choose) · [Historial de cambios](CHANGELOG.es.md) · [Versiones](https://github.com/DiegoFerG/ha-global-lighting-manager/releases) · [Seguridad](SECURITY.md) · [Código de conducta](CODE_OF_CONDUCT.md)
 
 [Acciones y condiciones de activación](docs/Acciones.md)
 
 Integración personalizada para Home Assistant con perfiles solares y horarios, ambientes y acciones temporales. Las luces se gestionan individualmente mediante entidades `light`. No exige una marca concreta ni un servidor adicional.
 
-**Rama de desarrollo: 0.21.0-beta.3 (sin publicar).** Última estable pública: 0.20.0. En esta rama consulta la [guía bilingüe de validación 0.21](docs/validation-021.md). El inglés es el idioma predeterminado; el español se selecciona según el idioma del frontend de Home Assistant. La primera incorporación propuesta al catálogo por defecto del Marketplace será la 0.21.0 estable, bilingüe y validada.
+**Rama de desarrollo: 0.21.0-beta.4 (sin publicar).** Última estable pública: 0.20.0. En esta rama consulta la [guía bilingüe de validación 0.21](docs/validation-021.md). El inglés es el idioma predeterminado; el español se selecciona según el idioma del frontend de Home Assistant. La primera incorporación propuesta al catálogo por defecto del Marketplace será la 0.21.0 estable, bilingüe y validada.
 
-**0.20.0 · Versión estable.** Empieza en observación. En ese modo el panel muestra objetivos y permite simular sesiones sin enviar órdenes. Las pruebas locales usan dispositivos simulados. Las pruebas de campo cubren el control de tres luces, el reinicio de HA, la recuperación de autoridad y una jornada prolongada por calendario.
+**0.20.0 · Versión estable de Garden (histórica).** Empieza en observación. En ese modo el panel muestra objetivos y permite simular sesiones sin enviar órdenes. Las pruebas locales usan dispositivos simulados. Las pruebas de campo cubren el control de tres luces, el reinicio de HA, la recuperación de autoridad y una jornada prolongada por calendario.
 En **Luces → Confirmación y avisos** configura la espera, los reintentos y las notificaciones. Consulta la [guía de paneles externos y pruebas](docs/Guia.md#control-desde-otro-panel) antes de activar Control.
 
 En **Estado** y **Diagnóstico** elige Observación, Control o Inhibido. Control requiere permisos individuales y puede actuar de inmediato. Al actualizar, las instalaciones con luces ya autorizadas conservan el control. El respaldo es opcional. Para integrar otro panel, consulta el selector de modo y los sensores en la [guía](docs/Guia.md).
@@ -54,9 +54,11 @@ Antes de actualizar, exporta la configuración desde **Copias**. Para volver a u
 
 ## Instalación
 
-1. En Home Assistant 2026.11 o posterior, abre **Ajustes → Marketplace → Repositorios personalizados** y añade `https://github.com/DiegoFerG/ha-garden-lighting-manager` como **Integración**. Descarga Garden Lighting Manager. GLM aún no figura en el catálogo predeterminado. En versiones anteriores que utilizan HACS, sigue el mismo procedimiento desde HACS. [Abrir en Marketplace o HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=DiegoFerG&repository=ha-garden-lighting-manager&category=integration).
-2. Alternativa manual, sin Marketplace ni HACS. Copia únicamente la carpeta [custom_components/garden_lighting_manager](custom_components/garden_lighting_manager) dentro de `/config/custom_components/` y comprueba que existe `/config/custom_components/garden_lighting_manager/manifest.json`.
-3. Reinicia Home Assistant. En **Ajustes → Dispositivos y servicios → Añadir integración**, busca Garden Lighting Manager. Elige un nombre y una selección de luces.
+> **¿Vienes de Garden?** Global utiliza un nuevo dominio de Home Assistant. No actualices directamente. Sigue la [guía de migración Garden → Global](docs/migracion-global.md) antes de desinstalar Garden o instalar la versión de pruebas.
+
+1. En Home Assistant 2026.11 o posterior, abre **Ajustes → Marketplace → Repositorios personalizados** y añade `https://github.com/DiegoFerG/ha-global-lighting-manager` como **Integración**. Descarga Global Lighting Manager. GLM aún no figura en el catálogo predeterminado. En versiones anteriores que utilizan HACS, sigue el mismo procedimiento desde HACS. [Abrir en Marketplace o HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=DiegoFerG&repository=ha-global-lighting-manager&category=integration).
+2. Alternativa manual, sin Marketplace ni HACS. Copia únicamente la carpeta [custom_components/global_lighting_manager](custom_components/global_lighting_manager) dentro de `/config/custom_components/` y comprueba que existe `/config/custom_components/global_lighting_manager/manifest.json`.
+3. Reinicia Home Assistant. En **Ajustes → Dispositivos y servicios → Añadir integración**, busca Global Lighting Manager. Elige un nombre y una selección de luces.
 4. Abre **GLM** en la barra lateral desde una cuenta administradora. Recarga el navegador si tenías la sesión abierta. Comprueba los estados en observación.
 5. Antes de activar el control, revisa individualmente los permisos de escritura, los límites del regulador y las automatizaciones que ya controlan cada luz. [Procedimiento de prueba y reversión](docs/Guia.md).
 
@@ -103,7 +105,7 @@ En **Acciones → Editar** puedes cambiar el nombre, icono MDI, color, orden vis
 
 Para probar la tarjeta en paralelo, conserva las tarjetas anteriores. Tras actualizar y reiniciar Home Assistant, registra una vez el recurso de tipo **Módulo JavaScript** en los recursos de los paneles.
 
-`/garden_lighting_manager/glm-actions.js?v=0.20.0`
+`/global_lighting_manager/glm-actions.js?v=0.21.0-beta.4`
 
 En Herramientas de desarrollador → Estados, copia el atributo `entry_id` de un interruptor de GLM. Añade una tarjeta manual por instalación.
 
@@ -120,7 +122,7 @@ El atributo `decisions` del sensor incluye por luz `scene_icon`, `scene_icon_col
 
 En Estado, pulsa **Todas las acciones** para acceder temporalmente a las habilitadas. **Solo rápidas** recupera la vista habitual. Una acción oculta que esté activa aparece aparte hasta que se cancele o caduque. En **Acciones**, el ojo tachado identifica las ocultas. La fila plegada permite activar, probar durante 30 segundos o cancelar. Guarda o descarta las ediciones pendientes antes de ejecutar. En modo Control estos botones pueden actuar sobre las luces.
 
-Tras actualizar, reinicia Home Assistant. GLM actualiza el recurso existente gestionado desde la interfaz. Si usas YAML, cambia el sufijo a `?v=0.20.0`. Recarga el navegador. Conserva el YAML de la tarjeta y abre su editor visual. Para crear una nueva, busca **GLM · Garden Lighting Manager** en el selector de tarjetas. Selecciona la instalación por nombre. Si hay nombres repetidos, comprueba el identificador que aparece junto al nombre.
+Tras actualizar, reinicia Home Assistant. GLM actualiza el recurso existente gestionado desde la interfaz. Si usas YAML, cambia el sufijo a `?v=0.21.0-beta.4`. Recarga el navegador. Conserva el YAML de la tarjeta y abre su editor visual. Para crear una nueva, busca **GLM · Global Lighting Manager** en el selector de tarjetas. Selecciona la instalación por nombre. Si hay nombres repetidos, comprueba el identificador que aparece junto al nombre.
 
 Cada tarjeta conserva su propio diseño. **Restablecer diseño** mantiene la instalación y las opciones de la cuadrícula. La altura es mínima para que quepan los nombres largos. Si omites los tamaños de texto, se usan los del tema. Ejemplo opcional de diseño con fondo de acción activa en el color principal del tema.
 
@@ -137,7 +139,7 @@ active_background: true
 
 ## Tarjetas de Lovelace
 
-[Guía de resumen, próximo cambio, luces, diagnóstico y cronología](docs/tarjetas-glm.md). Las seis tarjetas (resumen, próximo cambio, luces, diagnóstico y cronología) comparten recurso con Acciones rápidas. Para renovar la caché, utiliza `?v=0.20.0`.
+[Guía de resumen, próximo cambio, luces, diagnóstico y cronología](docs/tarjetas-glm.md). Las seis tarjetas (resumen, próximo cambio, luces, diagnóstico y cronología) comparten recurso con Acciones rápidas. Para renovar la caché, utiliza `?v=0.21.0-beta.4`.
 
 [Actualización y validación de la versión estable](docs/tarjetas-glm.md#actualizar-a-la-versión-estable).
 
@@ -147,9 +149,9 @@ En **Luces → Confirmación y avisos**, la tolerancia de avisos controla la esp
 
 ## Notas avanzadas
 
-- Los administradores pueden usar `garden_lighting_manager.set_light`, `garden_lighting_manager.retry_light` y `garden_lighting_manager.set_panel_visible`. El acceso directo al panel en `/garden-lighting` sigue disponible cuando se oculta la entrada lateral. Los paneles externos pueden usar el selector Mode (`observe`, `control`, `inhibited`), Healthy, Ready, Last cycle, Cycle duration y Errors.
+- Los administradores pueden usar `global_lighting_manager.set_light`, `global_lighting_manager.retry_light` y `global_lighting_manager.set_panel_visible`. El acceso directo al panel en `/global-lighting` sigue disponible cuando se oculta la entrada lateral. Los paneles externos pueden usar el selector Mode (`observe`, `control`, `inhibited`), Healthy, Ready, Last cycle, Cycle duration y Errors.
 - El perfil Access de ejemplo usa amanecer, ocaso, cruce solar descendente de −6°, 23:15 y 00:15. Las prioridades desempatan por inicio más reciente y después por ID; la autorización y los bloqueos se siguen aplicando. Un objetivo vacío hereda la selección, −1 excluye y 0 apaga expresamente. Una llegada puede suspender temporalmente un apagado manual anterior; las opciones de reinicio dependen de la acción. Al cancelar se recalcula cada luz participante de forma independiente.
-- Los interruptores de efecto exponen `entry_id` y `effect` para la acción administrativa `garden_lighting_manager.set_effect`, que admite el booleano `active`. Los disparadores opcionales responden a transiciones, no al estado inicial desconocido o no disponible. Usa automatizaciones de Home Assistant para condiciones avanzadas. Una condición de autoridad vacía permite el control si se han autorizado órdenes reales; una condición configurada debe coincidir exactamente. Detén las acciones activas antes de cambiar de controlador.
+- Los interruptores de efecto exponen `entry_id` y `effect` para la acción administrativa `global_lighting_manager.set_effect`, que admite el booleano `active`. Los disparadores opcionales responden a transiciones, no al estado inicial desconocido o no disponible. Usa automatizaciones de Home Assistant para condiciones avanzadas. Una condición de autoridad vacía permite el control si se han autorizado órdenes reales; una condición configurada debe coincidir exactamente. Detén las acciones activas antes de cambiar de controlador.
 - Las importaciones deshabilitan inicialmente el envío de órdenes; desactiva el control antes de desinstalar. HA no proporciona por sí mismo respaldo físico. El ejemplo Shelly es opcional, experimental y para reguladores independientes. No sustituye un script de arbitraje de PLC existente. Conserva las credenciales de los dispositivos únicamente en tus secretos locales.
 - Para la tarjeta de acciones rápidas, las opciones visuales incluyen `columns` (1–6), `button_height` (mínimo, 64–300 px), `icon_size` (16–96 px), `name_size` (10–36 px), `status_size` (10–32 px) y `active_background` (booleano). La tarjeta de luces ofrece lista, cuadrícula, compacta y ultracompacta. Una lectura parcial de potencia solo incluye los medidores que informan datos.
 - La tolerancia de aviso admite 0–300 segundos (0 por defecto) y retrasa únicamente los avisos consolidados de indisponibilidad. No altera los contadores ni el bloqueo inmediato por pérdida de autoridad. El atributo `availability` distingue luces ausentes, grupos de autoridad, bloqueos y fallos de entrega.

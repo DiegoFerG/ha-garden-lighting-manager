@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## 0.21.0-beta.4 (sin publicar)
+
+Cambio a Global Lighting Manager: nuevo dominio, panel y recursos HA. Formato JSON v1 de Garden compatible, importación como borrador sin permisos de control, selección de archivo y bloqueo de coexistencia. Consulta la [guía de migración](docs/migracion-global.md).
+
 ## 0.21.0-beta.3 (sin publicar)
 
 Reconciliar la rama estable y la CI de desarrollo, conservar el comportamiento de la beta 2 y ampliar la documentación bilingüe de entradas físicas, energía y datos públicos. La aceptación en una instalación real y las validaciones del Marketplace siguen siendo obligatorias antes de la estable 0.21.0.
@@ -45,13 +49,13 @@ Versión estable con previsión de escenas, cronología y tarjetas ultracompacta
 
 - Versión estable de RC.1 con la misma lógica de iluminación. Incluye acciones personalizables, iconos y colores de escenas, editores visuales de tarjetas y tarjetas de resumen, luces, diagnóstico y próximo cambio.
 - La validación de campo cubrió la cesión de control, la recuperación tras reinicio y una noche prolongada que cruzaba medianoche. Las pérdidas breves de conectividad pueden afectar temporalmente al diagnóstico de todas las luces que comparten un sensor de autoridad (#10, #11).
-- Reinicia Home Assistant y actualiza el módulo JavaScript existente a `/garden_lighting_manager/glm-actions.js?v=0.18.0`. Recarga cada cliente. Consulta la [guía de tarjetas](docs/tarjetas-glm.md).
+- Reinicia Home Assistant y actualiza el módulo JavaScript existente a `/global_lighting_manager/glm-actions.js?v=0.18.0`. Recarga cada cliente. Consulta la [guía de tarjetas](docs/tarjetas-glm.md).
 
 ## 0.18.0-rc.1
 
 - Primera candidata a versión estable de 0.18. Sin cambios funcionales respecto a la beta 8. Actualizadas las versiones, las instrucciones de instalación y las notas de validación de #8.
 - Incluye las tarjetas de resumen, próximo cambio, luces y diagnóstico junto con las acciones rápidas. Se conservan los paneles y las reglas de iluminación existentes.
-- Reinicia Home Assistant, actualiza el módulo existente a `/garden_lighting_manager/glm-actions.js?v=0.18.0-rc.1` y recarga cada cliente. Consulta la [guía de tarjetas](docs/tarjetas-glm.md).
+- Reinicia Home Assistant, actualiza el módulo existente a `/global_lighting_manager/glm-actions.js?v=0.18.0-rc.1` y recarga cada cliente. Consulta la [guía de tarjetas](docs/tarjetas-glm.md).
 
 ## 0.18.0-beta.8
 

@@ -396,7 +396,7 @@ class Monitor:
         self.store = Store(
             manager.hass,
             1,
-            "garden_lighting_manager." + manager.entry.entry_id + ".energy",
+            "global_lighting_manager." + manager.entry.entry_id + ".energy",
         )
         self.listeners = set()
         self.ledger = Ledger()

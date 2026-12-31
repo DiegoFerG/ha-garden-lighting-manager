@@ -1,4 +1,4 @@
-# Garden Lighting Manager · English documentation
+# Global Lighting Manager · English documentation
 
 The primary English README is now [README.md](README.md). For Spanish, see [README.es.md](README.es.md).
 

@@ -8,7 +8,7 @@ body:
   -
     type: "markdown"
     attributes:
-      value: "Thank you for helping improve GLM! English and Spanish are welcome. Issues are public: do not include passwords, tokens, private URLs/IPs, precise locations, personal data or unsanitized configuration/logs. Use [Discussions](https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions) for general questions.\n\n¡Gracias por ayudar a mejorar GLM! Puedes escribir en español o inglés. Las incidencias son públicas: no incluyas contraseñas, tokens, URLs/IP privadas, ubicaciones exactas, datos personales ni configuraciones o registros sin anonimizar. Usa Discussions para consultas generales."
+      value: "Thank you for helping improve GLM! English and Spanish are welcome. Issues are public: do not include passwords, tokens, private URLs/IPs, precise locations, personal data or unsanitized configuration/logs. Use [Discussions](https://github.com/DiegoFerG/ha-global-lighting-manager/discussions) for general questions.\n\n¡Gracias por ayudar a mejorar GLM! Puedes escribir en español o inglés. Las incidencias son públicas: no incluyas contraseñas, tokens, URLs/IP privadas, ubicaciones exactas, datos personales ni configuraciones o registros sin anonimizar. Usa Discussions para consultas generales."
   -
     type: "checkboxes"
     id: "existing"

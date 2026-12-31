@@ -19,7 +19,7 @@ Manual fallback (Codespaces on stable main, using your authorized GitHub session
 python tools/build_wiki.py
 python tools/build_wiki.py --check
 WIKI_DIR="$(mktemp -d)"
-git clone https://github.com/DiegoFerG/ha-garden-lighting-manager.wiki.git "$WIKI_DIR"
+git clone https://github.com/DiegoFerG/ha-global-lighting-manager.wiki.git "$WIKI_DIR"
 cp wiki/pages/*.md "$WIKI_DIR/"
 git -C "$WIKI_DIR" status --short
 git -C "$WIKI_DIR" add -- '*.md'
@@ -28,7 +28,7 @@ git -C "$WIKI_DIR" commit -m "docs: synchronize stable GLM wiki"
 git -C "$WIKI_DIR" push origin HEAD
 ```
 
-Review the staged diff before committing, skip commit/push if nothing changed, and check the [published Wiki](https://github.com/DiegoFerG/ha-garden-lighting-manager/wiki).
+Review the staged diff before committing, skip commit/push if nothing changed, and check the [published Wiki](https://github.com/DiegoFerG/ha-global-lighting-manager/wiki).
 
 ## Español
 
@@ -41,4 +41,4 @@ La wiki bilingüe tiene como fuente la documentación revisada del repositorio. 
 - Restringe la edición a colaboradores. Solo se sustituyen los archivos generados; no se borran otras páginas ni se fuerza el push. Ante una edición simultánea, revisa y vuelve a ejecutar.
 - Una release creada por otro workflow con GITHUB_TOKEN podría no disparar el evento; en ese caso ejecuta manualmente el workflow desde main estable después de publicar la release.
 
-Como alternativa manual, ejecuta los comandos de la sección inglesa desde Codespaces en main estable. Revisa los cambios antes del commit, omítelo si no hay diferencias y verifica la [wiki publicada](https://github.com/DiegoFerG/ha-garden-lighting-manager/wiki).
+Como alternativa manual, ejecuta los comandos de la sección inglesa desde Codespaces en main estable. Revisa los cambios antes del commit, omítelo si no hay diferencias y verifica la [wiki publicada](https://github.com/DiegoFerG/ha-global-lighting-manager/wiki).

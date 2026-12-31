@@ -1,0 +1,22 @@
+{
+  "domain": "global_lighting_manager",
+  "name": "Global Lighting Manager",
+  "after_dependencies": [
+    "lovelace",
+    "recorder"
+  ],
+  "codeowners": [
+    "@DiegoFerG"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "panel_custom",
+    "websocket_api",
+    "http"
+  ],
+  "documentation": "https://github.com/DiegoFerG/ha-global-lighting-manager/wiki",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/DiegoFerG/ha-global-lighting-manager/issues",
+  "version": "0.21.0-beta.4"
+}

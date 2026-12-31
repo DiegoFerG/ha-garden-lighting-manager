@@ -13,7 +13,7 @@ from homeassistant.components.lovelace import LOVELACE_DATA
 from homeassistant.runner import RuntimeConfig
 from homeassistant.util import dt as dt_util
 
-DOMAIN = "garden_lighting_manager"
+DOMAIN = "global_lighting_manager"
 
 
 async def smoke(folder):
@@ -28,9 +28,9 @@ async def smoke(folder):
         await hass.async_start()
         hass.states.async_set("light.preview", "off")
         resources = hass.data[LOVELACE_DATA].resources
-        module = "/garden_lighting_manager/glm-actions.js"
+        module = "/global_lighting_manager/glm-actions.js"
         item = await resources.async_create_item(
-            {"url": module + "?v=old", "res_type": "module"}
+            {"url": "/garden_lighting_manager/glm-actions.js?v=old", "res_type": "module"}
         )
         flow = await hass.config_entries.flow.async_init(
             DOMAIN, context={"source": config_entries.SOURCE_USER}
@@ -50,8 +50,8 @@ async def smoke(folder):
         manager = hass.data[DOMAIN][entry.entry_id]
         assert hass.services.has_service(DOMAIN, "run_input")
         assert manager.status["light.preview"]["gate"] == "observe"
-        from custom_components.garden_lighting_manager import ws, ws_plan
-        from custom_components.garden_lighting_manager.calendar import SceneCalendar
+        from custom_components.global_lighting_manager import ws, ws_plan
+        from custom_components.global_lighting_manager.calendar import SceneCalendar
 
         calendar = SceneCalendar(manager)
         await calendar.async_update()

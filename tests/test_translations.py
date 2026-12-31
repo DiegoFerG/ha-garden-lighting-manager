@@ -4,7 +4,7 @@ import re
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1] / "custom_components" / "garden_lighting_manager"
+ROOT = Path(__file__).resolve().parents[1] / "custom_components" / "global_lighting_manager"
 
 
 def leaf_paths(obj, prefix=()):

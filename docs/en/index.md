@@ -24,9 +24,11 @@ This index covers the 0.20.0 stable baseline and the 0.21 development additions 
 
 ## Support
 
-- [GitHub Discussions](https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions) — questions, ideas and beta feedback.
-- [Issues](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/new/choose) — report a bug or suggest a feature.
-- [Wiki](https://github.com/DiegoFerG/ha-garden-lighting-manager/wiki) — bilingual documentation portal.
+- [GitHub Discussions](https://github.com/DiegoFerG/ha-global-lighting-manager/discussions) — questions, ideas and beta feedback.
+- [Issues](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/new/choose) — report a bug or suggest a feature.
+- [Wiki](https://github.com/DiegoFerG/ha-global-lighting-manager/wiki) — bilingual documentation portal.
 - [Security policy](../../SECURITY.md) and [code of conduct](../../CODE_OF_CONDUCT.md).
 
 The wiki is generated from the reviewed stable documentation. Never use development-branch instructions as if they were part of the stable release.
+
+- [Garden to Global migration](migration-global.md)

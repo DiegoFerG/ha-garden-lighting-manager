@@ -15,15 +15,16 @@ from urllib.parse import quote, unquote
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "wiki" / "pages"
-REPO = "https://github.com/DiegoFerG/ha-garden-lighting-manager"
+REPO = "https://github.com/DiegoFerG/ha-global-lighting-manager"
 WIKI = REPO + "/wiki/"
-MANIFEST = ROOT / "custom_components/garden_lighting_manager/manifest.json"
+MANIFEST = ROOT / "custom_components/global_lighting_manager/manifest.json"
 
 # Spanish originals keep historical paths as canonical sources.
 PAIRS = [
     ("Home", "Documentation index", "Inicio", "docs/en/index.md", "docs/es/index.md"),
     ("Getting-started", "Getting started", "Primeros pasos", "README.md", "README.es.md"),
     ("Setup-and-commissioning", "Setup and commissioning", "Uso y puesta en servicio", "docs/en/setup.md", "docs/Guia.md"),
+    ("Global-migration", "Garden to Global migration", "Migración de Garden a Global", "docs/en/migration-global.md", "docs/migracion-global.md"),
     ("Actions", "Actions and conditions", "Acciones y condiciones", "docs/en/actions.md", "docs/Acciones.md"),
     ("Availability-and-authority", "Availability and authority", "Disponibilidad y autoridad", "docs/en/availability.md", "docs/disponibilidad.md"),
     ("Lovelace-cards", "Lovelace cards", "Tarjetas Lovelace", "docs/en/lovelace-cards.md", "docs/tarjetas-glm.md"),
@@ -83,7 +84,7 @@ def rewrite(source: str, text: str, release: str) -> str:
         if not path.exists():
             raise ValueError(f"Missing source link: {source}: {href} -> {target}")
         if image:
-            url = f"https://raw.githubusercontent.com/DiegoFerG/ha-garden-lighting-manager/v{release}/{quote(target, safe='/')}"
+            url = f"https://raw.githubusercontent.com/DiegoFerG/ha-global-lighting-manager/v{release}/{quote(target, safe='/')}"
         elif target in SOURCE_PAGES:
             url = wiki_url(SOURCE_PAGES[target])
         else:

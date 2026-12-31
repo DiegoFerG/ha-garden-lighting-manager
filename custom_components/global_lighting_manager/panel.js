@@ -59,7 +59,7 @@ function glmColorEditor(native, commit) {
 }
 
 // Admin panel. Never interpret labels or imported configuration as HTML.
-class GardenPanel extends HTMLElement {
+class GlobalPanel extends HTMLElement {
   constructor() {
     super();
     this.root = this.attachShadow({ mode: "open" });
@@ -431,7 +431,7 @@ class GardenPanel extends HTMLElement {
   }
   support(){
     const t=this.t.bind(this),{body}=this.inspectDialog(t("Ayuda y soporte","Help & support"));
-    const base="https://github.com/DiegoFerG/ha-garden-lighting-manager";
+    const base="https://github.com/DiegoFerG/ha-global-lighting-manager";
     for(const [path,label] of [["wiki",t("Guías","Guides")],["issues/new/choose",t("Informar de un fallo o sugerir mejoras","Report a bug or suggest improvements")],["discussions",t("Comunidad","Community")],["releases",t("Versiones","Releases")]]){
       const a=this.node(this.node(body,"p"),"a",label);a.href=base+"/"+path;a.target="_blank";a.rel="noopener noreferrer";a.style.color="var(--primary-color)";
     }
@@ -526,7 +526,7 @@ class GardenPanel extends HTMLElement {
     const t=this.t.bind(this),{d,body}=this.inspectDialog(t("Añadir luz","Add light"));
     body.classList.add("glm-guide");
     const options=Object.fromEntries(Object.entries(this.h.states).filter(([id])=>id.startsWith("light.")&&!cfg.lights[id]).map(([id,s])=>[id,s.attributes.friendly_name||id]));
-    const form={id:Object.keys(options)[0],name:t("Jardín","Garden"),level:100,time:"23:15",action:false,transition:3,zone:"",guard:"",required:"on"};
+    const form={id:Object.keys(options)[0],name:t("Iluminación","Lighting"),level:100,time:"23:15",action:false,transition:3,zone:"",guard:"",required:"on"};
     if(!form.id)return this.node(body,"p",t("No hay luces nuevas disponibles.","No new lights available."));
     const bindings=[];
     let step=0;
@@ -787,7 +787,7 @@ class GardenPanel extends HTMLElement {
     select.onchange=()=>{show();body.prepend(permissions)};
     body.prepend(permissions);
     permissions.textContent=t("Comprobando permisos…","Checking permissions…");
-    this.h.callWS({type:"garden_lighting_manager/control",entry:this.entry,op:"review",
+    this.h.callWS({type:"global_lighting_manager/control",entry:this.entry,op:"review",
       key:this.data.revision,value:cfg}).then(reply=>{
       grants=reply.grants;
       permissions.replaceChildren();
@@ -811,7 +811,7 @@ class GardenPanel extends HTMLElement {
   async openJournal() {
     const t=this.t.bind(this),entry=this.entry;
     const {d,tools,body}=this.inspectDialog(t("Historial de decisiones","Decision history"));
-    const call=op=>this.h.callWS({type:"garden_lighting_manager/control",entry,op});
+    const call=op=>this.h.callWS({type:"global_lighting_manager/control",entry,op});
     const fail=()=>this.node(body,"p",t("No se pudo acceder al historial.","History unavailable."));
     try{
       const data=await call("journal");
@@ -939,7 +939,7 @@ class GardenPanel extends HTMLElement {
     const data=this.data;
     this.luxReading=true;
     try {
-      const result=await this.h.callWS({type:"garden_lighting_manager/control",entry:this.entry,op:"lux"});
+      const result=await this.h.callWS({type:"global_lighting_manager/control",entry:this.entry,op:"lux"});
       if(data===this.data && result.entry===this.entry){
         data.input_lux=result.input_lux;
         nodes.forEach(el=>this.showLux(el,el.binding));
@@ -1151,7 +1151,7 @@ class GardenPanel extends HTMLElement {
       this.checking = true;
       try {
         const values = await this.h.callWS({
-          type: "garden_lighting_manager/control",
+          type: "global_lighting_manager/control",
           entry: this.entry,
           op: "preview",
           value: e.conditions,
@@ -1203,7 +1203,7 @@ class GardenPanel extends HTMLElement {
     const seq = (this.requestSeq = (this.requestSeq || 0) + 1);
     try {
       const data = await this.h.callWS({
-        type: "garden_lighting_manager/control",
+        type: "global_lighting_manager/control",
         entry: this.entry,
         op,
         key,
@@ -1878,7 +1878,7 @@ class GardenPanel extends HTMLElement {
       status.textContent = t("Consultando…", "Loading…");
       try {
         const reply = await this.h.callWS({
-          type: "garden_lighting_manager/plan",
+          type: "global_lighting_manager/plan",
           entry: data.entry,
           op: support ? "support" : "week",
           start: first,
@@ -2764,7 +2764,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
     const heading = this.node(
       titleBar,
       "h2",
-      home ? "Garden Lighting Manager" : sections[this.page],
+      home ? "Global Lighting Manager" : sections[this.page],
     );
     heading.slot = "title";
     heading.tabIndex = -1;
@@ -2907,7 +2907,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       const n=++seq;this.energyRefresh=Date.now();
       download.disabled=true;
       try{
-        const r=await this.h.callWS({type:"garden_lighting_manager/control",entry:this.entry,op:"energy",key:period.value});
+        const r=await this.h.callWS({type:"global_lighting_manager/control",entry:this.entry,op:"energy",key:period.value});
         if(n!==seq)return;
         if(r.error)throw Error(t("Medición no disponible","Metering unavailable"));
         const opened=display.querySelector("details")?.open;
@@ -4680,7 +4680,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           caption();
           field("kind",t("Disparo","Trigger"),kinds,()=>{b.command="on";refresh()});
           if(b.kind==="service") {
-            this.node(row,"small","garden_lighting_manager.run_input · entry_id = "+this.entry+" · input_id = "+b.id);
+            this.node(row,"small","global_lighting_manager.run_input · entry_id = "+this.entry+" · input_id = "+b.id);
           } else {
             const src=field("entity",t("Entrada","Input"),null,caption);
             if(b.kind==="event"){
@@ -5985,7 +5985,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       this.node(restore,"p",t("Recuperar crea un borrador sin permisos de control real. Revisa antes de guardar.","Restore creates a draft without live permissions. Review before saving."));
       this.button(restore,t("Recuperar borrador anterior","Restore previous draft"),async()=>{
         try{
-          const reply=await this.h.callWS({type:"garden_lighting_manager/control",entry:this.entry,op:"previous"});
+          const reply=await this.h.callWS({type:"global_lighting_manager/control",entry:this.entry,op:"previous"});
           if(data!==this.data)return;
           if(reply.revision!==data.revision)return this.notice(t("Configuración modificada. Recarga primero.","Settings changed. Reload first."));
           const versions=reply.previous?[reply.previous,...(reply.revisions||[])]:[];
@@ -6030,14 +6030,28 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         const field=this.field(retention,policy,k,name,null,()=>{cfg.journal={...cfg.journal,...policy};this.updateDraft()});
         field.min=1;field.max=max;
       }
-      const area = this.node(main, "textarea");
+      const portable = this.card(main,t("Copia portátil de configuración","Portable configuration backup"));
+      this.node(portable,"p",t("Incluye luces, perfiles, zonas, grupos, acciones y ajustes guardados en el borrador actual. No incluye histórico, sesiones activas ni permisos de control al importar.","Includes lights, profiles, zones, groups, actions and settings from the current draft. History, active sessions and live permissions are not restored on import."));
+      const area = this.node(portable, "textarea");
+      area.setAttribute("aria-label",t("JSON de configuración","Configuration JSON"));
+      const file = this.node(portable,"input");
+      file.type="file";file.accept=".json,application/json";
+      file.setAttribute("aria-label",t("Cargar archivo JSON","Load JSON file"));
+      file.onchange=async()=>{
+        const selected=file.files?.[0];
+        if(!selected)return;
+        try{
+          const contents=await selected.text();
+          if(this.data===data && area.isConnected)area.value=contents;
+        }catch{this.notice(t("No se pudo leer el archivo","Could not read the file"))}
+      };
       this.button(
-        main,
+        portable,
         t("Descargar configuración", "Download settings"),
         () => {
           const a = document.createElement("a");
           a.href = URL.createObjectURL(
-            new Blob([area.value], { type: "application/json" }),
+            new Blob([JSON.stringify({ version: 1, cfg }, null, 2)], { type: "application/json" }),
           );
           a.download = "glm-config.json";
           a.click();
@@ -6046,18 +6060,23 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       );
       area.value = JSON.stringify({ version: 1, cfg }, null, 2);
       this.button(
-        main,
+        portable,
         t("Previsualizar importación", "Preview import"),
         () => {
           try {
             const x = JSON.parse(area.value);
-            if (x.version !== 1) throw Error();
+            const object=v=>v!==null && typeof v==="object" && !Array.isArray(v);
+            if (!object(x) || x.version !== 1 || !object(x.cfg) ||
+                !["lights","profiles","effects"].every(k=>object(x.cfg[k])) ||
+                !Object.values(x.cfg.lights).every(object)) throw Error();
+            if(this.dirty && !confirm(t("¿Sustituir el borrador actual por la copia?","Replace the current draft with this backup?")))return;
             for (const l of Object.values(x.cfg.lights)) l.live = false;
             const old = this.data.cfg;
             try {
               this.data.cfg = x.cfg;
               this.page = "lights";
               this.redraw();
+              this.notice(t("Copia cargada como borrador. Revisa las luces y guarda antes de autorizar control.","Backup loaded as a draft. Review lights and save before granting control."));
             } catch {
               this.data.cfg = old;
               this.page = "backup";
@@ -6073,4 +6092,4 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
   }
 }
 if (!customElements.get("glm-panel"))
-  customElements.define("glm-panel", GardenPanel);
+  customElements.define("glm-panel", GlobalPanel);

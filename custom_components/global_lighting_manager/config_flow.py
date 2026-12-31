@@ -5,7 +5,7 @@ from homeassistant import config_entries
 from homeassistant.helpers import selector
 
 
-class GardenFlow(config_entries.ConfigFlow, domain="garden_lighting_manager"):
+class GlobalFlow(config_entries.ConfigFlow, domain="global_lighting_manager"):
     """Register a set of lights for observation."""
 
     VERSION = 1

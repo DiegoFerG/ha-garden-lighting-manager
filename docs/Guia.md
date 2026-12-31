@@ -29,7 +29,7 @@ Los efectos se resuelven por prioridad de 1 a 79, instante de inicio e ID. Los b
 El disparador opcional compara el estado interno exacto, por ejemplo `binary_sensor.example` y `on`. Solo cuenta una transición conocida. Se puede cancelar al salir de ese estado. Para otras condiciones, utiliza los interruptores o esta acción en una automatización de HA con los identificadores de los atributos del interruptor.
 
 ```yaml
-action: garden_lighting_manager.set_effect
+action: global_lighting_manager.set_effect
 data:
   entry_id: REEMPLAZAR
   effect: arrival
@@ -76,13 +76,13 @@ name: Configurar iluminación
 icon: mdi:cog
 tap_action:
   action: navigate
-  navigation_path: /garden-lighting
+  navigation_path: /global-lighting
 ```
 
-Para abrir una sección directamente, añade `?section=lights`, `collections`, `profiles`, `matrix`, `log`, `effects` o `backup` como valor de section. Por ejemplo, `/garden-lighting?section=log` abre Diagnóstico al cargar el panel. Comprueba el botón antes de ocultar el acceso lateral. Esta preferencia es global, persiste tras reiniciar y no modifica los permisos. Desde las herramientas de desarrollador usa la misma acción con `visible: true` para recuperarlo.
+Para abrir una sección directamente, añade `?section=lights`, `collections`, `profiles`, `matrix`, `log`, `effects` o `backup` como valor de section. Por ejemplo, `/global-lighting?section=log` abre Diagnóstico al cargar el panel. Comprueba el botón antes de ocultar el acceso lateral. Esta preferencia es global, persiste tras reiniciar y no modifica los permisos. Desde las herramientas de desarrollador usa la misma acción con `visible: true` para recuperarlo.
 
 ```yaml
-action: garden_lighting_manager.set_panel_visible
+action: global_lighting_manager.set_panel_visible
 data:
   visible: false
 ```
@@ -95,7 +95,7 @@ name: Luz de paso
 icon: mdi:lightbulb
 tap_action:
   action: perform-action
-  perform_action: garden_lighting_manager.set_light
+  perform_action: global_lighting_manager.set_light
   data:
     entry_id: REEMPLAZAR
     light: light.example
@@ -111,7 +111,7 @@ En **Luces → Confirmación y avisos** ajusta de 0 a 5 reintentos y una espera 
 Diagnóstico muestra la última orden, los intentos y la confirmación. Si una orden falla definitivamente, GLM deja de insistir con esa misma consigna. Puede recuperarse al recibir el valor esperado. Un cambio de objetivo, recuperar la conexión o el permiso, guardar la configuración o reiniciar pueden iniciar una serie nueva. El historial de intentos está en memoria. Para reintentar un fallo usa el botón de Diagnóstico o esta acción. GLM recalcula la consigna vigente.
 
 ```yaml
-action: garden_lighting_manager.retry_light
+action: global_lighting_manager.retry_light
 data:
   entry_id: REEMPLAZAR
   light: light.example

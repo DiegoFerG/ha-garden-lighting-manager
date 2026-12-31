@@ -38,7 +38,7 @@ Under **Lights → Buttons and switches**, choose **＋ Binding** and select a s
 - For HA bus events, select **HA automation**. Save and use the two editor IDs in the automation action. Avoid binding the same event twice. Do not trigger on an output controlled by that rule.
 
 ```yaml
-action: garden_lighting_manager.run_input
+action: global_lighting_manager.run_input
 data:
   entry_id: "replace_with_installation_id"
   input_id: "replace_with_binding_id"

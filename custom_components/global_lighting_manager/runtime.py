@@ -21,7 +21,7 @@ from .exceptions import calendars as calendar_ids
 from .journal import Journal
 from .schedule import build, expiry
 
-DOMAIN = "garden_lighting_manager"
+DOMAIN = "global_lighting_manager"
 MODES = ("observe", "control", "inhibited")
 STALE_SECONDS = 90
 _LOGGER = logging.getLogger(__name__)

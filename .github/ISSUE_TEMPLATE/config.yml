@@ -2,13 +2,13 @@ blank_issues_enabled: true
 contact_links:
   -
     name: "Questions and community / Consultas y comunidad"
-    url: "https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions"
+    url: "https://github.com/DiegoFerG/ha-global-lighting-manager/discussions"
     about: "Ask for help, share ideas and talk to other GLM users. / Pide ayuda, comparte ideas y habla con otros usuarios de GLM."
   -
     name: "Documentation / Documentación"
-    url: "https://github.com/DiegoFerG/ha-garden-lighting-manager#readme"
+    url: "https://github.com/DiegoFerG/ha-global-lighting-manager#readme"
     about: "Read the installation and usage documentation. / Consulta la documentación de instalación y uso."
   -
     name: "Report a security vulnerability privately / Notificar una vulnerabilidad de forma privada"
-    url: "https://github.com/DiegoFerG/ha-garden-lighting-manager/security/advisories/new"
+    url: "https://github.com/DiegoFerG/ha-global-lighting-manager/security/advisories/new"
     about: "Report security vulnerabilities confidentially. Do not post details in public issues. / Comunica vulnerabilidades de forma confidencial. No publiques detalles en incidencias públicas."

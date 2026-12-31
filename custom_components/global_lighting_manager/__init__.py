@@ -1,4 +1,4 @@
-"""Garden Lighting Manager."""
+"""Global Lighting Manager."""
 
 import asyncio
 import logging
@@ -30,6 +30,14 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass, config):
+    # A fresh Global install must never compete with a legacy Garden entry.
+    if ("garden_lighting_manager" in hass.data or
+            hass.config_entries.async_entries("garden_lighting_manager")):
+        logging.getLogger(__name__).error(
+            "Remove the legacy Garden Lighting Manager config entries after exporting "
+            "their settings and restart Home Assistant before starting GLM Global"
+        )
+        return False
     hass.data[DOMAIN] = {}
     websocket_api.async_register_command(hass, ws)
     websocket_api.async_register_command(hass, ws_plan)
@@ -53,11 +61,11 @@ async def async_setup(hass, config):
     else:
         hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, refresh_resource)
 
-    url = "/garden_lighting_manager/panel.js"
+    url = "/global_lighting_manager/panel.js"
     await hass.http.async_register_static_paths(
         [
             StaticPathConfig(
-                "/garden_lighting_manager/" + name,
+                "/global_lighting_manager/" + name,
                 str(Path(__file__).parent / name),
                 False,
             )
@@ -70,10 +78,10 @@ async def async_setup(hass, config):
     async def register(visible):
         await panel_custom.async_register_panel(
             hass,
-            "garden-lighting",
+            "global-lighting",
             "glm-panel",
             sidebar_title="GLM" if visible else None,
-            sidebar_icon="mdi:outdoor-lamp",
+            sidebar_icon="mdi:lightbulb-group-outline",
             module_url=url + "?v=" + version,
             require_admin=True,
         )
@@ -87,13 +95,13 @@ async def async_setup(hass, config):
             new = call.data["visible"]
             if new == visible:
                 return
-            frontend.async_remove_panel(hass, "garden-lighting")
+            frontend.async_remove_panel(hass, "global-lighting")
             try:
                 await register(new)
                 await settings.async_save({"visible": new})
             except Exception:
                 frontend.async_remove_panel(
-                    hass, "garden-lighting", warn_if_unknown=False
+                    hass, "global-lighting", warn_if_unknown=False
                 )
                 await register(visible)
                 raise
@@ -185,7 +193,7 @@ async def async_setup(hass, config):
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): "garden_lighting_manager/control",
+        vol.Required("type"): "global_lighting_manager/control",
         vol.Optional("entry"): str,
         vol.Optional("grants"): dict,
         vol.Optional("op", default="read"): vol.In(
@@ -281,7 +289,7 @@ async def async_setup_entry(hass, entry):
                 persistent_notification.async_create(
                     hass,
                     "\n\n".join(incidents)
-                    + "\n\n[Diagnóstico](/garden-lighting?section=log)",
+                    + "\n\n[Diagnóstico](/global-lighting?section=log)",
                     "GLM · " + entry.title,
                     ident,
                 )
@@ -331,7 +339,7 @@ async def async_remove_entry(hass, entry):
     await Monitor(manager).store.async_remove()
 
 @websocket_api.websocket_command({
-    vol.Required("type"):"garden_lighting_manager/plan",
+    vol.Required("type"):"global_lighting_manager/plan",
     vol.Required("entry"):str,
     vol.Optional("op",default="timeline"):vol.In(["timeline","week","support"]),
     vol.Optional("start"):str,vol.Optional("end"):str,
