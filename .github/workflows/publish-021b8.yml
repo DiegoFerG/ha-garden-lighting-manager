@@ -1,0 +1,49 @@
+name: Publish GLM 0.21 beta 8
+on:
+  push:
+    branches: [release/publish-021b8]
+    paths: [.github/workflows/publish-021b8.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish and verify the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET: 2aa0c0c98ec58a68f28a6dfd1ce885053a3e3021
+        run: |
+          set -euo pipefail
+          tag=v0.21.0-beta.8
+          test "$(gh api repos/$GH_REPO/git/ref/heads/feature/021-beta8 --jq .object.sha)" = "$TARGET"
+          for run in 52965535134 52965535221; do
+            test "$(gh api repos/$GH_REPO/actions/runs/$run --jq .head_sha)" = "$TARGET"
+            test "$(gh api repos/$GH_REPO/actions/runs/$run --jq .conclusion)" = success
+          done
+          stable=$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)
+          test "$stable" = v0.20.0
+          gh release create "$tag" --target "$TARGET" --prerelease --latest=false --title "Global Lighting Manager $tag" --notes-file - <<'NOTES'
+          ## English
+          
+          - Optional parent zones with inherited descendant membership; existing flat zones remain unchanged.
+          - Deduplicated action targets, physical inputs, filters, profile assignments, energy, journal and public sensor summaries.
+          - Parent-zone selector and full location paths; safeguards against cycles, deletion of parent zones and invalid references.
+          - 110 Python tests, JavaScript regressions, HA 2026.11.0 and stable, Marketplace/HACS and hassfest passed.
+          
+          Export your current GLM settings first and test in Observation. Restore a pre-beta-8 export before downgrading. Full expandable tree and zone-based cross-functional groups are planned for beta 9 (#96). Field dusk crossing from beta 6 remains pending (#92).
+          
+          ## Español
+          
+          - Zonas superiores opcionales y pertenencia heredada de subzonas; las zonas planas existentes se mantienen.
+          - Destinos de acciones, entradas físicas, filtros, asignaciones de perfiles, energía, registro y sensores públicos sin duplicados.
+          - Selector de zona superior, rutas completas y protección contra ciclos, borrado de zonas con hijas y referencias inválidas.
+          - 110 pruebas Python, regresiones JavaScript, HA 2026.11.0 y estable, Marketplace/HACS y hassfest superadas.
+          
+          Exporta la configuración y prueba primero en Observación. Restaura una copia anterior a beta 8 si retrocedes. El árbol desplegable completo y los grupos transversales basados en zonas quedan para beta 9 (#96). Sigue pendiente la prueba de anochecer de beta 6 (#92).
+          NOTES
+          test "$(gh api repos/$GH_REPO/commits/$tag --jq .sha)" = "$TARGET"
+          gh api repos/$GH_REPO/releases/tags/$tag --jq 'select(.prerelease and (.draft|not)) | .html_url' | grep -F '/releases/tag/v0.21.0-beta.8'
+          test "$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)" = "$stable"
