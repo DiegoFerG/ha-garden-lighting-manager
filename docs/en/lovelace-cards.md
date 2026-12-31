@@ -90,12 +90,14 @@ light_icons:
 
 The summary includes a mode label, scene and action icons and a countdown to the next transition. Power is calculated in W for the selection. Missing readings are indicated as partial coverage. A shared sensor is counted only once. If a meter includes other loads, its reading is for the entire circuit. If no readings are available, a dash is displayed.
 
-## Updating to the stable release
+<a name="updating-to-the-stable-release"></a>
 
-This version retains card configuration. It does not require cards to be recreated, installation identifiers to be changed or automations to be modified.
+## Updating Global
+
+Updates within the same Global installation retain card configuration. A reinstall from Garden creates a new entry ID: select the new installation in each card and update external automation references. See the [Garden migration guide](migration-global.md).
 
 1. Back up Home Assistant and the dashboard configuration.
-2. In HACS or Marketplace, install `v0.21.0-beta.4` once published. Restart Home Assistant.
+2. In HACS or Marketplace, install `v0.21.0-beta.4`. Restart Home Assistant.
 3. In **Settings → Dashboards → Resources**, edit the existing JavaScript module. The six cards (including quick actions) share one URL.
 
    ```text

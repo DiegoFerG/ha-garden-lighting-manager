@@ -90,12 +90,14 @@ light_icons:
 
 El resumen añade una etiqueta de modo, iconos de escenas y acciones, y la cuenta atrás de la siguiente transición. La potencia se calcula en W para la selección. Cuando faltan lecturas se indica la cobertura parcial. Un mismo sensor compartido se suma una sola vez. Si el medidor incluye otras cargas, su lectura corresponde al circuito completo. Sin mediciones se muestra un guion.
 
-## Actualizar a la versión estable
+<a name="actualizar-a-la-versión-estable"></a>
 
-Esta versión conserva la configuración de las tarjetas. No requiere recrear tarjetas, cambiar los identificadores de instalación ni modificar las automatizaciones.
+## Actualizar Global
+
+Las actualizaciones dentro de una misma instalación Global conservan la configuración de las tarjetas. Una reinstalación desde Garden genera un nuevo ID de entrada: selecciona la instalación nueva en cada tarjeta y actualiza las referencias externas. Consulta la [guía de migración](migracion-global.md).
 
 1. Guarda una copia de seguridad de Home Assistant y la configuración del panel.
-2. En HACS o Marketplace, instala `v0.21.0-beta.4` cuando esté publicada. Reinicia Home Assistant.
+2. En HACS o Marketplace, instala `v0.21.0-beta.4`. Reinicia Home Assistant.
 3. En **Ajustes → Paneles → Recursos**, edita el módulo JavaScript existente. Las seis tarjetas (incluidas las acciones rápidas) comparten una única URL.
 
    ```text

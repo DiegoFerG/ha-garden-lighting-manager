@@ -10,7 +10,7 @@ Physical input gestures and lux conditions, individual control permissions, conf
 
 A custom Home Assistant integration for solar and time-based profiles, ambient lighting and temporary actions. Lights are managed independently through `light` entities. No specific brand or additional server is required.
 
-**Development branch: 0.21.0-beta.4 (unreleased).** Latest public stable: 0.20.0. On this branch, follow the [bilingual 0.21 validation guide](docs/validation-021.md). English is the default language; Spanish follows the current Home Assistant frontend language. The first proposed default Marketplace catalog entry is a fully bilingual, validated stable 0.21.0.
+**Development branch: 0.21.0-beta.4 (published prerelease).** Latest public stable: 0.20.0. On this branch, follow the [bilingual 0.21 validation guide](docs/validation-021.md). English is the default language; Spanish follows the current Home Assistant frontend language. The first proposed default Marketplace catalog entry is a fully bilingual, validated stable 0.21.0.
 
 **0.20.0 · Garden stable release (historical).** Start in observation mode. The panel displays targets and lets you test sessions without sending commands. Local automated tests use simulated devices. Field tests covered three lights, an HA restart, control handover and an extended night selected by a calendar.
 

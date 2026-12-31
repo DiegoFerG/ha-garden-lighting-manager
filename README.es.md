@@ -10,7 +10,7 @@ Gestos de entradas físicas y condiciones de luminosidad, permisos por luz, revi
 
 Integración personalizada para Home Assistant con perfiles solares y horarios, ambientes y acciones temporales. Las luces se gestionan individualmente mediante entidades `light`. No exige una marca concreta ni un servidor adicional.
 
-**Rama de desarrollo: 0.21.0-beta.4 (sin publicar).** Última estable pública: 0.20.0. En esta rama consulta la [guía bilingüe de validación 0.21](docs/validation-021.md). El inglés es el idioma predeterminado; el español se selecciona según el idioma del frontend de Home Assistant. La primera incorporación propuesta al catálogo por defecto del Marketplace será la 0.21.0 estable, bilingüe y validada.
+**Rama de desarrollo: 0.21.0-beta.4 (beta publicada).** Última estable pública: 0.20.0. En esta rama consulta la [guía bilingüe de validación 0.21](docs/validation-021.md). El inglés es el idioma predeterminado; el español se selecciona según el idioma del frontend de Home Assistant. La primera incorporación propuesta al catálogo por defecto del Marketplace será la 0.21.0 estable, bilingüe y validada.
 
 **0.20.0 · Versión estable de Garden (histórica).** Empieza en observación. En ese modo el panel muestra objetivos y permite simular sesiones sin enviar órdenes. Las pruebas locales usan dispositivos simulados. Las pruebas de campo cubren el control de tres luces, el reinicio de HA, la recuperación de autoridad y una jornada prolongada por calendario.
 En **Luces → Confirmación y avisos** configura la espera, los reintentos y las notificaciones. Consulta la [guía de paneles externos y pruebas](docs/Guia.md#control-desde-otro-panel) antes de activar Control.

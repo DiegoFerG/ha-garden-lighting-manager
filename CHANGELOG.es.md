@@ -2,11 +2,11 @@
 
 [English](CHANGELOG.md) · **Español**
 
-## 0.21.0-beta.4 (sin publicar)
+## 0.21.0-beta.4 (beta publicada)
 
 Cambio a Global Lighting Manager: nuevo dominio, panel y recursos HA. Formato JSON v1 de Garden compatible, importación como borrador sin permisos de control, selección de archivo y bloqueo de coexistencia. Consulta la [guía de migración](docs/migracion-global.md).
 
-## 0.21.0-beta.3 (sin publicar)
+## 0.21.0-beta.3
 
 Reconciliar la rama estable y la CI de desarrollo, conservar el comportamiento de la beta 2 y ampliar la documentación bilingüe de entradas físicas, energía y datos públicos. La aceptación en una instalación real y las validaciones del Marketplace siguen siendo obligatorias antes de la estable 0.21.0.
 
