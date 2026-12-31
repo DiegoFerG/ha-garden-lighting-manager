@@ -61,3 +61,36 @@ class Collections(TestCase):
         self.cfg["groups"]["one"]["members"].append("light.unknown")
         with self.assertRaises(ValueError):
             e.validate(self.cfg)
+
+    def test_hierarchy_nested_and_overlapping(self):
+        self.cfg["zones"].update(
+            garden=dict(name="Garden", members=[self.keys[0]]),
+            lower=dict(name="Lower", members=[], parent="garden"),
+        )
+        self.cfg["zones"]["pool"]["parent"] = "lower"
+        self.cfg["zones"]["path"]["parent"] = "garden"
+        self.scope["zones"] = ["garden", "pool"]
+        self.assertEqual(self.targets(), [75] * 5)
+        self.assertEqual(e.targets(self.cfg, {"zone": "garden"}), self.keys)
+        self.assertEqual(e.targets(self.cfg, {"zone": "garden", "group": "two"}), self.keys[1:])
+        self.effect["application"] = dict(kind="night", elevation=-6, all=False,
+                                          lights=[], zones=["lower"], groups=[])
+        e.validate(self.cfg)
+        self.assertTrue(e.application_required(self.cfg, self.effect, self.keys[0]))
+        self.assertFalse(e.application_required(self.cfg, self.effect, self.keys[4]))
+        self.effect.pop("application", None)
+        self.cfg["zones"]["path"]["parent"] = ""
+        self.assertEqual(self.targets(), [75, 75, 75, 75, None])
+
+    def test_invalid_parent_and_cycle(self):
+        for parent in ("unknown", "pool", None, []):
+            self.cfg["zones"]["pool"]["parent"] = parent
+            with self.assertRaises(ValueError):
+                e.validate(self.cfg)
+        self.cfg["zones"]["pool"]["parent"] = "path"
+        self.cfg["zones"]["path"]["parent"] = "pool"
+        with self.assertRaises(ValueError):
+            e.validate(self.cfg)
+        self.cfg["zones"]["path"]["parent"] = ""
+        e.validate(self.cfg)
+        self.assertEqual(e.collection_members(self.cfg, "zones", "path"), set(self.keys))

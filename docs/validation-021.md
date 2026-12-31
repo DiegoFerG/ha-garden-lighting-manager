@@ -1,6 +1,8 @@
-# GLM 0.21.0-beta.7 · Development validation / Validación de desarrollo
+# GLM 0.21.0-beta.8 · Development validation / Validación de desarrollo
 
 ## English
+
+**Beta 8** — Export before upgrading and test in Observation. In Zones and groups create Garden and Pool, choose Garden as Pool’s parent, add a light to Pool, then target Garden in an action or filter. Confirm inherited membership, no duplicated light, no cycle in parent choices, existing flat actions unchanged, and an export/import round trip. Restore a pre-beta-8 export before downgrading. Full expandable tree and zone-based groups follow in beta 9.
 
 **Beta 7** — In Diagnostics at Basic view, select a light under Why is my light in this state? Compare actual and target (including zero and unknown), source, delivery status and next steps. In Observation, check a light without individual permission and one with an external guard blocked or unavailable. Verify simultaneous reasons are visible, selecting another light is read-only, and links open the corresponding editors. With pending night-only targets, verify the explanation without enabling control. With unsaved settings, save or discard before inspecting a consistent snapshot. Field validation of the beta 6 dusk crossing remains pending.
 
@@ -20,6 +22,8 @@
 6. Add GLM cards from the dashboard picker. Compare recent decisions and interventions against the panel. Check mobile, keyboard, light/dark themes and an empty selection. Help & support previews a local count-only report with versions. Review it before sharing publicly.
 
 ## Español
+
+**Beta 8** — Exporta antes de actualizar y prueba en Observación. En Zonas y grupos crea Jardín y Piscina, elige Jardín como zona superior de Piscina, añade una luz a Piscina y selecciona Jardín en una acción o filtro. Comprueba inclusión heredada, ausencia de duplicados, que no permite ciclos, que las acciones planas no cambian y que exportar/importar conserva la jerarquía. Restaura una exportación anterior a beta 8 si retrocedes. Árbol completo y grupos por zonas en beta 9.
 
 **Beta 7** — En Diagnóstico, vista Básica, selecciona una luz en ¿Por qué está así mi luz? Contrasta real y objetivo (incluidos cero y desconocido), origen, entrega y próximos pasos. En Observación, comprueba una luz sin permiso individual y otra con autoridad externa bloqueada o no disponible. Verifica los bloqueos simultáneos, que seleccionar otra luz no cambia la configuración y que los enlaces abren los editores correspondientes. Con destinos nocturnos pendientes, verifica la explicación sin habilitar Control. Si hay cambios sin guardar, guarda o descarta para consultar datos coherentes. Sigue pendiente la prueba real de anochecer de beta 6.
 

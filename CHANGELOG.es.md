@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## 0.21.0-beta.8
+
+Zonas superiores opcionales y pertenencia heredada (#96). Destinos, entradas, filtros, energía y resúmenes públicos incluyen descendientes sin duplicados; las zonas planas existentes se mantienen. Selector de zona superior y rutas en Zonas y grupos; árbol y grupos transversales completos en beta 9. Exporta la configuración antes de actualizar y restaura una copia anterior a beta 8 si retrocedes.
+
 ## 0.21.0-beta.7
 
 Diagnóstico guiado por luz desde la vista Básica (#52): real/objetivo, origen, bloqueos simultáneos, condiciones nocturnas pendientes, confirmación de entrega y enlaces de revisión sin órdenes físicas. Sigue pendiente la prueba real de anochecer de beta 6.

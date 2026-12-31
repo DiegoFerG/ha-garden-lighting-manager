@@ -4,6 +4,12 @@
 
 [Propuesta detallada de interfaz y recorridos](interfaz-021-propuesta.md). Pendiente de validar.
 
+## Extensión aprobada: zonas jerárquicas (#96)
+
+- Beta 8: modelo, zona superior opcional, resolución de descendientes, validación y compatibilidad de datos.
+- Beta 9: árbol desplegable y grupos transversales basados en zonas, asistentes, documentación y pruebas.
+- RC: regresión y migración antes de la estable 0.21.0. La parte de presencia/contexto de #76 permanece en 0.31.
+
 ## Objetivo
 
 Facilitar la configuración cotidiana desde Home Assistant, conservar el acceso a todas las opciones avanzadas y reducir la distancia entre la documentación y la versión instalada.

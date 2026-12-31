@@ -4,7 +4,7 @@ import logging
 
 from homeassistant.helpers.storage import Store
 
-from .engine import action_level, targets
+from .engine import action_level, collection_members, targets
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -75,7 +75,7 @@ class Journal:
 
         def add(origin, result, light=None, action=None, **fields):
             zones = [
-                k for k, z in cfg.get("zones", {}).items() if light in z["members"]
+                k for k in cfg.get("zones", {}) if light in collection_members(cfg, "zones", k)
             ]
             events.append(
                 dict(
