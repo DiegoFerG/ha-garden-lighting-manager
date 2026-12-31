@@ -42,6 +42,28 @@ class MasterTests(IsolatedAsyncioTestCase):
         self.assertEqual(self.m.status[LIGHT]["gate"], "observe")
         self.assertEqual(self.call.await_count, 1)
 
+    async def test_control_blockers_explain_multiple_causes(self):
+        self.assertIn("no_authorized_lights", {b["reason"] for b in self.m.control_blockers()})
+        self.hass.states["sensor.authority"] = NS(state="LOGO")
+        await self.authorize(guard="sensor.authority", required="HA")
+        self.hass.states[LIGHT].state = "unavailable"
+        await self.m.run("session", "arrival", True)
+        blockers = {b["reason"]: b["lights"] for b in self.m.diagnostics()["control_blockers"]}
+        self.assertEqual(blockers["blocked"], [LIGHT])
+        self.assertEqual(blockers["unavailable"], [LIGHT])
+        self.assertIn("active_sessions", blockers)
+        self.assertFalse(self.m.ready)
+        with self.assertRaises(ValueError):
+            await self.m.run("mode", "control")
+        self.call.assert_not_called()
+        await self.m.run("session", "arrival", False)
+        self.hass.states["sensor.authority"].state = "HA"
+        self.hass.states[LIGHT].state = "off"
+        await self.m.run()
+        self.assertTrue(self.m.ready)
+        self.assertEqual(self.m.diagnostics()["control_blockers"], [])
+        self.call.assert_not_called()
+
     async def test_stale_preview_and_control(self):
         await self.authorize()
         await self.m.run("manual", LIGHT, 100)

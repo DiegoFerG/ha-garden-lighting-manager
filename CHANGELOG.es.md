@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md) · **Español**
 
+## 0.21.0-beta.5
+
+La preparación de Control explica los bloqueos y las luces afectadas, incluido el estado actual y el requerido de la autoridad externa, con ayuda contextual accesible y enlaces a Diagnóstico y Luces. No se transfiere automáticamente la autoridad. Checklist de migración y validación bilingüe actualizado.
+
 ## 0.21.0-beta.4 (beta publicada)
 
 Cambio a Global Lighting Manager: nuevo dominio, panel y recursos HA. Formato JSON v1 de Garden compatible, importación como borrador sin permisos de control, selección de archivo y bloqueo de coexistencia. Consulta la [guía de migración](docs/migracion-global.md).
