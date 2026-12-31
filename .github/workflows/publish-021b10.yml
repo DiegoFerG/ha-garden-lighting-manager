@@ -1,0 +1,45 @@
+name: Publish GLM 0.21 beta 10
+on:
+  push:
+    branches: [release/publish-021b10]
+    paths: [.github/workflows/publish-021b10.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish and verify the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET: f0d0cb0496795eacb226b55d3048a07aca57027c
+        run: |
+          set -euo pipefail
+          tag=v0.21.0-beta.10
+          test "$(gh api repos/$GH_REPO/git/ref/heads/feature/021-beta10 --jq .object.sha)" = "$TARGET"
+          for run in 53018640890 53018640831; do
+            test "$(gh api repos/$GH_REPO/actions/runs/$run --jq .head_sha)" = "$TARGET"
+            test "$(gh api repos/$GH_REPO/actions/runs/$run --jq .conclusion)" = success
+          done
+          stable=$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)
+          test "$stable" = v0.20.0
+          gh release create "$tag" --target "$TARGET" --prerelease --latest=false --title "Global Lighting Manager $tag" --notes-file - <<'NOTES'
+          ## English
+
+          - Discover switch entities and opt in to control individual on/off lights without helpers (#100).
+          - Toggle on / Auto restores the current schedule on the second press (#101). Day and night filters apply when the gesture arrives.
+          - Gesture detection highlights completed presses, shows a countdown and keeps raw events in details (#99).
+          - Export settings before updating. Restart Home Assistant. Test in Observation before granting control. For manual-only floodlights use an all-off profile. Physical P01 validation pending.
+
+          ## Español
+
+          - Detección de relés como luces de encendido y apagado sin ayudantes, con autorización individual (#100).
+          - Conmutar encendido / Automático recupera la programación en la segunda pulsación (#101). Filtros de día y noche por gesto.
+          - El detector destaca gestos completos y muestra una cuenta atrás y los eventos técnicos por separado (#99).
+          - Exporta los ajustes antes de actualizar y reinicia Home Assistant. Prueba en Observación antes de autorizar. Para proyectores de uso manual asigna un perfil siempre apagado. Pendiente la prueba física con P01.
+          NOTES
+          test "$(gh api repos/$GH_REPO/commits/$tag --jq .sha)" = "$TARGET"
+          gh api repos/$GH_REPO/releases/tags/$tag --jq 'select(.prerelease and (.draft|not)) | .html_url' | grep -F '/releases/tag/v0.21.0-beta.10'
+          test "$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)" = "$stable"
