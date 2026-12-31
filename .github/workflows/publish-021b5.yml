@@ -1,0 +1,51 @@
+name: Publish GLM 0.21 beta 5
+on:
+  push:
+    branches: [release/publish-021b5]
+    paths: [.github/workflows/publish-021b5.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish and verify the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET: 94c019d9bd88f0a90badec9ff21a3c518b2aa6c5
+        run: |
+          set -euo pipefail
+          tag=v0.21.0-beta.5
+          test "$(gh api repos/$GH_REPO/git/ref/heads/feature/021-beta5-control-guidance --jq .object.sha)" = "$TARGET"
+          for run in 52949792616 52949792706; do
+            test "$(gh api repos/$GH_REPO/actions/runs/$run --jq .head_sha)" = "$TARGET"
+            test "$(gh api repos/$GH_REPO/actions/runs/$run --jq .conclusion)" = success
+          done
+          stable=$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)
+          test "$stable" = v0.20.0
+          gh release create "$tag" --target "$TARGET" --prerelease --latest=false --title "Global Lighting Manager $tag" --notes-file - <<'NOTES'
+          ## English
+
+          - Control readiness now explains simultaneous blockers and affected lights in Overview and Diagnostics.
+          - Current and required external authority states, contextual help accessible by keyboard and touch, and links to the relevant editors.
+          - No automatic authority transfer or permission grants. Existing activation safeguards remain.
+          - Bilingual migration and field validation checklists updated.
+          - Python (103 tests), JavaScript, HA 2026.11.0 and stable, Marketplace/HACS and hassfest checks passed.
+
+          Upgrade from Global beta 4 normally, restart Home Assistant and refresh the browser. Review the [migration guide](https://github.com/DiegoFerG/ha-global-lighting-manager/blob/v0.21.0-beta.5/docs/en/migration-global.md) if still using Garden. Field acceptance remains pending.
+
+          ## Español
+
+          - Control explica los bloqueos simultáneos y las luces afectadas en Estado y Diagnóstico.
+          - Estado actual y requerido de la autoridad externa, ayuda contextual accesible con teclado y pantalla táctil y enlaces a los editores correspondientes.
+          - Sin cesión automática de autoridad ni concesión de permisos. Se conservan las salvaguardas de activación.
+          - Checklist bilingüe de migración y validación de campo actualizado.
+          - Pruebas Python (103), JavaScript, HA 2026.11.0 y estable, Marketplace/HACS y hassfest superadas.
+
+          Actualiza normalmente desde Global beta 4, reinicia Home Assistant y recarga el navegador. Si aún usas Garden, consulta la [guía de migración](https://github.com/DiegoFerG/ha-global-lighting-manager/blob/v0.21.0-beta.5/docs/migracion-global.md). Queda pendiente la aceptación de campo.
+          NOTES
+          test "$(gh api repos/$GH_REPO/commits/$tag --jq .sha)" = "$TARGET"
+          gh api repos/$GH_REPO/releases/tags/$tag --jq 'select(.prerelease and (.draft|not)) | .html_url' | grep -F '/releases/tag/v0.21.0-beta.5'
+          test "$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)" = "$stable"
