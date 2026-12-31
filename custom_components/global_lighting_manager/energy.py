@@ -5,6 +5,8 @@ from datetime import date, datetime, time, timedelta
 from math import isfinite
 from statistics import median
 
+from .engine import collection_members
+
 UNITS = {"W": 1, "kW": 1000, "Wh": 0.001, "kWh": 1}
 
 
@@ -71,8 +73,8 @@ def collect(manager, registry):
         groups = [
             axis + "/" + i
             for axis in ("zones", "groups")
-            for i, item in cfg.get(axis, {}).items()
-            if key in item["members"]
+            for i in cfg.get(axis, {})
+            if key in collection_members(cfg, axis, i)
         ]
         if light["enabled"] and light["profile"]:
             groups.append("profiles/" + light["profile"])

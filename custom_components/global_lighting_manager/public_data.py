@@ -1,6 +1,6 @@
 """Read-only projections. Never recompute arbitration here."""
 
-from .engine import with_appearance
+from .engine import collection_members, with_appearance
 
 
 def catalog(cfg):
@@ -115,8 +115,8 @@ def snapshot(m):
             ),
         )
 
-    def summary(group):
-        members = set(group["members"])
+    def summary(axis, ident, group):
+        members = collection_members(cfg, axis, ident)
         rows = [lights[k] for k in members if k in lights]
 
         def readings(field):
@@ -128,6 +128,7 @@ def snapshot(m):
 
         return dict(
             name=group["name"],
+            **({"parent": group.get("parent", "")} if axis == "zones" else {}),
             total=len(members),
             known=len(readings("actual")),
             on=sum(v > 0 for v in readings("actual")),
@@ -148,7 +149,7 @@ def snapshot(m):
         lights=lights,
         next=earliest(r["next"] for r in lights.values()),
         **{
-            axis: {k: summary(v) for k, v in cfg.get(axis, {}).items()}
+            axis: {k: summary(axis, k, v) for k, v in cfg.get(axis, {}).items()}
             for axis in ("zones", "groups")
         },
     )

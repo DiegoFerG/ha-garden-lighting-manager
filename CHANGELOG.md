@@ -2,6 +2,10 @@
 
 **English** · [Español](CHANGELOG.es.md)
 
+## 0.21.0-beta.8
+
+Optional parent zones and inherited membership (#96). Parent targets, inputs, filters, energy and public summaries resolve descendants once; existing flat zones remain unchanged. Parent selector and effective paths in Zones and groups; complete tree/group UX follows in beta 9. Back up configuration before updating; restore a pre-beta-8 export before downgrading.
+
 ## 0.21.0-beta.7
 
 Guided per-light diagnostics in Basic view (#52): actual/target, source, simultaneous readiness blockers, pending night conditions, delivery confirmation and read-only troubleshooting links. Field dusk crossing from beta 6 remains pending.

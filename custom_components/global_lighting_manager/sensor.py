@@ -3,7 +3,7 @@
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.core import callback
 
-from .engine import action_level
+from .engine import action_level, collection_members
 from .manager_entity import ManagerEntity
 from .public_data import catalog, snapshot
 from .runtime import DOMAIN
@@ -99,9 +99,11 @@ class LightsOn(SensorEntity):
             ready=self.manager.ready,
             calendar_errors=len(self.manager.agenda.failed),
             collections={
-                axis: {k: v["members"] for k, v in cfg.get(axis, {}).items()}
+                axis: {k: v["members"] + sorted(collection_members(cfg, axis, k) - set(v["members"]))
+                       for k, v in cfg.get(axis, {}).items()}
                 for axis in ("zones", "groups")
             },
+            zone_parents={k: v.get("parent", "") for k, v in cfg.get("zones", {}).items()},
             light_details={
                 k: {
                     "profile": cfg["profiles"].get(light["profile"], {}).get("name"),

@@ -80,6 +80,37 @@ def validate_appearance(item):
         )
 
 
+def collection_members(cfg, axis, ident):
+    """Return unique effective members; group memberships remain explicit."""
+    items = cfg.get(axis, {})
+    if ident not in items:
+        return set()
+    members = set()
+    pending, visited = [ident], set()
+    while pending:
+        current = pending.pop()
+        if current in visited:
+            continue
+        visited.add(current)
+        members.update(items[current]["members"])
+        if axis == "zones":
+            pending.extend(k for k, item in items.items() if item.get("parent") == current)
+    return members
+
+
+def validate_zone_tree(cfg):
+    zones = cfg.get("zones", {})
+    for ident, item in zones.items():
+        parent = item.get("parent", "")
+        check(isinstance(parent, str) and (not parent or parent in zones), "Unknown parent zone")
+        seen = {ident}
+        while parent:
+            check(parent not in seen, "Zone hierarchy cycle")
+            seen.add(parent)
+            parent = zones[parent].get("parent", "")
+            check(isinstance(parent, str) and (not parent or parent in zones), "Unknown parent zone")
+
+
 def validate(cfg):
     """Reject malformed imports before any change to the running configuration."""
     check(
@@ -160,6 +191,7 @@ def validate(cfg):
                 and len(members) == len(set(members)),
                 "Invalid members",
             )
+    validate_zone_tree(cfg)
     contacts = set()
     bridges = set()
     for key, l in cfg["lights"].items():
@@ -524,7 +556,7 @@ def action_level(cfg, effect, key):
     scope = effect.get("scope")
     if scope is not None:
         if not any(scope.values()) or not all(
-            not ids or any(key in cfg[axis][i]["members"] for i in ids)
+            not ids or any(key in collection_members(cfg, axis, i) for i in ids)
             for axis, ids in scope.items()
         ):
             return -1
@@ -538,7 +570,7 @@ def application_required(cfg, effect, key):
     """The condition applies only to selected destinations, never grants participation."""
     rule = effect.get("application")
     return bool(rule and (rule["all"] or key in rule["lights"] or any(
-        key in cfg[axis][ident]["members"]
+        key in collection_members(cfg, axis, ident)
         for axis in ("groups", "zones") for ident in rule[axis]
     )))
 
@@ -921,6 +953,6 @@ def targets(cfg, selection):
     for name, ident in selection.items():
         collection = cfg.get(name + "s", {}).get(ident)
         check(collection is not None, "Unknown " + name)
-        result = [k for k in result if k in collection["members"]]
+        result = [k for k in result if k in collection_members(cfg, name + "s", ident)]
     check(bool(result), "No matching lights")
     return result

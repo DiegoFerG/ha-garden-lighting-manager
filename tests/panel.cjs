@@ -537,9 +537,19 @@ async function test() {
     card.querySelector("input[type=checkbox]").click();
     assert.match(card.querySelector("summary").textContent, /1 luz/);
   }
+  // The new hierarchy is additive: legacy collections keep their identifiers.
+  const poolId = Object.keys(cfg.zones).find(id => cfg.zones[id].name === "Piscina");
+  cfg.zones.garden = { name: "Jardín", members: [] };
+  cfg.zones[poolId].parent = "garden";
+  assert.deepEqual(Array.from(app.collectionMembers(cfg, "zones", "garden")), ["light.demo"]);
+  assert.equal(app.zonePath(cfg, poolId), "Jardín / Piscina");
+  assert.equal(Object.hasOwn(app.zoneParents(cfg, "garden"), poolId), false);
+  assert.equal(app.actionLevel(cfg, { all:false, scope:{zones:["garden"],groups:[]}, level:75, targets:{} }, "light.demo"),75);
+  delete cfg.zones[poolId].parent;
+  delete cfg.zones.garden;
   click("Piscina");
   click("Grupo 2");
-  const profileSelect = root.querySelector(".page-content select");
+  const profileSelect = root.querySelector('.page-content select[data-field="profile"]');
   profileSelect.value = "demo";
   profileSelect.dispatchEvent(new win.Event("input"));
   click("Aplicar perfil");

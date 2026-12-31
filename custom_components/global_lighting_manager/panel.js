@@ -194,7 +194,7 @@ class GlobalPanel extends HTMLElement {
     const names=map=>Object.fromEntries(Object.entries(map||{}).map(([id,x])=>[id,x.name||friendly(id)]));
     const profiles=names(cfg.profiles),lights=names(cfg.lights);
     const list=Object.keys(lights),first=Object.keys(profiles)[0];
-    const m={name:"",members:[],pid:first,variant:"",time:"23:15",level:100,day:[],transition:0,axis:"light",target:list[0],entity:"",gesture:"",kind:"event",command:"toggle",policy:"next",seconds:300,duration:15,priority:kind==="event"?70:60,match:"on",release:true,enabled:true,power:"",energy:"",copies:cfg.journal?.copies??5,days:cfg.journal?.days??14,limit:cfg.journal?.limit??500,actionType:"temporary",inherit_icons:false};
+    const m={name:"",parent:"",members:[],pid:first,variant:"",time:"23:15",level:100,day:[],transition:0,axis:"light",target:list[0],entity:"",gesture:"",kind:"event",command:"toggle",policy:"next",seconds:300,duration:15,priority:kind==="event"?70:60,match:"on",release:true,enabled:true,power:"",energy:"",copies:cfg.journal?.copies??5,days:cfg.journal?.days??14,limit:cfg.journal?.limit??500,actionType:"temporary",inherit_icons:false};
     const prompts={
       zones:t("Agrupa luces por ubicación, por ejemplo, terraza.","Group lights by location, such as a terrace."),
       groups:t("Agrupa luces que funcionen juntas aunque estén en distintas zonas.","Group lights that work together across locations."),
@@ -244,6 +244,7 @@ class GlobalPanel extends HTMLElement {
         if(!basic)number("level",t("Ocaso (%)","Sunset (%)"),0,100);
         if(expert)number("transition",t("Transición (s)","Transition (s)"),0,300);
       }
+      if(kind==="zones")field("parent",t("Zona superior","Parent zone"),{"":t("Sin zona superior","No parent"),...this.zoneParents(cfg,"__new__")});
       if(["zones","groups","assign","profile"].includes(kind)){
         if(list.length)choose(body,t("Luces","Lights"),m.members,expert?Object.fromEntries(list.map(k=>[k,lights[k]+" · "+k])):lights);
         if(!basic&&list.length)this.button(body,t("Seleccionar todas","Select all"),()=>{m.members=[...list];draw()});
@@ -322,7 +323,7 @@ class GlobalPanel extends HTMLElement {
         const id=this.uid(),name=m.name.trim(),days=m.day.map(Number);
         if(["groups","zones","profile","schedule","event","action"].includes(kind)&&!name)return fail(t("Indica un nombre.","Enter a name."));
         const target=cfg[m.axis+"s"]?.[m.target];
-        const members=["input","action","event","meter"].includes(kind)?(m.axis==="light"?[m.target]:target?.members||[]):m.members;
+        const members=["input","action","event","meter"].includes(kind)?(m.axis==="light"?[m.target]:this.collectionMembers(cfg,m.axis+"s",m.target)):m.members;
         if(["assign","action","event","input"].includes(kind)&&!members.length&&m.axis!=="effect")return fail(t("Selecciona al menos una luz.","Select at least one light."));
         if(["input","event"].includes(kind)&&!m.entity)return fail(t("Elige la entidad de entrada.","Choose the input entity."));
         if(["action","event","profile"].includes(kind)&&![0,100].includes(m.level)&&members.some(k=>this.h.states[k]?.attributes.supported_color_modes?.join()==="onoff"))return fail(t("Usa 0 o 100 % con luces binarias.","Use 0 or 100% for binary lights."));
@@ -333,7 +334,7 @@ class GlobalPanel extends HTMLElement {
         if(["action","event","profile"].includes(kind))summary.push(t("Transición","Transition")+" "+m.transition+" s");
         if(["zones","groups"].includes(kind)){
           if(Object.values(cfg[kind]||{}).some(x=>x.name.trim().toLowerCase()===name.toLowerCase()))return fail(t("Ese nombre ya existe.","Name already used."));
-          steps.push(()=>{(cfg[kind]??={})[id]={name,members:[...members]};this.openSet=id});
+          steps.push(()=>{(cfg[kind]??={})[id]={name,members:[...members],...(kind==="zones"&&m.parent?{parent:m.parent}:{})};this.openSet=id});
         }else if(kind==="schedule"){
           if(!p.rules.length||!days.length||m.enabled&&p.variants?.some(v=>v.enabled&&(!v.mode||v.mode==="weekly")&&v.days.some(day=>days.includes(day))))return fail(t("Elige días libres y un perfil con escenas.","Choose unused days and a profile with scenes."));
           summary.push(p.name,...days.map(i=>weekdays[i]),...p.rules.map(r=>r.name));
@@ -471,8 +472,8 @@ class GlobalPanel extends HTMLElement {
           const linked=type==="lights"?id===related:type==="profiles"?item===profile:type==="rules"?
             profile&&[profile,...(profile.variants||[])].some(p=>p.rules.includes(item)):
             type==="effects"?this.actionLevel(cfg,item,related)>=0:type==="inputs"?
-            (item.axis==="light"&&item.target===related||cfg[item.axis+"s"]?.[item.target]?.members.includes(related)||cfg.effects[item.effect]&&this.actionLevel(cfg,cfg.effects[item.effect],related)>=0):
-            item.members.includes(related);
+            (item.axis==="light"&&item.target===related||this.collectionMembers(cfg,item.axis+"s",item.target).includes(related)||cfg.effects[item.effect]&&this.actionLevel(cfg,cfg.effects[item.effect],related)>=0):
+            this.collectionMembers(cfg,type,id).includes(related);
           if(!linked)continue;
         }
         if((filter.value&&filter.value!==type)||!label.toLowerCase().includes(q.value.toLowerCase().trim()))continue;
@@ -491,8 +492,8 @@ class GlobalPanel extends HTMLElement {
   }
   dependencies(cfg,k){
     const labels=[cfg.profiles[cfg.lights[k].profile]?.name];
-    for(const axis of ["zones","groups"])for(const group of Object.values(cfg[axis]||{}))
-      if(group.members.includes(k))labels.push(group.name);
+    for(const axis of ["zones","groups"])for(const [id,group] of Object.entries(cfg[axis]||{}))
+      if(this.collectionMembers(cfg,axis,id).includes(k))labels.push(axis==="zones"?this.zonePath(cfg,id):group.name);
     for(const p of Object.values(cfg.profiles))for(const plan of [p,...(p.variants||[])])
       for(const rule of plan.rules)if(p===cfg.profiles[cfg.lights[k].profile]||k in rule.overrides||k in (rule.transitions||{}))labels.push(plan.name+" · "+rule.name);
     for(const e of Object.values(cfg.effects))if(this.actionLevel(cfg,e,k)>=0||k in e.targets||e.application?.lights.includes(k))labels.push(e.name);
@@ -545,7 +546,7 @@ class GlobalPanel extends HTMLElement {
           const output=this.node(body,"output",form.level+" %");slider.oninput=()=>{form.level=+slider.value;output.textContent=form.level+" %"};
         }
         if(this.uiLevel!=="basic"){
-          this.field(body,form,"zone",t("Zona","Zone"),{"":"—",...Object.fromEntries(Object.entries(cfg.zones||{}).map(([k,z])=>[k,z.name]))});
+          this.field(body,form,"zone",t("Zona","Zone"),{"":"—",...Object.fromEntries(Object.keys(cfg.zones||{}).map(k=>[k,this.zonePath(cfg,k)]))});
           if(!binary)this.field(body,form,"transition",t("Transición (s)","Transition (s)"));
         }
         if(this.uiLevel==="advanced"){
@@ -612,10 +613,39 @@ class GlobalPanel extends HTMLElement {
     d.showModal();
     return {d,tools,body};
   }
+  collectionMembers(cfg,axis,id) {
+    const items=cfg[axis]||{}, pending=[id], visited=new Set(), members=new Set();
+    while(pending.length){
+      const current=pending.pop();
+      if(!items[current]||visited.has(current))continue;
+      visited.add(current);
+      for(const k of items[current].members||[])members.add(k);
+      if(axis==="zones")for(const [k,item] of Object.entries(items))if(item.parent===current)pending.push(k);
+    }
+    return [...members];
+  }
+  zonePath(cfg,id){
+    const labels=[], seen=new Set(), zones=cfg.zones||{};
+    while(id&&zones[id]&&!seen.has(id)){
+      seen.add(id);labels.unshift(zones[id].name);id=zones[id].parent;
+    }
+    return labels.join(" / ");
+  }
+  zoneParents(cfg,id){
+    const result={}, zones=cfg.zones||{};
+    for(const k of Object.keys(zones)){
+      let current=k;const seen=new Set();
+      while(current&&zones[current]&&!seen.has(current)&&current!==id){
+        seen.add(current);current=zones[current].parent;
+      }
+      if(current!==id)result[k]=this.zonePath(cfg,k);
+    }
+    return result;
+  }
   actionLevel(cfg,e,k) {
     if(e.all&&cfg.lights[k]?.exclude_global)return -1;
     if(e.scope&&(!Object.values(e.scope).some(ids=>ids.length)||Object.entries(e.scope).some(([axis,ids])=>
-      ids.length&&!ids.some(i=>cfg[axis]?.[i]?.members.includes(k)))))return -1;
+      ids.length&&!ids.some(i=>this.collectionMembers(cfg,axis,i).includes(k)))))return -1;
     return e.targets?.[k]??(e.all||e.scope?e.level:-1);
   }
   lightImpact(cfg,k) {
@@ -627,7 +657,7 @@ class GlobalPanel extends HTMLElement {
       if(e.enabled&&level>=0)effects[id]={...e,targets:level};
     }
     const inputs=(cfg.inputs||[]).filter(b=>b.effect?effects[b.effect]:
-      b.axis==="light"?b.target===k:cfg[b.axis+"s"]?.[b.target]?.members.includes(k));
+      b.axis==="light"?b.target===k:this.collectionMembers(cfg,b.axis+"s",b.target).includes(k));
     const control={...l};delete control.meter;
     const profile=l.enabled?cfg.profiles?.[l.profile]:null;
     const scoped=plan=>({...plan,rules:plan.rules?.map(rule=>({
@@ -694,11 +724,11 @@ class GlobalPanel extends HTMLElement {
       if(["on","off","toggle","scene"].includes(b.command)&&b.policy==="cancel"&&!b.kind.startsWith("while_"))
         warn(label,t("Orden permanente. Configura una entrada Auto o un plazo.","Persistent command. Provide Auto or a timer."));
       if(!["start","stop","toggle_action"].includes(b.command)&&b.kind!=="service"){
-        const targets=b.axis==="light"?[b.target]:cfg[b.axis+"s"]?.[b.target]?.members||[];
+        const targets=b.axis==="light"?[b.target]:this.collectionMembers(cfg,b.axis+"s",b.target);
         if(targets.some(id=>feeds(b.entity,id)))warn(label,loop);
       }
       if(["on","toggle"].includes(b.command)){
-        const ids=b.axis==="light"?[b.target]:cfg[b.axis+"s"]?.[b.target]?.members||[];
+        const ids=b.axis==="light"?[b.target]:this.collectionMembers(cfg,b.axis+"s",b.target);
         for(const k of ids)binary(k,cfg.lights[k]?.manual,label);
       }
     }
@@ -3196,7 +3226,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         Object.keys(axes).every(
           (a) =>
             !s[a].length ||
-            s[a].some((id) => cfg[a]?.[id]?.members.includes(k)),
+            s[a].some((id) => this.collectionMembers(cfg,a,id).includes(k)),
         ));
     const scopePicker = (parent, s, change, filter = false) => {
       const scope = this.node(parent, "div", null, "scope");
@@ -3207,7 +3237,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
         const row = this.node(scope, "div", null, "week");
         this.node(row, "strong", label);
         for (const [id, item] of items) {
-          const button = this.button(row, item.name, () => {
+          const button = this.button(row, a==="zones"?this.zonePath(cfg,id):item.name, () => {
             s[a] = s[a].includes(id)
               ? s[a].filter((x) => x !== id)
               : [...s[a], id];
@@ -3220,7 +3250,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       const preview = this.node(scope, "small");
       const update = () => {
         for (const [b, a, id] of buttons) {
-          b.textContent = cfg[a][id].name;
+          b.textContent = a==="zones"?this.zonePath(cfg,id):cfg[a][id].name;
           b.setAttribute("aria-pressed", String(s[a].includes(id)));
         }
         const keys = lights.filter(
@@ -3299,14 +3329,19 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           const editor = this.node(card, "div", null, "editor");
           const refresh = () => {
             updateBulk?.();
-            title.textContent = item.name;
+            title.textContent = a==="zones"?this.zonePath(cfg,id):item.name;
+            const effective=this.collectionMembers(cfg,a,id);
             count.textContent =
-              item.members.length === 1
+              effective.length === 1
                 ? t("1 luz", "1 light")
-                : item.members.length + t(" luces", " lights");
+                : effective.length + t(" luces", " lights");
           };
           refresh();
           this.field(editor, item, "name", t("Nombre", "Name"), null, refresh);
+          if(a==="zones"){
+            this.field(editor,item,"parent",t("Zona superior","Parent zone"),{"":t("Sin zona superior","No parent"),...this.zoneParents(cfg,id)},()=>{this.openSet=id;this.redraw()}).value=item.parent||"";
+            this.node(editor,"small",t("Luces directas (las de las subzonas se incluyen automáticamente).","Direct lights (subzone lights are included automatically)."));
+          }
           for (const k of lights)
             this.field(
               editor,
@@ -3324,7 +3359,10 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
           const used = Object.values(cfg.effects).filter((e) =>
             e.scope?.[a].includes(id) || e.application?.[a].includes(id),
           );
-          if (used.length)
+          const children=a==="zones"&&Object.values(items).some(z=>z.parent===id);
+          const bound=(cfg.inputs||[]).some(b=>b.axis===a.slice(0,-1)&&b.target===id);
+          if(children||bound)this.node(editor,"small",t("Antes de eliminar, mueve las subzonas y desvincula las entradas.","Move subzones and unlink inputs before deleting."));
+          else if (used.length)
             this.node(
               editor,
               "small",
@@ -4518,7 +4556,7 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
       fieldOptions("status",t("Estado","Status"),{pending:t("Pendientes","Pending"),ignored:t("Ignoradas","Ignored"),managed:t("Gestionadas","Managed"),all:t("Todas","All")});
       fieldOptions("capability",t("Capacidad","Capability"),{all:t("Todas","All"),binary:t("Encendido/apagado","On/off"),dimmer:t("Regulable/color","Dimmable/color"),unknown:t("Desconocida","Unknown")});
       fieldOptions("query",t("Nombre, área o fabricante","Name, area or manufacturer"),null);
-      this.field(selection,prefs,"zone",t("Zona para la selección","Zone for selection"),{"":t("Sugerir por área HA","Suggest from HA area"),none:t("Sin zona","No zone"),...Object.fromEntries(Object.entries(cfg.zones||{}).map(([k,z])=>[k,z.name]))});
+      this.field(selection,prefs,"zone",t("Zona para la selección","Zone for selection"),{"":t("Sugerir por área HA","Suggest from HA area"),none:t("Sin zona","No zone"),...Object.fromEntries(Object.keys(cfg.zones||{}).map(k=>[k,this.zonePath(cfg,k)]))});
       this.field(selection,prefs,"purpose",t("Clasificación funcional","Functional classification"),purposeLabels);
       const chosen=this.node(selection,"small");
       const adopt=this.button(selection,t("Revisar adopción","Review adoption"),()=>{
@@ -4920,9 +4958,9 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
               ()=>{b.target="";b.scene="";refresh()});
             const collection=cfg[b.axis+"s"]||{};
             field("target",t("Selección","Selection"),options(Object.entries(collection)
-              .map(([id,v])=>[id,b.axis==="light"?friendly(id):v.name])),()=>{b.scene="";refresh()});
+              .map(([id,v])=>[id,b.axis==="light"?friendly(id):b.axis==="zone"?this.zonePath(cfg,id):v.name])),()=>{b.scene="";refresh()});
             if(b.command==="scene"){
-              const keys=b.axis==="light"?[b.target]:collection[b.target]?.members||[];
+              const keys=b.axis==="light"?[b.target]:this.collectionMembers(cfg,b.axis+"s",b.target);
               const rules=keys.map(k=>cfg.profiles[cfg.lights[k]?.profile]?.rules||[]);
               field("scene",t("Escena predeterminada","Default scene"),options((rules[0]||[])
                 .filter(r=>rules.every(rs=>rs.some(x=>x.id===r.id&&x.enabled!==false))).map(r=>[r.id,r.name])));
@@ -6342,3 +6380,4 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
 }
 if (!customElements.get("glm-panel"))
   customElements.define("glm-panel", GlobalPanel);
+
