@@ -12,7 +12,7 @@ Issue #51: inclusion before v1.0, only after a stable release and successful che
 - Verify clean install, upgrade from previous stable, permissions, restart/unload and authority recovery on a real/test Home Assistant installation, with Observation mode first. Record the results before declaring a minimum HA version in hacs.json.
 - Maintain bilingual documentation; publish stable wiki with the release.
 - After all checks pass, publish a full non-prerelease GitHub release. Do not edit historical tags or submit an unverified release.
-- Owner forks `hacs/default`, creates a separate branch, adds `DiegoFerG/ha-garden-lighting-manager` in sorted order to the `integration` JSON list, opens PR from their personal account. Complete the template truthfully with the stable release URL and successful Marketplace (no ignores) and hassfest runs. Do not request reviews. Wait for catalog approval and verify install from catalog without a custom URL.
+- Owner forks `hacs/default`, creates a separate branch, adds `DiegoFerG/ha-global-lighting-manager` in sorted order to the `integration` JSON list, opens PR from their personal account. Complete the template truthfully with the stable release URL and successful Marketplace (no ignores) and hassfest runs. Do not request reviews. Wait for catalog approval and verify install from catalog without a custom URL.
 
 ## Español
 

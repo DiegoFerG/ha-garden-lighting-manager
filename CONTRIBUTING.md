@@ -4,7 +4,7 @@
 
 ## Community and feedback
 
-Use [Discussions](https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions) for questions, ideas and beta feedback. Use the [issue forms](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/new/choose) for actionable bugs and feature requests. English and Spanish are both welcome.
+Use [Discussions](https://github.com/DiegoFerG/ha-global-lighting-manager/discussions) for questions, ideas and beta feedback. Use the [issue forms](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/new/choose) for actionable bugs and feature requests. English and Spanish are both welcome.
 
 For bug reports, include the HA and GLM versions, reproduction steps and expected versus actual results. Remove personal identifiers, exports and credentials. Report potential security vulnerabilities privately, as described in the security policy.
 

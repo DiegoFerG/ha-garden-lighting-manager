@@ -4,7 +4,7 @@
 
 ## Comunidad y feedback
 
-Utiliza [Discussions](https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions) para consultas, ideas y pruebas beta. Utiliza los [formularios de incidencias](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/new/choose) para errores reproducibles y propuestas concretas. Se admite tanto inglés como español.
+Utiliza [Discussions](https://github.com/DiegoFerG/ha-global-lighting-manager/discussions) para consultas, ideas y pruebas beta. Utiliza los [formularios de incidencias](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/new/choose) para errores reproducibles y propuestas concretas. Se admite tanto inglés como español.
 
 Al informar de un error, indica las versiones de HA y GLM, pasos de reproducción, resultado esperado y observado. Elimina identificadores personales, exportaciones y credenciales. Comunica las vulnerabilidades potenciales de forma privada, según la política de seguridad.
 

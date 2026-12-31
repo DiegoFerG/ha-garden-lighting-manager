@@ -15,7 +15,7 @@ from urllib.parse import quote, unquote
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "wiki" / "pages"
-REPO = "https://github.com/DiegoFerG/ha-garden-lighting-manager"
+REPO = "https://github.com/DiegoFerG/ha-global-lighting-manager"
 WIKI = REPO + "/wiki/"
 MANIFEST = ROOT / "custom_components/garden_lighting_manager/manifest.json"
 
@@ -81,7 +81,7 @@ def rewrite(source: str, text: str, release: str) -> str:
         if not path.exists():
             raise ValueError(f"Missing source link: {source}: {href} -> {target}")
         if image:
-            url = f"https://raw.githubusercontent.com/DiegoFerG/ha-garden-lighting-manager/v{release}/{quote(target, safe='/')}"
+            url = f"https://raw.githubusercontent.com/DiegoFerG/ha-global-lighting-manager/v{release}/{quote(target, safe='/')}"
         elif target in SOURCE_PAGES:
             url = wiki_url(SOURCE_PAGES[target])
         else:

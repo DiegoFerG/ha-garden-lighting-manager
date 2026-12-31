@@ -35,7 +35,7 @@ If you experience or witness unacceptable conduct, use GitHub's built-in reporti
 
 Provide only relevant information, such as links to the affected content and a brief description of the behavior. Do not publicly disclose personal information or sensitive details. Maintainers will handle concerns as discreetly as possible, subject to the need to investigate and moderate effectively.
 
-For technical security vulnerabilities, use the separate [security policy](SECURITY.md). For routine bugs and questions, use [Issues](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues) or [Discussions](https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions).
+For technical security vulnerabilities, use the separate [security policy](SECURITY.md). For routine bugs and questions, use [Issues](https://github.com/DiegoFerG/ha-global-lighting-manager/issues) or [Discussions](https://github.com/DiegoFerG/ha-global-lighting-manager/discussions).
 
 ---
 
@@ -76,4 +76,4 @@ Si sufres o presencias una conducta inaceptable, utiliza las opciones de denunci
 
 Aporta únicamente información pertinente, como enlaces al contenido afectado y una breve descripción de la conducta. No publiques datos personales ni detalles sensibles. Los responsables de mantenimiento tratarán los informes con la máxima discreción posible, teniendo en cuenta la necesidad de investigar y moderar eficazmente.
 
-Para vulnerabilidades técnicas, utiliza la [política de seguridad](SECURITY.md). Para errores y consultas ordinarias, utiliza [Issues](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues) o [Discussions](https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions).
+Para vulnerabilidades técnicas, utiliza la [política de seguridad](SECURITY.md). Para errores y consultas ordinarias, utiliza [Issues](https://github.com/DiegoFerG/ha-global-lighting-manager/issues) o [Discussions](https://github.com/DiegoFerG/ha-global-lighting-manager/discussions).

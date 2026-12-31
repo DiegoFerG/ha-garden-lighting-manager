@@ -1,10 +1,12 @@
-# Garden Lighting Manager · GLM
+# Global Lighting Manager · GLM
+
+> **GLM ahora es Global Lighting Manager.** La versión estable v0.20.0 sigue utilizando el dominio Garden. La primera versión de pruebas de Global es [v0.21.0-beta.4](https://github.com/DiegoFerG/ha-global-lighting-manager/releases/tag/v0.21.0-beta.4). Es un nuevo dominio, no una actualización directa: sigue la [guía de migración](https://github.com/DiegoFerG/ha-global-lighting-manager/blob/v0.21.0-beta.4/docs/migracion-global.md). La documentación que sigue corresponde al paquete Garden estable hasta validar Global.
 
 Gestos de entradas físicas y condiciones de luminosidad, permisos por luz, revisión y recuperación de configuración, historial de decisiones, sensores públicos y monitorización energética opcional. Activa Energía en GLM para usar `custom:glm-energy`.
 
 [English](README.md) · **Español** · [Índice de documentación](docs/es/index.md) · [Roadmap hacia 1.0](ROADMAP.es.md) · [Contribuciones](CONTRIBUTING.es.md) · [MIT](LICENSE)
 
-[Wiki](https://github.com/DiegoFerG/ha-garden-lighting-manager/wiki/Home-es) · [Comunidad](https://github.com/DiegoFerG/ha-garden-lighting-manager/discussions) · [Incidencias y propuestas](https://github.com/DiegoFerG/ha-garden-lighting-manager/issues/new/choose) · [Historial de cambios](CHANGELOG.es.md) · [Versiones](https://github.com/DiegoFerG/ha-garden-lighting-manager/releases) · [Seguridad](SECURITY.md) · [Código de conducta](CODE_OF_CONDUCT.md)
+[Wiki](https://github.com/DiegoFerG/ha-global-lighting-manager/wiki/Home-es) · [Comunidad](https://github.com/DiegoFerG/ha-global-lighting-manager/discussions) · [Incidencias y propuestas](https://github.com/DiegoFerG/ha-global-lighting-manager/issues/new/choose) · [Historial de cambios](CHANGELOG.es.md) · [Versiones](https://github.com/DiegoFerG/ha-global-lighting-manager/releases) · [Seguridad](SECURITY.md) · [Código de conducta](CODE_OF_CONDUCT.md)
 
 [Acciones y condiciones de activación](docs/Acciones.md)
 
@@ -52,7 +54,7 @@ Antes de actualizar, exporta la configuración desde **Copias**. Para volver a u
 
 ## Instalación
 
-1. En Home Assistant 2026.11 o posterior, abre **Ajustes → Marketplace → Repositorios personalizados** y añade `https://github.com/DiegoFerG/ha-garden-lighting-manager` como **Integración**. Descarga Garden Lighting Manager. GLM aún no figura en el catálogo predeterminado. En versiones anteriores que utilizan HACS, sigue el mismo procedimiento desde HACS. [Abrir en Marketplace o HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=DiegoFerG&repository=ha-garden-lighting-manager&category=integration).
+1. En Home Assistant 2026.11 o posterior, abre **Ajustes → Marketplace → Repositorios personalizados** y añade `https://github.com/DiegoFerG/ha-global-lighting-manager` como **Integración**. Descarga Garden Lighting Manager. GLM aún no figura en el catálogo predeterminado. En versiones anteriores que utilizan HACS, sigue el mismo procedimiento desde HACS. [Abrir en Marketplace o HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=DiegoFerG&repository=ha-global-lighting-manager&category=integration).
 2. Alternativa manual, sin Marketplace ni HACS. Copia únicamente la carpeta [custom_components/garden_lighting_manager](custom_components/garden_lighting_manager) dentro de `/config/custom_components/` y comprueba que existe `/config/custom_components/garden_lighting_manager/manifest.json`.
 3. Reinicia Home Assistant. En **Ajustes → Dispositivos y servicios → Añadir integración**, busca Garden Lighting Manager. Elige un nombre y una selección de luces.
 4. Abre **GLM** en la barra lateral desde una cuenta administradora. Recarga el navegador si tenías la sesión abierta. Comprueba los estados en observación.
